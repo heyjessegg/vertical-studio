@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vertical Studio – Gaming clips for vertical video</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css"></head><body><header><nav class="wrap"><a class="brand" href="index.html"><img width="36" height="36" src="icon.png" alt="">Vertical Studio</a><div><a href="index.html#guide">How it works</a><a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a></div></nav></header><main><section class="hero wrap"><div><p class="tag"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M0 0h7v7H0zm9 0h7v7H9zM0 9h7v7H0zm9 0h7v7H9z"/></svg> Windows desktop app</p>
+<h1>Game clips.<br><em>Gone vertical.</em></h1>
+<p class="intro">Turn widescreen Medal clips into vertical videos. Vertical Studio picks the layout for each game and saves the finished MP4 on your PC.</p>
+<a class="cta" href="#guide">How it works</a></div>
+<figure><div class="bar"><strong>Layout preview</strong><div class="switch"><button aria-pressed="true">Source</button><button aria-pressed="false">9:16</button></div></div>
+<div class="scene"><img src="game.png" alt="Illustrated first-person view of a sunset courtyard"><div class="frame"><i></i><i></i><i></i><i></i></div></div>
+<figcaption><label for="layout">Game preset</label><select id="layout"><option>Valorant · Square</option><option>Rocket League · Tall</option></select></figcaption></figure></section>
+<section class="wrap guide" id="guide"><p class="tag">How it works</p><h2>From save to share</h2>
+<div class="rows"><details open><summary>Capture a highlight</summary><p>Save a recording in Medal. With Auto Export running in the system tray, Vertical Studio waits until the file finishes saving. You can also drop a single clip into the app to trim it, or drop several for a batch export.</p></details>
+<details><summary>Frame the action</summary><p>Vertical Studio reads the game name from the file or folder. Valorant gets a square crop at 178% with the kill feed above it. Rocket League gets a taller 4:5 crop at 222%. A blurred copy fills the rest of the 1080 × 1920 frame. Try both crop shapes in the illustrated preview above.</p></details>
+<details><summary>Review your export</summary><p>Each game has its own export folder. Open Publish clips to play a finished MP4, pick a destination and edit the suggested captions and hashtags. Suggestions come from local templates and don’t transcribe your audio.</p></details>
+<details><summary>Choose where to post</summary><p>Open website copies your caption and shows the file in Explorer. Select the video on TikTok, Instagram or YouTube and review its audience before posting. Optional account integrations require platform access. TikTok draft transfers, when available, still need to be completed in TikTok.</p></details></div></section>
+<script>
+const panel=document.querySelector('figure'),buttons=document.querySelectorAll('button');
+buttons.forEach((b,i)=>b.onclick=()=>{panel.classList.toggle('vertical',!!i);buttons.forEach(x=>x.setAttribute('aria-pressed',x===b))});
+document.querySelector('select').onchange=e=>panel.classList.toggle('tall',!!e.target.selectedIndex)
+</script></main><footer class="wrap"><a class="brand" href="index.html"><img width="36" height="36" src="icon.png" alt="">Vertical Studio</a><div><a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a></div></footer></body></html>
