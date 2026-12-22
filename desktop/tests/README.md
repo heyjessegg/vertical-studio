@@ -49,3 +49,5 @@ Simple-screen coverage checks collapsed controls at startup, revealing the full 
 The TikTok caption fixture models a controlled editor losing DOM Range selection before Backspace. It requires native Ctrl+A and trusted text insertion, exact caption verification, one selected file and zero Post clicks. This guards against leaving the filename with its final character deleted.
 
 PublishAll.cs covers combined per-clip publishing using mocked HTTP and a stubbed TikTok browser handoff. It verifies one review, cancellation without transfers, platform-specific captions/privacy, independent outcomes, partial failure, account and clip identity rechecks, duplicate/history skips, pending Instagram recovery, missing-account guidance and busy-close protection. The separate real local WebView2 fixture verifies its window remains enabled while the publisher is busy. No live provider upload occurs.
+
+AppHost.cs also closes the hosted editor through its normal user-close path with an unsaved preset and synthetic busy state, then checks that it is hidden rather than disposed, the worker survives and reopening retains edits. Explicit tray/updater shutdown checks remain separate.

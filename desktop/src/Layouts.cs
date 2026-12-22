@@ -399,13 +399,14 @@ partial class Studio {
  }
  class LayoutDesigner:Form {
  public bool AppClosing;
+ Action hideToTray;
  public bool IsWorking{get{return busy;}}
  bool simpleUI,editingLayout,toolsExpanded;Button layoutToggle,toolsToggle;Panel libraryPanel,inspectorPanel;Label simpleHelp;
  Button appPause;readonly Label appState=new Label{AutoEllipsis=true};
  public void StopPreview(){PausePlayback();}
  public bool CanExitApp(){if(busy)return false;PausePlayback();return LeaveLayout();}
  public void AppStatus(string state,string action){appState.Text=state;if(appPause!=null)appPause.Text=action;}
- public void ConnectApp(Action hide,Action exit,Action toggle){var hint=toolbar.Controls.Cast<Control>().FirstOrDefault(c=>c is Label&&c.Left==490);if(hint!=null)hint.Visible=false;appPause=ButtonAt(toolbar,"Pause Auto Export",490,52,180,toggle);ButtonAt(toolbar,"Hide to tray",680,52,140,hide);ButtonAt(toolbar,"Exit app",830,52,108,exit);Place(footer,appState,380,111,820,32);appState.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;if(simpleUI){appPause.Location=new Point(12,94);toolbar.Controls.OfType<Button>().Single(b=>b.Text=="Hide to tray").Location=new Point(202,94);toolbar.Controls.OfType<Button>().Single(b=>b.Text=="Exit app").Location=new Point(352,94);ApplySimpleUI();}}
+ public void ConnectApp(Action hide,Action toggle){hideToTray=hide;var hint=toolbar.Controls.Cast<Control>().FirstOrDefault(c=>c is Label&&c.Left==490);if(hint!=null)hint.Visible=false;appPause=ButtonAt(toolbar,"Pause Auto Export",490,52,180,toggle);ButtonAt(toolbar,"Hide to tray",680,52,140,hide);Place(footer,appState,380,111,820,32);appState.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;if(simpleUI){appPause.Location=new Point(12,94);toolbar.Controls.OfType<Button>().Single(b=>b.Text=="Hide to tray").Location=new Point(202,94);ApplySimpleUI();}}
  async void ConfigureApp(Action action){PausePlayback();if(currentApp==null)action();else await currentApp.Configure(this,action);}
  readonly PictureBox exactPreview=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.Black,Visible=false};
  readonly Panel batchPanel=new Panel{Dock=DockStyle.Fill,Visible=false};
@@ -647,7 +648,7 @@ partial class Studio {
  canvas.KeyDown+=(o,e)=>{if(simpleUI&&!editingLayout)return;if(e.KeyCode==Keys.Delete){DeleteElement();e.Handled=true;}else if(Selected!=null&&!Selected.Locked&&new[]{Keys.Left,Keys.Right,Keys.Up,Keys.Down}.Contains(e.KeyCode)){int step=e.Shift?10:1;Edit(()=>{Selected.X=Math.Max(0,Math.Min(1080-Selected.Width,Selected.X+(e.KeyCode==Keys.Left?-step:e.KeyCode==Keys.Right?step:0)));Selected.Y=Math.Max(0,Math.Min(1920-Selected.Height,Selected.Y+(e.KeyCode==Keys.Up?-step:e.KeyCode==Keys.Down?step:0)));});Inspect();e.Handled=true;}};
  KeyDown+=(o,e)=>{if(busy){e.SuppressKeyPress=true;return;}if(e.Control&&e.KeyCode==Keys.S){SavePreset(e.Shift);e.SuppressKeyPress=true;}else if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)&&!(ActiveControl is TextBox)){Undo(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;}};
  AllowDrop=true;DragEnter+=(o,e)=>{if(!busy&&e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};DragDrop+=async(o,e)=>{try{await ImportClips((string[])e.Data.GetData(DataFormats.FileDrop));}catch(Exception ex){message.Text=ex.Message;}};
- FormClosing+=(o,e)=>{if(busy){e.Cancel=true;return;}PausePlayback();if(!AppClosing)e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{PausePlayback();HideExactPreview();frameRefreshTimer.Dispose();playbackTimer.Dispose();if(frame!=null)frame.Dispose();};
+ FormClosing+=(o,e)=>{if(!AppClosing&&hideToTray!=null&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;hideToTray();return;}if(busy){e.Cancel=true;return;}PausePlayback();if(!AppClosing)e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{PausePlayback();HideExactPreview();frameRefreshTimer.Dispose();playbackTimer.Dispose();if(frame!=null)frame.Dispose();};
  RefreshPresets();Changed(true);UpdateTimeline();message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
  if(starting.Game=="Valorant")message.Text="Valorant kill-feed crops can hide empty rows automatically. Adjust the source crop for your HUD scale.";
  Shown+=async(o,e)=>{if(!String.IsNullOrEmpty(source))await LoadClip(source);else await ShowReference();};

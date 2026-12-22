@@ -2,7 +2,7 @@
 
 Vertical Studio is a Windows desktop app for turning landscape Medal clips into portrait videos and sharing selected highlights. One editor combines preset selection, visual layout editing, playback, trimming and export. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
 
-Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto Export starts inside the app; TikTok Studio opens from publishing in the same application. **Hide to tray** keeps automatic exports running. Closing the main window or choosing **Exit app** closes the application after the current automatic export, with protection for unsaved layouts and busy tools. Reopening the app activates its existing window.
+Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto Export starts inside the app; TikTok Studio opens from publishing in the same application. The main window's **X** (or Alt+F4) and **Hide to tray** keep automatic exports running and retain your editing session. Double-click the tray icon or reopen the shortcut to restore the same window. To fully quit, right-click the tray icon and choose **Exit Vertical Studio**; it protects unsaved layouts and busy tools and finishes the current automatic export.
 
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 

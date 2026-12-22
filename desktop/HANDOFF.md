@@ -263,3 +263,11 @@ TikTok uses PrepareStudioVideo plus the existing in-process StartStudio; its cap
 PublishAll.cs tests the actual combined review and orchestration with isolated account/draft storage, mocked HTTP and a stubbed browser handoff. It covers cancel, caption routing, outcomes, repeated clicks, pending recovery, partial failure, account changes, missing setup and changed clips. IntegratedBrowser.cs separately checks the real local WebView2 handoff while the publisher is disabled, with one selected file and zero Post clicks.
 
 Verification: desktop/deploy.ps1 passed the Windows build, full offline suite and deployment fixtures. Combined review/result screenshots were inspected using synthetic data. All 15 installed program files matched build hashes, and 13 audited local user files remained unchanged before background restart. The newest recovery backup was retained. Provider results are mocked; real account posting was not performed.
+
+## Close-to-tray lifecycle · 2026-12-23
+
+LayoutDesigner.ConnectApp now accepts hide/toggle callbacks and stores hideToTray. FormClosing intercepts only UserClosing when hosted and not AppClosing, cancels closure and calls HideEditor before the busy/unsaved-close checks. This retains the editor instance, stops preview and leaves manual/background exports intact. Standalone test/designer forms, non-user close reasons and AppClosing are not intercepted. The AppHost close handler sees the cancelled user close and does not call Quit. The desktop Exit app button is removed. Explicit tray Exit and --shutdown keep their existing coordinated Quit path.
+
+AppHost.cs verifies X with unsaved layout state, restoration of the same instance, X during synthetic busy editing, absence of the desktop exit button, and existing busy/worker shutdown protections. No real Task Manager termination or Windows sign-out is performed by the fixture.
+
+Verification: the targeted AppHost fixture and desktop/deploy.ps1 Windows build/full offline/deployment suite passed. All 15 installed program files were hash-verified; 13 audited user files were unchanged before background restart. One current recovery backup remains. Task Manager termination and Windows sign-out were not exercised.

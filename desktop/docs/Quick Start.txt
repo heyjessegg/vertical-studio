@@ -1,6 +1,6 @@
 VERTICAL STUDIO   /   QUICK START
 
-Open VerticalStudio.exe before saving new Medal clips. The editor, Auto Export and TikTok upload window now belong to one application. Auto Export starts inside the app. Hide to tray keeps it running; closing the editor or choosing Exit app finishes the current automatic export and closes the app. Reopening the shortcut restores the same editor.
+Open VerticalStudio.exe before saving new Medal clips. The editor, Auto Export and TikTok upload window now belong to one application. Auto Export starts inside the app. The main window X (or Alt+F4) and Hide to tray keep it running, preserving your current clip and unsaved layout. To close the app completely, right-click its tray icon and choose Exit Vertical Studio. It finishes the current automatic export and checks unsaved work first. Reopening the shortcut restores the same editor.
 Auto Export queues clips while Valorant or Rocket League is running, then exports after the games close and a short cooldown passes. Reopening a listed game stops an unfinished automatic render and queues it to restart later. Auto Export activity shows the waiting reason. Add other games' executable names in Settings; manual exports remain available while playing.
 
 Valorant - Square (178%) goes to Exports\Valorant

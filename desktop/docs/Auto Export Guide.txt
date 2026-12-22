@@ -11,7 +11,7 @@ Valorant uses Square (178%). Rocket League uses Tall (222%, 4:5). To change eith
 
 Look for the Vertical Studio icon near the Windows clock. You may need to click the arrow to see it.
 Double-click the icon to restore the editor. Right-click to open either game folder or check progress, activity history, pause and startup controls.
-Pause waits for the current video to finish. Resume catches up on any new clips. Hide to tray keeps Auto Export running. Closing the editor or choosing Exit app finishes the current automatic export and closes the whole app.
+Pause waits for the current video to finish. Resume catches up on any new clips. Hide to tray keeps Auto Export running. The main window X hides the editor in the tray without stopping exports or discarding edits. Right-click the tray icon and choose Exit Vertical Studio to finish the current automatic export and close the whole app.
 To turn off startup, uncheck Start when I sign in. Exit Vertical Studio closes the application after its current automatic clip. Reopen VerticalStudio.exe to start again. Start when I sign in launches the same executable with --background; updates preserve whether startup was enabled.
 
 The watcher waits for a stable file before starting and retries busy files. Clips are rendered one at a time. Keep Medal installed and leave the Auto Export folder in place. Processed.txt records which files have been handled. If you delete a finished video and want it again, export manually. No videos are posted.
