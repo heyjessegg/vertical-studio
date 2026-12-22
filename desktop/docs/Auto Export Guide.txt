@@ -6,7 +6,7 @@ Auto Export watches the clips folder selected in Settings, default C:\Medal\Clip
 Find your videos in the configured export folder, default Exports beside AutoExport.exe, in the Valorant or Rocket League folder.
 The name shows the game, recording date, local time and layout. A number in brackets keeps clips from the same minute separate. If the Medal timestamp is unavailable, the app uses the file's last modified time.
 
-Valorant uses Square (178%). Rocket League uses Tall (222%, 4:5). To change either one, open VerticalStudio.exe, select that layout, adjust it and click Save. The background app reads those settings for the next clip. Automatic exports always use the entire recording and the configured export folder. For a shorter highlight use the editor's trim controls manually.
+Valorant uses Square (178%). Rocket League uses Tall (222%, 4:5). To change either original preset, select it in VerticalStudio.exe, open Layout designer, then Quick preset settings; adjust and Save. The background app reads those settings for the next clip. Automatic exports always use the entire recording and the configured export folder. For a shorter highlight use the editor's trim controls manually.
 
 Look for the Vertical Studio icon near the Windows clock. You may need to click the arrow to see it.
 Double-click the icon to open your finished videos. Right-click to open either game folder or check progress, activity history, pause and startup controls.
@@ -38,3 +38,5 @@ Place each game folder directly under the clips folder, with recordings inside i
 A newly enabled custom game ignores recordings already present on its first watcher start. Save new clips afterward. Its seed record and ledger survive restarts and preset reassignment. Built-in overrides do not reseed their queue. Removing an override restores the original quick preset; removing a custom game's assignment stops discovering it. Preset changes do not rerender completed exports.
 
 Custom layouts use the same activity view, retries and duplicate protection. Their output names use the game, source file modification time and preset name. No social upload is triggered. Preserve Layouts (presets, copied images and AutoExport.json) and the entire Auto Export state folder when moving the installation. A malformed or missing assigned preset produces an error rather than silently using another layout.
+
+Custom presets can include the Valorant automatic kill-feed and Rocket League boost-meter elements from Add crop... in the designer. Assigned Auto Export layouts render those elements with the same behavior as manual exports. Merely choosing a preset in the main dropdown does not change an Auto Export assignment.

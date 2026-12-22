@@ -12,11 +12,61 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 partial class Studio {
+ CanvasPreset SelectedCustom {get{return choice.SelectedItem as CanvasPreset;}}
+ Label customSummary;
+ Button savePresetButton,resetPresetButton;
+ bool refreshingPresets;
+ void RefreshPresetChoices(string preferredId){
+ string previousId=SelectedCustom==null?null:SelectedCustom.Id;int previousIndex=choice.SelectedIndex;
+ try{
+ var savedPresets=LayoutLibrary.List();string id=preferredId??previousId;
+ refreshingPresets=true;choice.Items.Clear();choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
+ foreach(var preset in savedPresets)choice.Items.Add(preset);
+ var selected=savedPresets.FirstOrDefault(p=>p.Id==id);
+ if(selected!=null)choice.SelectedItem=selected;else choice.SelectedIndex=previousIndex==0?0:1;
+ refreshingPresets=false;
+ if(SelectedCustom!=null||previousId!=null||choice.SelectedIndex!=previousIndex)LoadLayout();
+ }catch(Exception ex){refreshingPresets=false;status.Text="Cannot refresh saved layouts. "+ex.Message;}
+ }
+ void OpenDesigner(){
+ string id=SelectedCustom==null?null:SelectedCustom.Id;
+ var starting=id==null?LayoutLibrary.FromLegacy(choice.SelectedIndex,Values()):LayoutLibrary.Load(id);
+ using(var designer=new LayoutDesigner(starting,file,id==null?new Func<CanvasPreset>(EditQuickSettings):null)){
+ designer.ShowDialog(this);RefreshPresetChoices(designer.SavedPresetId??id);
+ }
+ GoStill();
+ }
+ CanvasPreset EditQuickSettings(){
+ int game=choice.SelectedIndex;int[] before=Values();bool accepted=false;
+ var controls=panel.Controls.Cast<Control>().Where(c=>c.Top>=140&&c.Top<435&&c!=gpuBox&&c!=customSummary).ToArray();
+ var positions=controls.ToDictionary(c=>c,c=>c.Location);
+ using(var dialog=new Form{Text="Quick preset settings / "+(game==0?"Valorant":"Rocket League"),ClientSize=new Size(490,365),StartPosition=FormStartPosition.CenterParent,BackColor=BackColor,ForeColor=ForeColor,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+ try{
+ foreach(var control in controls){dialog.Controls.Add(control);control.Top=positions[control].Y-132;control.Visible=control==simpleHint?game==1:game==0||positions[control].Y<240;}
+ var save=new Button{Text="Save",Bounds=new Rectangle(20,315,135,34)};
+ var reset=new Button{Text="Reset defaults",Bounds=new Rectangle(170,315,135,34)};
+ var cancel=new Button{Text="Cancel",Bounds=new Rectangle(320,315,135,34),DialogResult=DialogResult.Cancel};
+ save.Click+=(o,e)=>{try{Save();accepted=true;dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Cannot save quick preset");}};
+ reset.Click+=(o,e)=>{var defaults=Default(game);for(int i=0;i<10;i++)nums[i].Value=defaults[i];detect.Checked=defaults[10]==1;};
+ dialog.Controls.AddRange(new Control[]{save,reset,cancel});dialog.CancelButton=cancel;dialog.ShowDialog();
+ }finally{
+ foreach(var control in controls){panel.Controls.Add(control);control.Location=positions[control];}
+ if(!accepted){for(int i=0;i<10;i++)nums[i].Value=before[i];detect.Checked=before[10]==1;}
+ LoadLayout();
+ }
+ }
+ return accepted?LayoutLibrary.FromLegacy(game,Values()):null;
+ }
+ static string CustomReferenceClip(string game){
+ string dir=Path.Combine(home,"Source Clips");if(!Directory.Exists(dir))return null;
+ var rule=new List<GameRule>{new GameRule{Game=game}};
+ return Directory.GetFiles(dir,"*",SearchOption.AllDirectories).Where(f=>new[]{".mp4",".mov",".mkv",".webm"}.Contains(Path.GetExtension(f).ToLowerInvariant())&&LayoutLibrary.Match(f,rule)!=null).OrderBy(f=>f,StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+ }
  public class LayoutElement {
  public string Id=Guid.NewGuid().ToString("N"),Name="Gameplay",Kind="Video",Text="Your text",Asset="";
  public int X=0,Y=420,Width=1080,Height=1080,CropX=420,CropY=0,CropWidth=1080,CropHeight=1080;
  public int Blur,Darkness,FontSize=72,Color=System.Drawing.Color.White.ToArgb();
- public bool Visible=true,Locked,Fit;
+ public bool Visible=true,Locked,Fit,AutoFeed;
  public override string ToString(){return (Visible?"":"[Hidden] ")+(Locked?"[Locked] ":"")+Name;}
  }
  public class CanvasPreset {
@@ -35,6 +85,7 @@ partial class Studio {
  if(e.Width<16||e.Height<16||e.X<0||e.Y<0||e.X+e.Width>1080||e.Y+e.Height>1920)throw new IOException("Keep every element inside the portrait canvas.");
  if(e.CropX<0||e.CropY<0||e.CropWidth<2||e.CropHeight<2||e.CropX+e.CropWidth>1920||e.CropY+e.CropHeight>1080)throw new IOException("Keep the crop inside the source frame.");
  if(e.Blur<0||e.Blur>50||e.Darkness<0||e.Darkness>90||e.FontSize<12||e.FontSize>300||e.Text==null||e.Text.Length>1000)throw new IOException("An element setting is outside its allowed range.");
+ if(e.AutoFeed&&(e.Kind!="Video"||e.Fit))throw new IOException("Automatic kill-feed detection requires a video crop with Fit turned off.");
  if(e.Kind=="Image")LayoutLibrary.AssetPath(e.Asset);
  }
  }
@@ -91,8 +142,13 @@ partial class Studio {
  p.Elements[0].Blur=Math.Min(50,values[1]);p.Elements[0].Darkness=values[2];
  var main=p.Elements[1];int scaledWidth=values[0]==222?2400:values[0]==178?1920:2*(int)Math.Round(5.4*values[0]);
  double scale=scaledWidth/1920.0;int height=Math.Min(1920,(int)Math.Round(1080*scale));main.Y=(1920-height)/2;main.Height=height;main.CropWidth=Math.Min(1920,(int)Math.Round(1080/scale));main.CropX=(1920-main.CropWidth)/2;main.CropHeight=Math.Min(1080,(int)Math.Round(height/scale));main.CropY=(1080-main.CropHeight)/2;
- if(game==0){int heightHud=2*(int)Math.Round(values[7]*values[6]/(2.0*values[5]));p.Elements.Add(new LayoutElement{Name="HUD (fixed crop)",X=values[8]-values[7]/2,Y=values[9]-heightHud/2,Width=values[7],Height=heightHud,CropX=values[3],CropY=values[4],CropWidth=values[5],CropHeight=values[6]});}
+ if(game==0){int heightHud=2*(int)Math.Round(values[7]*values[6]/(2.0*values[5]));p.Elements.Add(new LayoutElement{Name="Valorant kill feed",AutoFeed=values[10]>0,X=values[8]-values[7]/2,Y=values[9]-heightHud/2,Width=values[7],Height=heightHud,CropX=values[3],CropY=values[4],CropWidth=values[5],CropHeight=values[6]});}
  return p;
+ }
+ public static LayoutElement CropPreset(string name){
+ if(name=="Valorant automatic kill feed")return new LayoutElement{Name=name,AutoFeed=true,X=586,Y=231,Width=490,Height=166,CropX=1320,CropY=92,CropWidth=592,CropHeight=200};
+ if(name=="Rocket League boost meter")return new LayoutElement{Name=name,X=764,Y=1540,Width=256,Height=256,CropX=1576,CropY=778,CropWidth=228,CropHeight=228};
+ throw new IOException("Unknown crop preset.");
  }
  public static string Output(string folder,string input,CanvasPreset preset,string game){
  CheckGame(game);string dir=Path.Combine(folder,game);Directory.CreateDirectory(dir);
@@ -110,36 +166,44 @@ partial class Studio {
  static int Even(int value){return Math.Max(2,value/2*2);}
  static string RenderLayout(string input,CanvasPreset preset,double start,double duration,string destination,bool still,bool gpu,Action<int> progress){
  preset.Validate();EnsureTools();if(start<0||duration<=0||Double.IsNaN(duration)||Double.IsInfinity(duration))throw new IOException("Choose a valid clip range.");
- var layers=preset.Elements.Where(e=>e.Visible).ToArray();var videos=layers.Where(e=>e.Kind=="Video").ToArray();
+ var layers=preset.Elements.Where(e=>e.Visible).ToArray();var videos=layers.Where(e=>e.Kind=="Video").ToArray();int feedCount=videos.Count(e=>e.AutoFeed),scanned=0;
  var tempFiles=new List<string>();string scratch=Path.Combine(Path.GetDirectoryName(destination),Guid.NewGuid().ToString("N")+Path.GetExtension(destination));
  try{
  var args=new StringBuilder(Input(input,start,still?0:duration));var graph=new StringBuilder();
  graph.Append("color=c=black:s=1080x1920:r=60:d="+(still?1:duration).ToString("0.######",CultureInfo.InvariantCulture)+"[base];");
- if(videos.Length>0){graph.Append("[0:v]fps=60,scale=1920:1080,setsar=1");if(still)graph.Append(",trim=end_frame=1,setpts=PTS-STARTPTS");if(videos.Length>1)graph.Append(",split="+videos.Length);for(int v=0;v<videos.Length;v++)graph.Append("[video"+v+"]");graph.Append(';');}
+ if(videos.Length>0){graph.Append("[0:v]fps=60:start_time=0,scale=1920:1080,setsar=1");if(still)graph.Append(",trim=end_frame=1,setpts=PTS-STARTPTS");if(videos.Length>1)graph.Append(",split="+videos.Length);for(int v=0;v<videos.Length;v++)graph.Append("[video"+v+"]");graph.Append(';');}
  int videoIndex=0,imageIndex=1;string composite="base";
  for(int i=0;i<layers.Length;i++){
- var layer=layers[i];int w=Even(layer.Width),h=Even(layer.Height);string label="layer"+i;
+ var layer=layers[i];int w=Even(layer.Width),h=Even(layer.Height);string label="layer"+i,commands=null;
  if(layer.Kind=="Video"){
  graph.Append("[video"+(videoIndex++)+"]crop="+Even(layer.CropWidth)+":"+Even(layer.CropHeight)+":"+(layer.CropX/2*2)+":"+(layer.CropY/2*2));
- graph.Append(",scale="+w+":"+h+":force_original_aspect_ratio="+(layer.Fit?"decrease":"increase")+":flags=lanczos");
- graph.Append(layer.Fit?",pad="+w+":"+h+":(ow-iw)/2:(oh-ih)/2:color=black":",crop="+w+":"+h);
+ graph.Append(",scale="+w+":"+h+(layer.AutoFeed?":flags=lanczos":":force_original_aspect_ratio="+(layer.Fit?"decrease":"increase")+":flags=lanczos"));
+ if(!layer.AutoFeed)graph.Append(layer.Fit?",pad="+w+":"+h+":(ow-iw)/2:(oh-ih)/2:color=black":",crop="+w+":"+h);
  if(layer.Blur>0)graph.Append(",gblur=sigma="+layer.Blur+":steps=2");
  graph.Append(",setsar=1,format=rgba");
  if(layer.Darkness>0){string level=(1-layer.Darkness/100.0).ToString("0.00",CultureInfo.InvariantCulture);graph.Append(",colorchannelmixer=rr="+level+":gg="+level+":bb="+level);}
- graph.Append("["+label+"];");
+ if(layer.AutoFeed){
+ string mask=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".gray");commands=mask+".cmds";tempFiles.Add(mask);tempFiles.Add(commands);
+ var settings=new int[11];settings[5]=Even(layer.CropWidth);settings[6]=Even(layer.CropHeight);settings[7]=w;settings[9]=layer.Y+h/2;
+ string scan="fps=60:start_time=0,scale=1920:1080:flags=lanczos,setsar=1,crop="+Even(layer.CropWidth)+":"+Even(layer.CropHeight)+":"+(layer.CropX/2*2)+":"+(layer.CropY/2*2);
+ Feed(Input(input,start,still?0:duration),scan,mask,still,p=>progress((scanned*28+p)/feedCount),duration,settings,h,"crop"+i);scanned++;
+ args.Append("-f rawvideo -pixel_format gray -video_size 148x50 -framerate 60 -i "+Q(mask)+" ");
+ graph.Append("[raw"+i+"];["+(imageIndex++)+":v]scale="+w+":"+h+":flags=bilinear,format=gray[alpha"+i+"];[raw"+i+"][alpha"+i+"]alphamerge["+label+"];");
+ }else graph.Append("["+label+"];");
  }else{
  string imagePath;
  if(layer.Kind=="Text"){imagePath=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png");tempFiles.Add(imagePath);using(var bitmap=LayoutText(layer))bitmap.Save(imagePath,System.Drawing.Imaging.ImageFormat.Png);}
  else{imagePath=LayoutLibrary.AssetPath(layer.Asset);if(!File.Exists(imagePath))throw new IOException("Image missing for "+layer.Name+". Replace it in the designer.");}
  args.Append("-loop 1 -framerate 60 -i "+Q(imagePath)+" ");graph.Append("["+(imageIndex++)+":v]scale="+w+":"+h+",format=rgba["+label+"];");
  }
- string next="mix"+i;graph.Append("["+composite+"]["+label+"]overlay="+layer.X+":"+layer.Y+":shortest=1:format=auto["+next+"];");composite=next;
+ if(commands!=null){graph.Append("["+composite+"]sendcmd=f="+commands.Replace("\\","/").Replace(":","\\\\:")+"[positioned"+i+"];");composite="positioned"+i;}
+ string next="mix"+i;graph.Append("["+composite+"]["+label+"]"+(commands==null?"overlay":"overlay@crop"+i)+"="+layer.X+":"+layer.Y+":shortest=1:format=auto["+next+"];");composite=next;
  }
  graph.Append("["+composite+"]format=yuv420p[out]");
  string common=args+"-filter_complex "+Q(graph.ToString())+" -map [out] -progress pipe:1 ";string error="";
  foreach(string codec in still?new[]{"png"}:gpu?new[]{"h264_amf -quality quality -rc vbr_peak","h264_nvenc","h264_qsv","libx264 -preset veryfast"}:new[]{"libx264 -preset veryfast"}){
  string tail=still?"-frames:v 1 -an -update 1 ":"-t "+duration.ToString("0.######",CultureInfo.InvariantCulture)+" -map 0:a:0? -af volume=-2dB,alimiter=limit=0.84:level=false:latency=1 -c:a aac -ar 48000 -b:a 256k -c:v "+codec+" -b:v 18000k -maxrate 20000k -bufsize 36000k -g 120 -movflags +faststart ";
- using(var process=Run("ffmpeg7",common+tail+Q(scratch))){var errors=process.StandardError.ReadToEndAsync();string line;while((line=process.StandardOutput.ReadLine())!=null){long us;if(line.StartsWith("out_time_us=")&&long.TryParse(line.Substring(12),out us))progress((int)Math.Max(0,Math.Min(99,us/(duration*10000))));}process.WaitForExit();error=errors.Result;if(process.ExitCode==0&&File.Exists(scratch)&&new FileInfo(scratch).Length>0){File.Move(scratch,destination);progress(100);return codec;}}
+ using(var process=Run("ffmpeg7",common+tail+Q(scratch))){var errors=process.StandardError.ReadToEndAsync();string line;while((line=process.StandardOutput.ReadLine())!=null){long us;if(line.StartsWith("out_time_us=")&&long.TryParse(line.Substring(12),out us))progress((int)Math.Max(0,Math.Min(99,(feedCount>0?28:0)+(feedCount>0?72:100)*us/(duration*1000000))));}process.WaitForExit();error=errors.Result;if(process.ExitCode==0&&File.Exists(scratch)&&new FileInfo(scratch).Length>0){File.Move(scratch,destination);progress(100);return codec;}}
  if(File.Exists(scratch))File.Delete(scratch);
  }throw new IOException("Could not render this layout. "+error);
  }finally{if(File.Exists(scratch))File.Delete(scratch);foreach(string path in tempFiles)if(File.Exists(path))File.Delete(path);}
@@ -161,9 +225,17 @@ partial class Studio {
  RectangleF Screen(RectangleF r){float sx=viewport.Width/(Source?1920:1080),sy=viewport.Height/(Source?1080:1920);return new RectangleF(viewport.X+r.X*sx,viewport.Y+r.Y*sy,r.Width*sx,r.Height*sy);}
  PointF Logical(Point p){return new PointF((p.X-viewport.X)*(Source?1920:1080)/viewport.Width,(p.Y-viewport.Y)*(Source?1080:1920)/viewport.Height);}
  static PointF[] Handles(RectangleF r){return new[]{new PointF(r.Left,r.Top),new PointF(r.Left+r.Width/2,r.Top),new PointF(r.Right,r.Top),new PointF(r.Right,r.Top+r.Height/2),new PointF(r.Right,r.Bottom),new PointF(r.Left+r.Width/2,r.Bottom),new PointF(r.Left,r.Bottom),new PointF(r.Left,r.Top+r.Height/2)};}
+ static int PreviewFeedRows(Image frame,RectangleF crop){
+ using(var sample=new Bitmap(148,50)){
+ using(var graphics=Graphics.FromImage(sample)){graphics.InterpolationMode=InterpolationMode.HighQualityBilinear;graphics.DrawImage(frame,new RectangleF(0,0,148,50),crop,GraphicsUnit.Pixel);}
+ var pixels=new byte[22200];for(int y=0;y<50;y++)for(int x=0;x<148;x++){var color=sample.GetPixel(x,y);int offset=3*(y*148+x);pixels[offset]=color.R;pixels[offset+1]=color.G;pixels[offset+2]=color.B;}
+ int rows=0;for(int row=0;row<5;row++)if(FeedRow(pixels,row))rows=row+1;return rows;
+ }
+ }
  static void DrawVideo(Graphics g,Image frame,RectangleF box,LayoutElement e){
  if(frame==null){using(var fill=new SolidBrush(Color.FromArgb(37,53,67)))g.FillRectangle(fill,box);using(var ink=new SolidBrush(Color.LightGray))g.DrawString(e.Name,SystemFonts.MessageBoxFont,ink,box);return;}
  RectangleF crop=new RectangleF(e.CropX*frame.Width/1920f,e.CropY*frame.Height/1080f,e.CropWidth*frame.Width/1920f,e.CropHeight*frame.Height/1080f);
+ if(e.AutoFeed){int rows=PreviewFeedRows(frame,crop);if(rows==0)return;float active=rows/5f;crop.Height*=active;box.Y+=box.Height*(1-active);box.Height*=active;g.DrawImage(frame,box,crop,GraphicsUnit.Pixel);if(e.Darkness>0)using(var ink=new SolidBrush(Color.FromArgb(e.Darkness*255/100,0,0,0)))g.FillRectangle(ink,box);return;}
  float sourceRatio=crop.Width/crop.Height,targetRatio=box.Width/box.Height;
  if(e.Fit)g.FillRectangle(Brushes.Black,box);
  if(e.Fit){if(sourceRatio>targetRatio){float h=box.Width/sourceRatio;box=new RectangleF(box.X,box.Y+(box.Height-h)/2,box.Width,h);}else{float w=box.Height*sourceRatio;box=new RectangleF(box.X+(box.Width-w)/2,box.Y,w,box.Height);}}
@@ -216,6 +288,7 @@ partial class Studio {
  }
 
  class LayoutDesigner:Form {
+ public string SavedPresetId {get{return File.Exists(Path.Combine(LayoutLibrary.Root,"Preset-"+model.Id+".json"))?model.Id:null;}}
  CanvasPreset model;
  readonly CanvasPreset legacy;
  string selectedId="",saved="",clip="",lastOutput="";
@@ -227,6 +300,7 @@ partial class Studio {
  readonly ListBox elements=new ListBox();
  readonly ComboBox presets=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
  readonly TextBox presetName=new TextBox(),gameName=new TextBox(),elementName=new TextBox(),words=new TextBox{Multiline=true,ScrollBars=ScrollBars.Vertical};
+ readonly CheckBox autoFeed=new CheckBox{Text="Hide empty Valorant kill-feed rows"};
  readonly CheckBox visible=new CheckBox{Text="Visible"},locked=new CheckBox{Text="Lock position"},fit=new CheckBox{Text="Fit whole crop (adds black bars)"},gpu=new CheckBox{Text="GPU with CPU fallback",Checked=true};
  readonly NumericUpDown[] dimensions=new NumericUpDown[4];
  readonly NumericUpDown blur=new NumericUpDown{Maximum=50},dark=new NumericUpDown{Maximum=90},fontSize=new NumericUpDown{Minimum=12,Maximum=300,Value=72};
@@ -247,9 +321,9 @@ partial class Studio {
  void Select(int index){if(index<0||index>=model.Elements.Count)return;selectedId=model.Elements[index].Id;RefreshElements();Changed(false);}
  void Inspect(){
  loading=true;var layer=Selected;bool present=layer!=null;
- foreach(var c in new Control[]{elementName,visible,locked,fit,blur,dark,fontSize,words})c.Enabled=present;
+ foreach(var c in new Control[]{elementName,visible,locked,fit,blur,dark,fontSize,words,autoFeed})c.Enabled=present;
  foreach(var control in dimensions)control.Enabled=present&&!layer.Locked;
- if(present){elementName.Text=layer.Name;visible.Checked=layer.Visible;locked.Checked=layer.Locked;fit.Checked=layer.Fit;dimensions[0].Value=layer.X;dimensions[1].Value=layer.Y;dimensions[2].Value=layer.Width;dimensions[3].Value=layer.Height;blur.Value=layer.Blur;dark.Value=layer.Darkness;fontSize.Value=layer.FontSize;words.Text=layer.Text;words.Enabled=fontSize.Enabled=layer.Kind=="Text";fit.Enabled=blur.Enabled=dark.Enabled=layer.Kind=="Video";}
+ if(present){elementName.Text=layer.Name;visible.Checked=layer.Visible;locked.Checked=layer.Locked;fit.Checked=layer.Fit;autoFeed.Checked=layer.AutoFeed;dimensions[0].Value=layer.X;dimensions[1].Value=layer.Y;dimensions[2].Value=layer.Width;dimensions[3].Value=layer.Height;blur.Value=layer.Blur;dark.Value=layer.Darkness;fontSize.Value=layer.FontSize;words.Text=layer.Text;words.Enabled=fontSize.Enabled=layer.Kind=="Text";blur.Enabled=dark.Enabled=autoFeed.Enabled=layer.Kind=="Video";fit.Enabled=layer.Kind=="Video"&&!layer.AutoFeed;}
  else{elementName.Text="Select an element";words.Text="";}
  loading=false;
  }
@@ -262,6 +336,8 @@ partial class Studio {
  void NewLayout(CanvasPreset next){if(!LeaveLayout())return;model=LayoutLibrary.Copy(next);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";saved=Snapshot();undo.Clear();redo.Clear();RefreshPresets();Changed(true);message.Text="New layout. Name it, choose a game, and save when ready.";}
  void Undo(bool forward){var from=forward?redo:undo;var to=forward?undo:redo;if(from.Count==0)return;to.Add(Snapshot());model=new JavaScriptSerializer().Deserialize<CanvasPreset>(from.Last());from.RemoveAt(from.Count-1);if(!model.Elements.Any(e=>e.Id==selectedId))selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";RefreshPresets();Changed(true);}
  void Add(string kind){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");var layer=new LayoutElement{Kind=kind,Name=kind=="Video"?"New crop":kind};if(kind=="Text"){layer.X=80;layer.Y=120;layer.Width=920;layer.Height=180;}if(kind=="Image"){using(var picker=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp",Title="Add a local image"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;layer.Asset=LayoutLibrary.ImportImage(picker.FileName);}layer.X=60;layer.Y=60;layer.Width=300;layer.Height=300;}Checkpoint();model.Elements.Add(layer);selectedId=layer.Id;Changed(true);}
+ void CropMenu(){var menu=new ContextMenuStrip();menu.Items.Add("Free crop",null,(o,e)=>{try{Add("Video");}catch(Exception ex){MessageBox.Show(this,ex.Message,"Crop preset");}});menu.Items.Add(new ToolStripSeparator());foreach(string name in new[]{"Valorant automatic kill feed","Rocket League boost meter"}){string value=name;menu.Items.Add(value,null,(o,e)=>{try{AddCropPreset(value);}catch(Exception ex){MessageBox.Show(this,ex.Message,"Crop preset");}});}menu.Show(Cursor.Position);}
+ void AddCropPreset(string name){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");var layer=LayoutLibrary.CropPreset(name);Checkpoint();model.Elements.Add(layer);selectedId=layer.Id;Changed(true);message.Text="Crop preset added. Adjust its source for your HUD scale, then move or resize it on the portrait.";}
  void DeleteElement(){if(Selected==null)return;if(Selected.Locked){message.Text="Unlock this element before deleting it.";return;}Checkpoint();model.Elements.Remove(Selected);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";Changed(true);}
  void Duplicate(){if(Selected==null)return;if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");Checkpoint();var copy=LayoutLibrary.Copy(Selected);copy.Id=Guid.NewGuid().ToString("N");copy.Name=(copy.Name.Length>52?copy.Name.Substring(0,52):copy.Name)+" copy";copy.Locked=false;model.Elements.Add(copy);selectedId=copy.Id;Changed(true);}
  void Reorder(int direction){if(Selected==null)return;int index=model.Elements.IndexOf(Selected),next=index+direction;if(next<0||next>=model.Elements.Count)return;Checkpoint();var value=Selected;model.Elements.RemoveAt(index);model.Elements.Insert(next,value);Changed(true);}
@@ -299,7 +375,8 @@ partial class Studio {
  dialog.ShowDialog(this);
  }
  }
- public LayoutDesigner(CanvasPreset starting,string source){
+ public LayoutDesigner(CanvasPreset starting,string source):this(starting,source,null){}
+ public LayoutDesigner(CanvasPreset starting,string source,Func<CanvasPreset> quickSettings){
  legacy=LayoutLibrary.Copy(starting);model=LayoutLibrary.Copy(starting);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";saved=Snapshot();
  Text="Vertical Studio / Layout designer";ClientSize=new Size(1240,800);MinimumSize=new Size(1040,700);BackColor=Color.FromArgb(18,23,32);ForeColor=Color.WhiteSmoke;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterScreen;Icon=StudioIcon(SystemInformation.IconSize);KeyPreview=true;
  var toolbar=new Panel{Dock=DockStyle.Top,Height=54};Controls.Add(toolbar);
@@ -314,12 +391,14 @@ partial class Studio {
  ButtonAt(library,"New",12,254,108,()=>{var menu=new ContextMenuStrip();foreach(string name in new[]{"Blank","Blurred gameplay","Facecam + gameplay"}){string value=name;menu.Items.Add(value,null,(o,e)=>NewLayout(LayoutLibrary.Starter(value)));}menu.Items.Add("Copy quick preset",null,(o,e)=>{var copy=LayoutLibrary.Copy(legacy);copy.Id=Guid.NewGuid().ToString("N");NewLayout(copy);});menu.Show(Cursor.Position);});
  ButtonAt(library,"Delete preset",130,254,114,()=>{if(MessageBox.Show(this,"Delete this saved preset? Your clips and exports stay in place.","Delete preset",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;LayoutLibrary.Delete(model.Id);saved=Snapshot();NewLayout(LayoutLibrary.Starter("Blurred gameplay"));});
  LabelAt(library,"ELEMENTS / TOP LAYER FIRST",12,306,232);Place(library,elements,12,336,232,174);
- ButtonAt(library,"Add crop",12,520,108,()=>Add("Video"));ButtonAt(library,"Add text",130,520,114,()=>Add("Text"));ButtonAt(library,"Add image",12,560,108,()=>Add("Image"));ButtonAt(library,"Duplicate",130,560,114,Duplicate);ButtonAt(library,"Move up",12,600,108,()=>Reorder(1));ButtonAt(library,"Move down",130,600,114,()=>Reorder(-1));ButtonAt(library,"Delete element",12,640,232,DeleteElement);
+ ButtonAt(library,"Add crop...",12,520,108,CropMenu);ButtonAt(library,"Add text",130,520,114,()=>Add("Text"));ButtonAt(library,"Add image",12,560,108,()=>Add("Image"));ButtonAt(library,"Duplicate",130,560,114,Duplicate);ButtonAt(library,"Move up",12,600,108,()=>Reorder(1));ButtonAt(library,"Move down",130,600,114,()=>Reorder(-1));ButtonAt(library,"Delete element",12,640,232,DeleteElement);
+ if(quickSettings!=null)ButtonAt(library,"Quick preset settings",12,686,232,()=>{if(!LeaveLayout())return;var updated=quickSettings();if(updated!=null){saved=Snapshot();NewLayout(updated);}});
  LabelAt(inspector,"ELEMENT / DRAG HANDLES TO RESIZE",12,12,370);Place(inspector,elementName,12,42,364);Place(inspector,visible,12,82,120);Place(inspector,locked,150,82,200);Place(inspector,fit,12,116,364);
- LabelAt(inspector,"SOURCE CROP / DRAG TO REFRAME",12,156,364);Place(inspector,crop,12,184,364,205);ButtonAt(inspector,"Reset source crop",12,396,364,()=>{if(Selected==null||Selected.Kind!="Video"||Selected.Locked)return;Edit(()=>{Selected.CropX=Selected.CropY=0;Selected.CropWidth=1920;Selected.CropHeight=1080;});});
- LabelAt(inspector,"POSITION AND SIZE",12,442,364);string[] names={"Left","Top","Width","Height"};for(int i=0;i<4;i++){int index=i,x=12+(i%2)*185,y=474+(i/2)*44;LabelAt(inspector,names[i],x,y,65);dimensions[i]=new NumericUpDown{Maximum=i%2==0?1080:1920,Minimum=i<2?0:16};Place(inspector,dimensions[i],x+66,y,106);dimensions[i].ValueChanged+=(o,e)=>{if(loading)return;Edit(()=>{var layer=Selected;int value=(int)dimensions[index].Value;if(index==0)layer.X=Math.Min(1080-layer.Width,value);if(index==1)layer.Y=Math.Min(1920-layer.Height,value);if(index==2)layer.Width=Math.Min(1080-layer.X,value);if(index==3)layer.Height=Math.Min(1920-layer.Y,value);});Inspect();};}
- LabelAt(inspector,"Blur",12,568,60);Place(inspector,blur,80,568,90);LabelAt(inspector,"Darkness %",196,568,100);Place(inspector,dark,300,568,76);LabelAt(inspector,"Text size",12,614,100);Place(inspector,fontSize,114,614,90);ButtonAt(inspector,"Text colour",218,612,158,()=>{if(Selected==null||Selected.Kind!="Text")return;using(var picker=new ColorDialog{Color=Color.FromArgb(Selected.Color)})if(picker.ShowDialog(this)==DialogResult.OK)Edit(()=>Selected.Color=picker.Color.ToArgb());});Place(inspector,words,12,656,364,92);
- ButtonAt(inspector,"Replace image",12,758,364,()=>{if(Selected==null||Selected.Kind!="Image")return;using(var picker=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp"})if(picker.ShowDialog(this)==DialogResult.OK){string asset=LayoutLibrary.ImportImage(picker.FileName);Edit(()=>Selected.Asset=asset);}});
+ LabelAt(inspector,"SOURCE CROP / DRAG TO REFRAME",12,186,364);Place(inspector,crop,12,214,364,205);ButtonAt(inspector,"Reset source crop",12,426,364,()=>{if(Selected==null||Selected.Kind!="Video"||Selected.Locked)return;Edit(()=>{Selected.CropX=Selected.CropY=0;Selected.CropWidth=1920;Selected.CropHeight=1080;});});
+ LabelAt(inspector,"POSITION AND SIZE",12,472,364);string[] names={"Left","Top","Width","Height"};for(int i=0;i<4;i++){int index=i,x=12+(i%2)*185,y=504+(i/2)*44;LabelAt(inspector,names[i],x,y,65);dimensions[i]=new NumericUpDown{Maximum=i%2==0?1080:1920,Minimum=i<2?0:16};Place(inspector,dimensions[i],x+66,y,106);dimensions[i].ValueChanged+=(o,e)=>{if(loading)return;Edit(()=>{var layer=Selected;int value=(int)dimensions[index].Value;if(index==0)layer.X=Math.Min(1080-layer.Width,value);if(index==1)layer.Y=Math.Min(1920-layer.Height,value);if(index==2)layer.Width=Math.Min(1080-layer.X,value);if(index==3)layer.Height=Math.Min(1920-layer.Y,value);});Inspect();};}
+ LabelAt(inspector,"Blur",12,598,60);Place(inspector,blur,80,598,90);LabelAt(inspector,"Darkness %",196,598,100);Place(inspector,dark,300,598,76);LabelAt(inspector,"Text size",12,644,100);Place(inspector,fontSize,114,644,90);ButtonAt(inspector,"Text colour",218,642,158,()=>{if(Selected==null||Selected.Kind!="Text")return;using(var picker=new ColorDialog{Color=Color.FromArgb(Selected.Color)})if(picker.ShowDialog(this)==DialogResult.OK)Edit(()=>Selected.Color=picker.Color.ToArgb());});Place(inspector,words,12,686,364,92);
+ ButtonAt(inspector,"Replace image",12,788,364,()=>{if(Selected==null||Selected.Kind!="Image")return;using(var picker=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp"})if(picker.ShowDialog(this)==DialogResult.OK){string asset=LayoutLibrary.ImportImage(picker.FileName);Edit(()=>Selected.Asset=asset);}});
+ Place(inspector,autoFeed,12,146,364,28);autoFeed.CheckedChanged+=(o,e)=>{if(loading)return;Edit(()=>{Selected.AutoFeed=autoFeed.Checked;if(Selected.AutoFeed)Selected.Fit=false;});Inspect();};
  presets.SelectionChangeCommitted+=(o,e)=>{var chosen=presets.SelectedItem as CanvasPreset;if(chosen==null)return;if(!LeaveLayout()){RefreshPresets();return;}model=LayoutLibrary.Load(chosen.Id);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";saved=Snapshot();undo.Clear();redo.Clear();RefreshPresets();Changed(true);};
  presetName.MaxLength=gameName.MaxLength=elementName.MaxLength=60;
  presetName.TextChanged+=(o,e)=>{if(!loading){Checkpoint();model.Name=presetName.Text;Changed(false);}};gameName.TextChanged+=(o,e)=>{if(!loading){Checkpoint();model.Game=gameName.Text;Changed(false);}};
@@ -330,7 +409,7 @@ partial class Studio {
  KeyDown+=(o,e)=>{if(e.Control&&e.KeyCode==Keys.S){SavePreset(e.Shift);e.SuppressKeyPress=true;}else if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)&&!(ActiveControl is TextBox)){Undo(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;}};
  FormClosing+=(o,e)=>{if(busy){e.Cancel=true;return;}e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{if(frame!=null)frame.Dispose();};
  RefreshPresets();Changed(true);message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
- if(starting.Game=="Valorant")message.Text="This copy uses a fixed HUD crop. The original quick preset keeps automatic kill-feed detection.";
+ if(starting.Game=="Valorant")message.Text="Valorant kill-feed crops can hide empty rows automatically. Adjust the source crop for your HUD scale.";
  Shown+=async(o,e)=>{if(!String.IsNullOrEmpty(source))await LoadClip(source);};
  }
  }

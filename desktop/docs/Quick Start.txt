@@ -7,11 +7,11 @@ Rocket League - Tall (222%) goes to Exports\Rocket League
 
 Right-click the Vertical Studio icon by the clock to open either folder. Double-click for both folders.
 
-To edit manually, launch VerticalStudio.exe. Drop one clip to preview and trim. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. Refresh preview after adjustments. Reset restores the default layout. Save makes the new settings apply to future automatic exports too.
+To edit manually, launch VerticalStudio.exe. Drop one clip to preview and trim. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. Refresh preview after adjustments. The dropdown includes built-in and saved custom presets. Edit or Layout designer opens detailed editing. For built-in controls, open Quick preset settings inside the designer; Save updates the original preset, Reset defaults restores its defaults and Cancel discards changes. Reload on the front screen rereads saved settings.
 
 Before you open a clip, the portrait preview shows the selected preset using a local sample from Source Clips beside the app. RocketLeague.mp4 and Valorant.mp4 are supported, as are video filenames or subfolders containing the game name. Selecting another preset refreshes its reference. Refresh preview applies layout adjustments to the reference. Open your own clip to edit or export it. Reference clips stay local and are never selected for export automatically. If a sample is missing, the status explains that you can open a clip instead.
 
-Drop two or more clips together to start a full-length batch. The game name must appear in the filename or folder. Unknown games are skipped. Settings selects the clips folder and the parent directory for editor and automatic exports. Your two game folders are created inside it. Re-exporting creates a numbered copy.
+Drop two or more clips together to start a full-length batch. A selected custom layout applies to every clip. With a built-in selected, the game name must appear in the filename or folder; unknown games are skipped. Settings selects the clips folder and the parent directory for editor and automatic exports. Your two game folders are created inside it. Re-exporting creates a numbered copy.
 
 Your original recordings are unchanged. The automatic watcher remembers processed clips. Moving or deleting an export does not trigger another render. See Auto Export Guide.txt for startup and pause controls.
 
@@ -29,10 +29,18 @@ LAYOUT DESIGNER / CUSTOM PRESETS
 
 Open Layout designer from the editor. New offers Blank, Blurred gameplay, Facecam + gameplay or a copy of your quick preset. Give the preset a name and game, then Save. Save as makes an independent version. Deleting a preset leaves videos alone; remove its Auto Export assignment first.
 
-Open a 16:9 clip from any game. Add crop, Add text or Add image creates an element. Select it in the list or portrait, drag to move, and drag handles to resize. For video elements, use the source panel to reframe the crop independently. Fit whole crop adds black bars. Lock position protects movement, resizing and deletion. Move up/down changes stacking. Visible hides without deleting. Duplicate and Delete element are undoable. Scroll the side panels for lower controls.
+Open a 16:9 clip from any game. Add crop... offers a free crop or a reusable HUD crop. Add text and Add image create overlays. Select it in the list or portrait, drag to move, and drag handles to resize. For video elements, use the source panel to reframe the crop independently. Fit whole crop adds black bars. Lock position protects movement, resizing and deletion. Move up/down changes stacking. Visible hides without deleting. Duplicate and Delete element are undoable. Scroll the side panels for lower controls.
 
 Ctrl+S saves; Ctrl+Shift+S saves a new copy; Ctrl+Z/Y undo/redo layout changes outside text entry. With the portrait focused, arrow keys nudge one pixel, Shift+arrow ten and Delete removes an unlocked element. Numeric positioning is also available.
 
-Frame and Refresh frame select the editing still. Preview export renders the exact result; interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. There is no moving playback or keyframe timeline. Copied Valorant presets use a fixed HUD crop; the original quick editor retains automatic kill-feed detection.
+Frame and Refresh frame select the editing still. Preview export renders the exact result; interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. There is no moving playback or keyframe timeline. New Valorant copies retain automatic kill-feed detection when enabled in the original preset.
 
-Save the preset before assigning it under Auto Export games. Keep the local Layouts folder beside the app: it contains presets, copied overlay images and game assignments, but no source recording or trim selection. Updates preserve it. The original multi-file quick-editor batch still uses its two built-in layouts.
+Save the preset before assigning it under Auto Export games. Keep the local Layouts folder beside the app: it contains presets, copied overlay images and game assignments, but no source recording or trim selection. Updates preserve it. Saved layouts also appear in the main dropdown when you return from the designer. Importing a clip keeps a selected custom layout; custom batches apply it to all selected files. Built-in batches still detect each game.
+
+CROP PRESETS
+
+Choose Add crop... / Valorant automatic kill feed or Rocket League boost meter in the designer. Each adds an independent video crop with a starting HUD region. Move and resize it on the portrait, and adjust its source for your recording/HUD scale. Duplicate, hide and delete work like other elements.
+
+Hide empty Valorant kill-feed rows enables the existing row detector and anchors active rows at the bottom of the element box. Fit is disabled for this element while detection is enabled. Turning detection off returns it to a normal crop. Multiple automatic feed elements are supported. The boost meter starts at the lower-right source HUD; it is a regular crop, not a numeric boost reader. Preview export shows the exact result; live still detection/edges and blur are approximate.
+
+Older saved fixed HUD crops are preserved. Enable automatic detection on the existing crop or replace it with the new crop preset. No automatic boost overlay is added to the built-in Rocket League layout.

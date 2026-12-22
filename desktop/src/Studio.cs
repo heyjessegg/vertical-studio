@@ -315,7 +315,12 @@ icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(expor
  using(var p=Run("ffprobe","-v error "+what+" -of csv=p=0 "+Q(f))){string a=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();if(p.ExitCode!=0)throw new Exception("Cannot open video. "+p.StandardError.ReadToEnd());return a;}}
  static string Input(string f,double start,double duration){return "-hide_banner -nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+(duration>0?" -t "+duration.ToString("0.###",CultureInfo.InvariantCulture):"")+" -i "+Q(f)+" ";}
  static bool Accent(byte[] a,int k){int r=a[k],g=a[k+1],b=a[k+2];return (r>162&&r-g>65&&Math.Abs(g-b)<34)||(g>134&&g-r>45&&b-r>26&&Math.Abs(g-b)<56);}
- static void Feed(string input,string crop,string path,bool still,Action<int> progress,double length,int[] layout){
+ static bool FeedRow(byte[] pixels,int row){
+ int count=0,edge=0;
+ for(int x=1;x<145;x++){int hits=0;for(int y=2;y<=7;y++)if(Accent(pixels,3*((row*10+y)*148+x)))hits++;if(hits>=3){if(x>=142)edge++;if(x<120)count++;}}
+ return count>=12&&(edge>0||count>=36);
+ }
+ static void Feed(string input,string crop,string path,bool still,Action<int> progress,double length,int[] layout,int outputHeight=0,string target="feed"){
  using(var p=Run("ffmpeg7",input+"-vf "+Q(crop+",scale=148:50:flags=area,format=rgb24")+(still?" -frames:v 1":"")+" -an -f rawvideo pipe:1"))
  using(var stream=new BinaryReader(p.StandardOutput.BaseStream))
  using(var commands=new StreamWriter(path+".cmds",false,new UTF8Encoding(false))) using(var output=File.Create(path)){int last=-1;
@@ -323,15 +328,11 @@ icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(expor
  var a=stream.ReadBytes(22200);if(a.Length==0)break;if(a.Length!=22200)throw new Exception("Incomplete HUD frame");
  var mask=new byte[7400];int rows=0;
  for(int row=0;row<5;row++){
- int count=0,left=148,edge=0;
- for(int x=1;x<145;x++){
- int hits=0;for(int y=2;y<=7;y++)if(Accent(a,3*((row*10+y)*148+x)))hits++;
- if(hits>=3){if(x>=142)edge++;if(x<120){count++;left=Math.Min(left,x);}}}
- if(count<12||(edge==0&&count<36)){if(layout==null)break;}else rows=row+1;
- left=0;int fade=layout==null?40:8;for(int y=0;y<10;y++)for(int x=left;x<146;x++)
+ if(!FeedRow(a,row)){if(layout==null)break;}else rows=row+1;
+ int left=0,fade=layout==null?40:8;for(int y=0;y<10;y++)for(int x=left;x<146;x++)
  mask[(10*row+y)*148+x]=(byte)Math.Min(y==0||y==9?155:255,Math.Min((x-left)*fade,(146-x)*120));
  }
- if(layout!=null)Array.Clear(mask,1480*rows,1480*(5-rows));if(layout!=null&&last!=rows){int height=2*(int)Math.Round(layout[7]*layout[6]/(2.0*layout[5]));int top=layout[9]+height/2-(int)Math.Round(height*Math.Max(rows,1)/5.0);commands.WriteLine((frame/60.0).ToString("0.000000",CultureInfo.InvariantCulture)+" overlay@feed y "+top+";");last=rows;}output.Write(mask,0,7400);if(++frame%30==0)progress((int)Math.Min(28,frame*28/(60*length)));
+ if(layout!=null)Array.Clear(mask,1480*rows,1480*(5-rows));if(layout!=null&&last!=rows){int height=outputHeight>0?outputHeight:2*(int)Math.Round(layout[7]*layout[6]/(2.0*layout[5]));int top=layout[9]+height/2-(int)Math.Round(height*Math.Max(rows,1)/5.0);commands.WriteLine((frame/60.0).ToString("0.000000",CultureInfo.InvariantCulture)+" overlay@"+target+" y "+top+";");last=rows;}output.Write(mask,0,7400);if(++frame%30==0)progress((int)Math.Min(28,frame*28/(60*length)));
  }p.WaitForExit();if(frame==0||p.ExitCode!=0)throw new Exception("Feed scan failed. "+err.Result);
  }}
  static string Render(string f,int n,int[] a,double start,double duration,string dest,bool still,bool gpu,Action<int> progress){
@@ -374,7 +375,7 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  L(keys[i],x,y,103);nums[i]=Put(new NumericUpDown(){Minimum=min,Maximum=max,DecimalPlaces=i>=10?2:0,BackColor=Color.FromArgb(38,45,56),ForeColor=Color.White,BorderStyle=BorderStyle.FixedSingle},x+105,y,90,26);}
  int[] Values(){return nums.Take(10).Select(k=>(int)k.Value).Concat(new[]{detect.Checked?1:0}).ToArray();}
  Label simpleHint; void ApplyValues(int[] a){bool basic=choice.SelectedIndex==1;foreach(Control c in panel.Controls)if(c.Top>=240&&c.Top<435)c.Visible=!basic;simpleHint.Visible=basic;for(int i=0;i<10;i++)nums[i].Value=a[i];detect.Checked=a[10]==1;detect.Visible=choice.SelectedIndex==0;}
- void Save(){var path=Preset(choice.SelectedIndex);Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllLines(path,Values().Select((x,i)=>keys[i]+"="+x));status.Text="Preset saved locally.";}
+ void Save(){if(SelectedCustom!=null){OpenDesigner();return;}var path=Preset(choice.SelectedIndex);Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllLines(path,Values().Select((x,i)=>keys[i]+"="+x));status.Text="Preset saved locally.";}
  static int GameLayout(string path){
  string[] parts=path.Split('\\','/');
  for(int i=parts.Length-1;i>=0;i--){
@@ -385,7 +386,12 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  return -1;
  }
  void LoadLayout(){
- try{ApplyValues(Read(choice.SelectedIndex));}catch{ApplyValues(Default(choice.SelectedIndex));}
+ bool custom=SelectedCustom!=null;
+ if(!custom){try{ApplyValues(Read(choice.SelectedIndex));}catch{ApplyValues(Default(choice.SelectedIndex));}}
+ foreach(Control control in panel.Controls)if(control.Top>=140&&control.Top<435&&control!=gpuBox)control.Visible=false;
+ customSummary.Visible=true;gpuBox.Top=400;savePresetButton.Text="Edit";resetPresetButton.Text="Reload";
+ if(custom){var preset=SelectedCustom;customSummary.Text="SAVED LAYOUT   /   "+preset.Name+Environment.NewLine+Environment.NewLine+preset.Game+"   /   "+preset.Elements.Count+" elements"+Environment.NewLine+Environment.NewLine+"Open a clip, preview and export here."+Environment.NewLine+"Use Layout designer or Edit to move crops,"+Environment.NewLine+"change elements, or save another version."+Environment.NewLine+Environment.NewLine+"Dropping several clips uses this selected layout.";}
+ else customSummary.Text="BUILT-IN PRESET   /   "+(choice.SelectedIndex==0?"Valorant":"Rocket League")+Environment.NewLine+Environment.NewLine+"Open a clip, preview and export here."+Environment.NewLine+"Use Layout designer or Edit to create a named copy."+Environment.NewLine+Environment.NewLine+"Quick preset settings inside the designer keeps"+Environment.NewLine+"the original controls"+(choice.SelectedIndex==0?", including automatic kill-feed detection.":".")+Environment.NewLine+Environment.NewLine+"Dropping several clips detects each built-in game.";
  }
  void OpenClip(string path){
  string[] data=Probe(path,"-select_streams v:0 -show_entries stream=width,height,avg_frame_rate").Split(',');
@@ -395,7 +401,7 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  file=path;length=len;source.Text=Path.GetFileName(file);
  info.Text=data[0]+" x "+data[1]+"   /   "+fps.ToString("0.00")+" fps   /   "+length.ToString("0.00")+" s"+(fps<59.995?"   /   below 60 fps":"");
  nums[11].Value=nums[12].Value=0;int preset=GameLayout(path);
- if(preset>=0){
+ if(preset>=0&&SelectedCustom==null){
  if(choice.SelectedIndex==preset)LoadLayout();else choice.SelectedIndex=preset;
  }
 nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Contains("212524526"))nums[10].Value=64.5M;if(len>23&&file.Contains("193847685"))nums[10].Value=22.5M;if(len>11&&file.Contains("215711867"))nums[10].Value=10.4M;
@@ -408,17 +414,18 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  }
  async Task ShowReference(){
  if(!panel.Enabled||file!="")return;
- int game=choice.SelectedIndex;int[] layout=Values();
+ int game=choice.SelectedIndex;int[] layout=Values();var custom=SelectedCustom==null?null:LayoutLibrary.Copy(SelectedCustom);
  panel.Enabled=false;AllowDrop=false;queue.Visible=false;bar.Value=0;
  if(pic.Image!=null){pic.Image.Dispose();pic.Image=null;}
  string preview=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".png");
  try{
- string sample=ReferenceClip(game);
+ string sample=custom==null?ReferenceClip(game):CustomReferenceClip(custom.Game);
  if(sample==null){status.Text="No reference clip for this preset. Open a clip to preview it.";return;}
  status.Text="Building preset reference...";
  await Task.Run(()=>{
  double duration=BatchDuration(sample),frame=Math.Min(duration*.5,21);
- Render(sample,game,layout,frame,duration-frame,preview,true,false,p=>BeginInvoke(new Action(()=>bar.Value=p)));
+ Action<int> progress=p=>BeginInvoke(new Action(()=>bar.Value=p));
+ if(custom==null)Render(sample,game,layout,frame,duration-frame,preview,true,false,progress);else RenderLayout(sample,custom,frame,duration-frame,preview,true,false,progress);
  });
  using(var image=Image.FromFile(preview)){pic.Image=new Bitmap(image);}
  status.Text="Preset reference. Open a clip to edit and export your footage.";
@@ -431,9 +438,10 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  if(start>=end||end>length+.01){status.Text="Check the frame time or trim range against the clip length.";return;}
  panel.Enabled=false;AllowDrop=false;bar.Value=0;status.Text=still?"Building preview...":"Rendering   /   1080 x 1920   /   60 fps";
  string dest="";try{
- Directory.CreateDirectory(folder);int n=choice.SelectedIndex;int[] a=Values();bool gpu=gpuBox.Checked;
- dest=still?Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".png"):OutputName(folder,file,n);
- string codec=await Task.Run(()=>Render(file,n,a,start,end-start,dest,still,gpu,x=>BeginInvoke(new Action(()=>bar.Value=x))));
+ Directory.CreateDirectory(folder);int n=choice.SelectedIndex;int[] a=Values();bool gpu=gpuBox.Checked;var custom=SelectedCustom==null?null:LayoutLibrary.Copy(SelectedCustom);
+ dest=still?Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".png"):custom==null?OutputName(folder,file,n):LayoutLibrary.Output(folder,file,custom,custom.Game);
+ Action<int> progress=x=>BeginInvoke(new Action(()=>bar.Value=x));
+ string codec=await Task.Run(()=>custom==null?Render(file,n,a,start,end-start,dest,still,gpu,progress):RenderLayout(file,custom,start,end-start,dest,still,gpu,progress));
  if(still){using(var image=Image.FromFile(dest)){if(pic.Image!=null)pic.Image.Dispose();pic.Image=new Bitmap(image);}status.Text="Preview at "+start.ToString("0.00")+" s   /   Refresh after changing settings.";}
  else status.Text="Saved   /   "+Path.GetFileName(dest)+"   /   "+codec.Split(' ')[0];
  }catch(Exception ex){status.Text="Could not render.";MessageBox.Show(ex.Message);}
@@ -489,7 +497,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  }
  async void Batch(string[] paths){
  int total=paths.Length,saved=0,skipped=0,i=0;
- string dir=folder;bool gpu=gpuBox.Checked;
+ string dir=folder;bool gpu=gpuBox.Checked;var custom=SelectedCustom==null?null:LayoutLibrary.Copy(SelectedCustom);
  running=true;stopping=false;panel.Enabled=false;AllowDrop=false;bar.Value=0;
  queue.Visible=true;queue.BringToFront();stopButton.Text="Stop after current clip";stopButton.Enabled=true;
  jobs.Items.Clear();notes=new string[total];detail.Text="";
@@ -497,22 +505,22 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  try{
  for(;i<total&&!stopping;i++){
  int row=i;string path=paths[row];int n=GameLayout(path);
- string layout=labels[n];
+ string layout=custom!=null?custom.Name:n>=0?labels[n]:"Unknown game";
  batchTitle.Text="BATCH EXPORT    /    "+(row+1)+" of "+total;
  jobs.SelectedIndex=row;
  try{
- if(n<0)throw new Exception("Game unknown. Include Valorant or Rocket League in the file or folder name.");
+ if(n<0&&custom==null)throw new Exception("Game unknown. Select a saved custom layout, or include Valorant or Rocket League in the file or folder name.");
  Job(row,path,"Encoding",layout+Environment.NewLine+Path.GetFileName(path));
  status.Text="Checking "+Path.GetFileName(path);
  await Task.Run(()=>{
  double len=BatchDuration(path);
  Directory.CreateDirectory(dir);
- int[] settings=Read(n);
- string dest=OutputName(dir,path,n);
- Render(path,n,settings,0,len,dest,false,gpu,p=>BeginInvoke(new Action(()=>{
+ string dest=custom==null?OutputName(dir,path,n):LayoutLibrary.Output(dir,path,custom,custom.Game);
+ Action<int> progress=p=>BeginInvoke(new Action(()=>{
  bar.Value=(int)((row*100.0+p)/total);
  status.Text=(row+1)+" of "+total+"   /   "+layout+"   /   "+p+"%";
- })));
+ }));
+ if(custom==null)Render(path,n,Read(n),0,len,dest,false,gpu,progress);else RenderLayout(path,custom,0,len,dest,false,gpu,progress);
  BeginInvoke(new Action(()=>Job(row,path,"Saved",layout+Environment.NewLine+Path.GetFileName(dest))));
  });
  saved++;
@@ -545,11 +553,11 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  panel.SetBounds(0,0,490,620);Controls.Add(panel);
  pic.SetBounds(500,18,360,640);pic.SizeMode=PictureBoxSizeMode.Zoom;pic.BackColor=Color.Black;Controls.Add(pic);SetupBatch();
  status=L("Drop a 16:9 Medal clip to begin.",20,650,470);Controls.Add(status);bar.SetBounds(20,632,454,7);Controls.Add(bar);
- L("Drop clips here",20,12,160).ForeColor=Color.Aquamarine;B("Layout designer",180,6,134,()=>{using(var designer=new LayoutDesigner(LayoutLibrary.FromLegacy(choice.SelectedIndex,Values()),file))designer.ShowDialog(this);},true);B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
+ L("Drop clips here",20,12,160).ForeColor=Color.Aquamarine;B("Layout designer",180,6,134,OpenDesigner,true);B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
  B("Open clips",20,47,110,()=>{using(var dialog=new OpenFileDialog(){Multiselect=true,Title="One clip previews. Two or more export in full automatically.",Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips,RestoreDirectory=true})if(dialog.ShowDialog()==DialogResult.OK)ImportFiles(dialog.FileNames);},true);
  source=L("or drop a video anywhere",145,40,333);info=L("16:9 Medal footage",145,63,333);
  Put(choice,20,100,305,30);choice.DropDownStyle=ComboBoxStyle.DropDownList;choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
- B("Save",335,96,65,Save);B("Reset",405,96,68,()=>ApplyValues(Default(choice.SelectedIndex)));
+ savePresetButton=B("Edit",335,96,65,OpenDesigner);resetPresetButton=B("Reload",405,96,68,()=>{if(SelectedCustom==null)LoadLayout();else RefreshPresetChoices(SelectedCustom.Id);GoStill();});
  L("GAMEPLAY   /   BACKGROUND",20,142,412).ForeColor=Color.Aquamarine;
  Field(0,20,174,260,100);Field(1,255,174,100);Field(2,20,207,80);
  Put(gpuBox,255,205,223,28,"GPU with CPU fallback");gpuBox.Checked=true;
@@ -564,8 +572,8 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  B("Settings",20,539,99,()=>{if(EditFolders(this)){where.Text=folder=FolderSettings.Load().Exports;status.Text="Folders saved. Restart Auto Export to use them.";}});where=L(folder,132,543,185);
  B("Auto Export activity",324,539,150,()=>{using(var window=new ActivityWindow(FolderSettings.Load().StateFolder()))window.ShowDialog(this);});
  B("Export MP4     /     1080p60",20,583,305,()=>Go(false),true);
- B("Show files",335,583,138,()=>{Directory.CreateDirectory(folder);Process.Start("explorer.exe",Q(queue.Visible?folder:GameFolder(folder,choice.SelectedIndex)));});
- simpleHint=L("222% gives a tall 4:5 view. Lower Zoom to see more of the field.",20,267,430);simpleHint.Height=70;simpleHint.ForeColor=Color.Aquamarine;choice.DropDownWidth=370;choice.SelectedIndexChanged+=(o,e)=>{LoadLayout();status.Text="Refresh preview to see the selected layout.";};choice.SelectionChangeCommitted+=(o,e)=>{if(panel.Enabled&&Visible)BeginInvoke(new Action(GoStill));};choice.SelectedIndex=1;
+ B("Show files",335,583,138,()=>{string target=queue.Visible?folder:SelectedCustom==null?GameFolder(folder,choice.SelectedIndex):Path.Combine(folder,SelectedCustom.Game);Directory.CreateDirectory(target);Process.Start("explorer.exe",Q(target));});
+ simpleHint=L("222% gives a tall 4:5 view. Lower Zoom to see more of the field.",20,267,430);simpleHint.Height=70;simpleHint.ForeColor=Color.Aquamarine;choice.DropDownWidth=370;customSummary=L("",20,145,454);customSummary.Height=240;customSummary.TextAlign=ContentAlignment.TopLeft;customSummary.ForeColor=Color.Aquamarine;customSummary.Visible=false;choice.SelectedIndexChanged+=(o,e)=>{if(refreshingPresets)return;LoadLayout();status.Text="Refresh preview to see the selected layout.";};choice.SelectionChangeCommitted+=(o,e)=>{if(panel.Enabled&&Visible)BeginInvoke(new Action(GoStill));};choice.SelectedIndex=1;RefreshPresetChoices(null);choice.DropDown+=(o,e)=>RefreshPresetChoices(null);
  AllowDrop=true;DragEnter+=(o,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};DragDrop+=(o,e)=>{try{ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop));}catch(Exception ex){MessageBox.Show(ex.Message);}};
  FormClosing+=(o,e)=>{if(!panel.Enabled)e.Cancel=true;};
  Shown+=async(o,e)=>{if(file=="")await ShowReference();};

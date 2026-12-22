@@ -14,7 +14,7 @@ class LayoutTests {
  static string Q(string value){return "\""+value+"\"";}
  static string Run(string file,string args){using(var process=Process.Start(new ProcessStartInfo(file,args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true})){var error=process.StandardError.ReadToEndAsync();string result=process.StandardOutput.ReadToEnd();process.WaitForExit();if(process.ExitCode!=0)throw new Exception(error.Result);return result;}}
  static void Reject(Action action,string reason){try{action();}catch(Exception){return;}throw new Exception(reason);}
- static void Render(Studio.CanvasPreset preset,string output,bool still){typeof(Studio).GetMethod("RenderLayout",stat).Invoke(null,new object[]{input,preset,0.0,1.0,output,still,false,new Action<int>(p=>{})});}
+ static void Render(Studio.CanvasPreset preset,string output,bool still,double duration=1,double start=0){typeof(Studio).GetMethod("RenderLayout",stat).Invoke(null,new object[]{input,preset,start,duration,output,still,false,new Action<int>(p=>{})});}
  static bool Red(Color c){return c.R>180&&c.G<80&&c.B<80;}
  static bool Green(Color c){return c.G>170&&c.R<90;}
  static bool Blue(Color c){return c.B>170&&c.R<90;}
@@ -72,6 +72,8 @@ class LayoutTests {
  call("Duplicate",new object[0]);Check(current().Elements.Count==6,"Duplicate failed");call("DeleteElement",new object[0]);Check(current().Elements.Count==5,"Delete failed");call("Undo",new object[]{false});Check(current().Elements.Count==6,"Undo delete failed");
  call("Add",new object[]{"Text"});Check(current().Elements.Last().Kind=="Text","Add text failed");call("Reorder",new object[]{-1});Check(current().Elements[current().Elements.Count-2].Name=="Text","Layer reorder failed");
  var locked=(CheckBox)type.GetField("locked",inst).GetValue(form);locked.Checked=true;int count=current().Elements.Count;call("DeleteElement",new object[0]);Check(current().Elements.Count==count,"Locked element deleted");locked.Checked=false;
+ call("AddCropPreset",new object[]{"Valorant automatic kill feed"});Check(current().Elements.Last().AutoFeed,"Kill-feed crop preset did not enable detection");var autoFeed=(CheckBox)type.GetField("autoFeed",inst).GetValue(form);Check(autoFeed.Checked,"Auto-feed inspector did not reflect preset");autoFeed.Checked=false;Check(!current().Elements.Last().AutoFeed,"Auto-feed inspector toggle failed");call("Undo",new object[]{false});call("Undo",new object[]{false});
+ call("AddCropPreset",new object[]{"Rocket League boost meter"});Check(current().Elements.Last().CropX==1576&&!current().Elements.Last().AutoFeed,"Boost crop preset used wrong source or detection");call("Undo",new object[]{false});
  Check((bool)type.GetMethod("SavePreset",inst).Invoke(form,new object[]{false}),"Designer save failed");Check(Studio.LayoutLibrary.Load(current().Id).Elements.Count==7,"Designer changes did not persist");
  using(var image=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));image.Save(Path.Combine(root,"layout-designer.png"));}
  }catch(Exception ex){failure=ex;}finally{type.GetField("busy",inst).SetValue(form,false);type.GetField("saved",inst).SetValue(form,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(current()));form.Close();}};
@@ -79,10 +81,82 @@ class LayoutTests {
  }
  Console.WriteLine("Designer canvas/source dragging, resizing, undo/redo, elements, layering, locks and save passed.");
  }
+ static async Task WaitEditor(Panel panel){var watch=Stopwatch.StartNew();do{await Task.Delay(25);if(watch.Elapsed.TotalSeconds>60)throw new Exception("Main editor render timed out");}while(!panel.Enabled);}
+ static void MainEditor(Studio.CanvasPreset preset){
+ string samples=Path.Combine(root,"Source Clips");Directory.CreateDirectory(samples);File.Copy(input,Path.Combine(samples,"Apex Legends.mp4"));
+ using(var editor=new Studio()){
+ var type=typeof(Studio);Func<string,object> field=name=>type.GetField(name,inst).GetValue(editor);Action<string,object[]> call=(name,args)=>type.GetMethod(name,inst).Invoke(editor,args);
+ var panel=(Panel)field("panel");var choices=(ComboBox)field("choice");var pic=(PictureBox)field("pic");var status=(Label)field("status");var nums=(NumericUpDown[])field("nums");Exception failure=null;
+ editor.Shown+=async(o,e)=>{try{
+ await WaitEditor(panel);Check(choices.Items.Count>=4,"Saved layouts missing from main dropdown");
+ choices.SelectedItem=choices.Items.Cast<object>().OfType<Studio.CanvasPreset>().First(p=>p.Id==preset.Id);call("GoStill",new object[0]);await WaitEditor(panel);
+ Check(pic.Image!=null&&status.Text.StartsWith("Preset reference"),"Custom reference missing");Check((string)field("file")=="","Custom reference became an imported clip");
+ Check(!nums[0].Visible&&!nums[3].Visible&&!nums[7].Visible,"Detailed controls remain on front screen");
+ string exports=Path.Combine(root,"Exports");int before=Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length;call("Go",new object[]{false});Check(Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length==before,"Custom reference was exported");
+ Exception dialogFailure=null;using(var timer=new Timer{Interval=100}){
+ timer.Tick+=(sender,args)=>{var designer=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.GetType().Name=="LayoutDesigner");if(designer==null)return;timer.Stop();try{
+ var dt=designer.GetType();var current=(Studio.CanvasPreset)dt.GetField("model",inst).GetValue(designer);Check(current.Id==preset.Id,"Designer opened a different preset");
+ using(var nameTimer=new Timer{Interval=100}){nameTimer.Tick+=(a,b)=>{var nameForm=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Save a new preset");if(nameForm==null)return;nameTimer.Stop();nameForm.Controls.OfType<TextBox>().Single().Text="Main screen copy";((Button)nameForm.AcceptButton).PerformClick();};nameTimer.Start();Check((bool)dt.GetMethod("SavePreset",inst).Invoke(designer,new object[]{true}),"Designer Save as failed");}
+ designer.Close();
+ }catch(Exception ex){dialogFailure=ex;designer.Close();}};timer.Start();call("OpenDesigner",new object[0]);}
+ if(dialogFailure!=null)throw dialogFailure;await WaitEditor(panel);
+ var selected=choices.SelectedItem as Studio.CanvasPreset;Check(selected!=null&&selected.Name=="Main screen copy"&&selected.Id!=preset.Id,"Save as did not refresh/select main dropdown");Check(Studio.LayoutLibrary.Load(preset.Id).Name==preset.Name,"Save as changed original preset");
+ string known=Path.Combine(root,"RocketLeague.mp4");File.Copy(input,known);call("OpenClip",new object[]{known});await WaitEditor(panel);Check(((Studio.CanvasPreset)choices.SelectedItem).Id==selected.Id,"Import replaced explicitly selected custom layout");
+ nums[11].Value=.2M;nums[12].Value=.8M;call("Go",new object[]{false});await WaitEditor(panel);string exported=Directory.GetFiles(Path.Combine(exports,preset.Game),"*Main screen copy*.mp4").Single();
+ double duration=double.Parse(Run(Path.Combine(Path.GetDirectoryName(engine),"ffprobe.exe"),"-v error -show_entries format=duration -of csv=p=0 "+Q(exported)),System.Globalization.CultureInfo.InvariantCulture);Check(Math.Abs(duration-.6)<.06,"Main custom export ignored trim");
+ string frame=Path.Combine(root,"main-custom.png");Run(engine,"-nostdin -loglevel error -i "+Q(exported)+" -frames:v 1 "+Q(frame));CheckImage(frame);
+ call("Batch",new object[]{new[]{input,known}});await WaitEditor(panel);Check(status.Text.StartsWith("2 saved"),"Selected custom batch failed: "+status.Text);
+ call("GoStill",new object[0]);await WaitEditor(panel);
+ using(var shot=new Bitmap(editor.Width,editor.Height)){editor.DrawToBitmap(shot,new Rectangle(Point.Empty,shot.Size));shot.Save(Path.Combine(root,"main-preset-library.png"));}
+ Studio.LayoutLibrary.Delete(selected.Id);call("RefreshPresetChoices",new object[]{selected.Id});Check(choices.SelectedIndex==1,"Deleted layout remained selected");Check(!nums[0].Visible,"Built-in detailed controls returned to front screen");
+ call("Batch",new object[]{new[]{input,input}});await WaitEditor(panel);Check(status.Text.StartsWith("0 saved   /   2 skipped"),"Unknown built-in batch did not skip cleanly");
+ int original=(int)nums[0].Value;using(var timer=new Timer{Interval=100}){timer.Tick+=(a,b)=>{var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("Quick preset settings /"));if(dialog==null)return;timer.Stop();nums[0].Value=200;((Button)dialog.CancelButton).PerformClick();};timer.Start();call("EditQuickSettings",new object[0]);}Check((int)nums[0].Value==original&&!nums[0].Visible,"Quick settings cancel changed preset or main controls");
+ using(var timer=new Timer{Interval=100}){timer.Tick+=(a,b)=>{var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("Quick preset settings /"));if(dialog==null)return;timer.Stop();nums[0].Value=200;dialog.Controls.OfType<Button>().Single(button=>button.Text=="Save").PerformClick();};timer.Start();call("EditQuickSettings",new object[0]);}Check((int)nums[0].Value==200&&!nums[0].Visible,"Quick settings save failed");
+
+ }catch(Exception ex){failure=ex;}finally{panel.Enabled=true;editor.Close();}};
+ Application.Run(editor);if(failure!=null)throw failure;
+ }
+ Console.WriteLine("Shared main preset library, designer Save as, custom references, trim/export, batch, deletion and quick-settings cancel passed.");
+ }
+ static bool Black(Color color){return color.R<12&&color.G<12&&color.B<12;}
+ static bool Cyan(Color color){return color.R<100&&color.G>150&&color.B>120;}
+ static void HudCrops(){
+ string directory=Path.Combine(root,"CropPresets");Directory.CreateDirectory(directory);
+ for(int i=0;i<3;i++)using(var frame=new Bitmap(1920,1080))using(var graphics=Graphics.FromImage(frame)){
+ graphics.Clear(Color.FromArgb(20,30,40));int rows=i==0?0:i==1?2:5;
+ for(int row=0;row<rows;row++)using(var brush=new SolidBrush(row%2==0?Color.FromArgb(230,30,30):Color.FromArgb(30,220,190)))graphics.FillRectangle(brush,1320,92+row*40,592,40);
+ graphics.FillEllipse(Brushes.Yellow,1596,798,188,188);frame.Save(Path.Combine(directory,"feed-"+i+".png"));
+ }
+ string original=input;input=Path.Combine(directory,"source.mp4");Run(engine,"-nostdin -loglevel error -framerate 1 -i "+Q(Path.Combine(directory,"feed-%d.png"))+" -t 3 -r 30 -c:v libx264 -preset ultrafast -crf 12 -pix_fmt yuv420p "+Q(input));
+ try{
+ var preset=Studio.LayoutLibrary.Starter("Blank");preset.Name="HUD crop presets";preset.Game="Valorant";
+ var feed=Studio.LayoutLibrary.CropPreset("Valorant automatic kill feed");feed.X=100;feed.Y=100;feed.Width=592;feed.Height=200;preset.Elements.Add(feed);
+ var second=Studio.LayoutLibrary.Copy(feed);second.Id=Guid.NewGuid().ToString("N");second.X=600;second.Y=600;second.Width=296;second.Height=100;preset.Elements.Add(second);
+ var boost=Studio.LayoutLibrary.CropPreset("Rocket League boost meter");boost.X=700;boost.Y=1500;boost.Width=boost.Height=228;preset.Elements.Add(boost);
+ Studio.LayoutLibrary.Save(preset);Check(Studio.LayoutLibrary.Load(preset.Id).Elements[0].AutoFeed,"Automatic feed setting did not persist");
+ string movie=Path.Combine(directory,"hud.mp4");Render(preset,movie,false,3);
+ for(int i=0;i<3;i++){
+ string path=Path.Combine(directory,"result-"+i+".png");Run(engine,"-nostdin -loglevel error -ss "+(i+.5).ToString(System.Globalization.CultureInfo.InvariantCulture)+" -i "+Q(movie)+" -frames:v 1 "+Q(path));
+ using(var frame=new Bitmap(path)){
+ if(i==0)Check(Black(frame.GetPixel(300,240))&&Black(frame.GetPixel(700,670)),"Empty custom kill feed remained visible");
+ if(i==1)Check(Red(frame.GetPixel(300,240))&&Cyan(frame.GetPixel(300,280))&&Black(frame.GetPixel(300,120))&&Red(frame.GetPixel(700,670))&&Cyan(frame.GetPixel(700,690)),"Moved/resized two-row feed or independent command target failed");
+ if(i==2)Check(Red(frame.GetPixel(300,120))&&Cyan(frame.GetPixel(300,160))&&Red(frame.GetPixel(700,610)),"Five-row custom feed misplaced");
+ var meter=frame.GetPixel(814,1614);Check(meter.R>180&&meter.G>180&&meter.B<80,"Boost meter source crop missing");
+ }
+ }
+ string still=Path.Combine(directory,"exact-still.png");Render(preset,still,true,1.5,1.5);using(var frame=new Bitmap(still))Check(Red(frame.GetPixel(300,240))&&Black(frame.GetPixel(300,120)),"Exact still ignored automatic rows or seek");
+ using(var frame=new Bitmap(Path.Combine(directory,"feed-1.png")))using(var canvas=new Studio.LayoutCanvas{Model=preset,Frame=frame,Width=400,Height=700})using(var shot=new Bitmap(400,700)){
+ canvas.DrawToBitmap(shot,new Rectangle(0,0,400,700));var point=PointOn(canvas,300,240);Check(Red(shot.GetPixel(point.X,point.Y)),"Editing preview did not show detected rows");point=PointOn(canvas,300,120);Check(Black(shot.GetPixel(point.X,point.Y)),"Editing preview retained empty rows");shot.Save(Path.Combine(directory,"editing-preview.png"));
+ }
+ var legacy=Studio.LayoutLibrary.FromLegacy(0,new[]{178,46,10,1320,92,592,200,490,831,314,1});Check(legacy.Elements.Last().AutoFeed,"New Valorant copy lost automatic feed detection");
+ preset.Elements[0].AutoFeed=false;string fixedCrop=Path.Combine(directory,"disabled.png");Render(preset,fixedCrop,true);using(var frame=new Bitmap(fixedCrop))Check(frame.GetPixel(300,150).B>20,"Disabling auto feed did not restore full crop");
+ }finally{input=original;}
+ Console.WriteLine("Crop presets passed: empty/two/five rows, independent moved/resized feeds, exact/editing preview, toggle, persistence and boost source crop.");
+ }
  [STAThread] static void Main(string[] args){
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}
  input=Path.Combine(root,"source.mp4");Run(engine,"-nostdin -loglevel error -loop 1 -framerate 30 -i "+Q(imagePath)+" -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "+Q(input));
- var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);
+ var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);MainEditor(preset);HudCrops();
  }
 }
