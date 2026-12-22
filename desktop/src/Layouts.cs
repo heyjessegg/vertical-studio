@@ -12,6 +12,30 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 partial class Studio {
+ LayoutPlayback mainPlayback;readonly Timer mainPlaybackTimer=new Timer{Interval=33};
+ readonly LayoutCanvas mainCanvas=new LayoutCanvas{Interactive=false,Visible=false};
+ readonly Panel mainPlaybackPanel=new Panel();readonly PreviewSoundControls mainSound=new PreviewSoundControls();
+ readonly TrackBar mainTimeline=new TrackBar{Minimum=0,Maximum=10000,TickStyle=TickStyle.None,AutoSize=false,AccessibleName="Preview timeline"};
+ readonly Label mainTime=new Label{TextAlign=ContentAlignment.MiddleRight};Button mainPlay;bool mainScrubbing;
+ string mainReference="",mainReferenceGame="";double mainReferenceLength;
+ string MainPreviewSource {get{return file!=""?file:mainReference;}}
+ double MainPreviewLength {get{return file!=""?length:mainReferenceLength;}}
+ void SetupMainPlayback(){
+ mainPlaybackPanel.SetBounds(20,295,454,102);panel.Controls.Add(mainPlaybackPanel);
+ mainPlay=new Button{Text="Play",Bounds=new Rectangle(0,0,80,32),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(47,56,70),ForeColor=Color.White};mainPlaybackPanel.Controls.Add(mainPlay);mainPlay.Click+=(o,e)=>ToggleMainPlayback();
+ mainSound.Location=new Point(88,0);mainPlaybackPanel.Controls.Add(mainSound);mainSound.Apply=(v,m)=>{if(mainPlayback!=null)mainPlayback.SetVolume(v,m);};
+ mainTimeline.SetBounds(0,45,330,30);mainPlaybackPanel.Controls.Add(mainTimeline);mainTime.SetBounds(335,45,119,30);mainPlaybackPanel.Controls.Add(mainTime);
+ mainTimeline.MouseDown+=(o,e)=>{if(!panel.Enabled)return;StopMainPlayback(false);mainScrubbing=true;};mainTimeline.Scroll+=(o,e)=>SeekMainTimeline();mainTimeline.MouseUp+=(o,e)=>{mainScrubbing=false;SeekMainTimeline();};
+ mainCanvas.Bounds=pic.Bounds;Controls.Add(mainCanvas);mainPlaybackTimer.Tick+=(o,e)=>MainPlaybackTick();nums[10].Enter+=(o,e)=>StopMainPlayback(false);nums[10].ValueChanged+=(o,e)=>UpdateMainTimeline();UpdateMainTimeline();
+ }
+ void UpdateMainTimeline(){if(mainPlay==null)return;double duration=MainPreviewLength,at=(double)nums[10].Value;mainPlay.Enabled=mainTimeline.Enabled=MainPreviewSource!=""&&duration>0;mainTimeline.Value=duration>0?Math.Max(0,Math.Min(10000,(int)Math.Round(at/duration*10000))):0;mainTime.Text=TimeSpan.FromSeconds(Math.Max(0,at)).ToString(@"m\:ss")+" / "+TimeSpan.FromSeconds(Math.Max(0,duration)).ToString(@"m\:ss");}
+ void StopMainPlayback(bool clear){mainPlaybackTimer.Stop();if(mainPlayback!=null){mainPlayback.Dispose();mainPlayback=null;}if(mainPlay!=null)mainPlay.Text="Play";if(clear){mainCanvas.Visible=false;if(mainCanvas.Frame!=null){mainCanvas.Frame.Dispose();mainCanvas.Frame=null;}}}
+ void ToggleMainPlayback(){if(!panel.Enabled)return;if(mainPlayback!=null){StopMainPlayback(false);status.Text="Paused. Use the timeline to seek.";return;}if(MainPreviewSource==""){status.Text="Choose a reference preset or open a clip to play.";return;}
+ try{double at=(double)nums[10].Value;if(at>=MainPreviewLength-.05){at=0;nums[10].Value=0;}mainCanvas.Model=SelectedCustom==null?LayoutLibrary.FromLegacy(choice.SelectedIndex,Values()):LayoutLibrary.Copy(SelectedCustom);mainCanvas.Selected=-1;mainPlayback=new LayoutPlayback(MainPreviewSource,at);mainCanvas.Visible=true;mainCanvas.BringToFront();mainPlay.Text="Pause";mainPlaybackTimer.Start();status.Text=(file==""?"Playing reference preview with audio. ":"Playing clip with audio. ")+"Refresh preview checks the exact layout.";}catch(Exception ex){StopMainPlayback(false);status.Text="Playback unavailable. "+ex.Message;}}
+ void MainPlaybackTick(){if(mainPlayback==null)return;double at;bool done;string error;var image=mainPlayback.Take(out at,out done,out error);if(image!=null){if(mainCanvas.Frame!=null)mainCanvas.Frame.Dispose();mainCanvas.Frame=image;nums[10].Value=(decimal)Math.Min(Math.Max(0,MainPreviewLength-.001),at);mainCanvas.Invalidate();}if(mainPlayback.AudioStatus!="")status.Text=mainPlayback.AudioStatus+" Video preview continues.";if(done){StopMainPlayback(false);if(error=="")nums[10].Value=(decimal)Math.Min(MainPreviewLength,(double)nums[10].Maximum);status.Text=error!=""?error:"End of preview. Press Play to replay.";}}
+ async void SeekMainTimeline(){if(!panel.Enabled)return;StopMainPlayback(false);nums[10].Value=(decimal)(mainTimeline.Value/10000.0*Math.Max(0,MainPreviewLength-.05));if(mainScrubbing||MainPreviewSource=="")return;panel.Enabled=false;AllowDrop=false;string source=MainPreviewSource;double at=(double)nums[10].Value;
+ try{var layout=SelectedCustom==null?LayoutLibrary.FromLegacy(choice.SelectedIndex,Values()):LayoutLibrary.Copy(SelectedCustom);var image=await ReadPreviewBitmap(source,at);if(mainCanvas.Frame!=null)mainCanvas.Frame.Dispose();mainCanvas.Frame=image;mainCanvas.Model=layout;mainCanvas.Visible=true;mainCanvas.BringToFront();mainCanvas.Invalidate();status.Text=file==""?"Paused reference. Open a clip to export; Refresh preview checks exact rendering.":"Paused preview. Refresh preview checks exact rendering.";}catch(Exception ex){status.Text=ex.Message;}finally{panel.Enabled=true;AllowDrop=true;UpdateMainTimeline();}}
+ static async Task<Bitmap> ReadPreviewBitmap(string path,double at){return await Task.Run(()=>{string temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png");try{using(var process=Run("ffmpeg7","-nostdin -loglevel error -ss "+at.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(path)+" -vf scale=960:540 -frames:v 1 "+Q(temp))){var err=process.StandardError.ReadToEndAsync();process.StandardOutput.ReadToEnd();process.WaitForExit();if(process.ExitCode!=0||!File.Exists(temp))throw new IOException("Cannot preview this frame. "+err.Result);}using(var loaded=Image.FromFile(temp))return new Bitmap(loaded);}finally{if(File.Exists(temp))File.Delete(temp);}});}
  CanvasPreset SelectedCustom {get{return choice.SelectedItem as CanvasPreset;}}
  Label customSummary;
  Button savePresetButton,resetPresetButton;
@@ -29,16 +53,17 @@ partial class Studio {
  }catch(Exception ex){refreshingPresets=false;status.Text="Cannot refresh saved layouts. "+ex.Message;}
  }
  void OpenDesigner(){
+ StopMainPlayback(false);
  string id=SelectedCustom==null?null:SelectedCustom.Id;
  var starting=id==null?LayoutLibrary.FromLegacy(choice.SelectedIndex,Values()):LayoutLibrary.Load(id);
  using(var designer=new LayoutDesigner(starting,file,new Func<int,CanvasPreset>(EditQuickSettings),id==null?choice.SelectedIndex:-1)){
- designer.ShowDialog(this);RefreshPresetChoices(designer.SavedPresetId??id);
+ designer.ShowDialog(this);mainSound.Sync();RefreshPresetChoices(designer.SavedPresetId??id);
  }
  GoStill();
  }
  CanvasPreset EditQuickSettings(int game){
  object previous=choice.SelectedItem;choice.SelectedIndex=game;LoadLayout();int[] before=Values();bool accepted=false;
- var controls=panel.Controls.Cast<Control>().Where(c=>c.Top>=140&&c.Top<435&&c!=gpuBox&&c!=customSummary).ToArray();
+ var controls=panel.Controls.Cast<Control>().Where(c=>c.Top>=140&&c.Top<435&&c!=gpuBox&&c!=customSummary&&c!=mainPlaybackPanel).ToArray();
  var positions=controls.ToDictionary(c=>c,c=>c.Location);
  using(var dialog=new Form{Text="Quick preset settings / "+(game==0?"Valorant":"Rocket League"),ClientSize=new Size(490,365),StartPosition=FormStartPosition.CenterParent,BackColor=BackColor,ForeColor=ForeColor,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
  try{
@@ -212,7 +237,7 @@ partial class Studio {
  public CanvasPreset Model;
  public int Selected=-1;
  public Bitmap Frame;
- public bool Source;
+ public bool Source;public bool Interactive=true;
  public Action<int> SelectElement=i=>{};
  public Action BeginEdit=()=>{},Edited=()=>{};
  RectangleF viewport,original;
@@ -254,14 +279,14 @@ partial class Studio {
  else if(e.Kind=="Text"){using(var bitmap=LayoutText(e))g.DrawImage(bitmap,box);}
  else try{Image image;string path=LayoutLibrary.AssetPath(e.Asset);if(!images.TryGetValue(path,out image)){using(var original=Image.FromFile(path))image=new Bitmap(original);images[path]=image;}g.DrawImage(image,box);}catch{g.DrawString("Missing image",Font,Brushes.Orange,box);}
  }
- if(Selected<0||Selected>=Model.Elements.Count)return;var selected=Model.Elements[Selected];if(Source&&selected.Kind!="Video")return;
+ if(!Interactive||Selected<0||Selected>=Model.Elements.Count)return;var selected=Model.Elements[Selected];if(Source&&selected.Kind!="Video")return;
  RectangleF rect=Screen(BoundsFor(selected));
  if(Source)using(var shade=new SolidBrush(Color.FromArgb(115,0,0,0))){g.FillRectangle(shade,viewport.Left,viewport.Top,viewport.Width,Math.Max(0,rect.Top-viewport.Top));g.FillRectangle(shade,viewport.Left,rect.Bottom,viewport.Width,Math.Max(0,viewport.Bottom-rect.Bottom));g.FillRectangle(shade,viewport.Left,rect.Top,Math.Max(0,rect.Left-viewport.Left),rect.Height);g.FillRectangle(shade,rect.Right,rect.Top,Math.Max(0,viewport.Right-rect.Right),rect.Height);}
  using(var pen=new Pen(selected.Locked?Color.Gray:Color.Aquamarine,2))g.DrawRectangle(pen,rect.X,rect.Y,rect.Width,rect.Height);
  if(!selected.Locked)foreach(var point in Handles(rect))g.FillRectangle(Brushes.Aquamarine,point.X-4,point.Y-4,8,8);
  }
  protected override void OnMouseDown(MouseEventArgs e){
- base.OnMouseDown(e);if(e.Button!=MouseButtons.Left||Model==null||viewport.Width<=0)return;Focus();handle=-1;drawNew=false;
+ base.OnMouseDown(e);if(!Interactive||e.Button!=MouseButtons.Left||Model==null||viewport.Width<=0)return;Focus();handle=-1;drawNew=false;
  if(Selected>=0&&Selected<Model.Elements.Count){var points=Handles(Screen(BoundsFor(Model.Elements[Selected])));for(int i=0;i<points.Length;i++)if(Math.Abs(points[i].X-e.X)<10&&Math.Abs(points[i].Y-e.Y)<10)handle=i;}
  if(!Source&&handle<0){int found=-1;for(int i=Model.Elements.Count-1;i>=0;i--)if(Model.Elements[i].Visible&&!Model.Elements[i].Locked&&Screen(BoundsFor(Model.Elements[i])).Contains(e.Location)){found=i;break;}if(found<0)return;SelectElement(found);Selected=found;}
  if(Selected<0||Selected>=Model.Elements.Count)return;var selected=Model.Elements[Selected];if(selected.Locked||(Source&&selected.Kind!="Video"))return;
@@ -288,30 +313,86 @@ partial class Studio {
  }
 
  class BuiltInLayout {public int Game;public override string ToString(){return Game==0?"Valorant - Square (178%) [built-in]":"Rocket League - Tall (222%) [built-in]";}}
+ static int previewVolume=50;
+ static bool previewMuted;
+ class PreviewSoundControls:FlowLayoutPanel {
+ readonly Button mute=new Button{Width=78,Height=30,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(47,56,70),ForeColor=Color.White};
+ readonly TrackBar volume=new TrackBar{Minimum=0,Maximum=100,Width=160,Height=30,AutoSize=false,TickStyle=TickStyle.None,AccessibleName="Preview volume"};
+ readonly Label label=new Label{Width=84,Height=30,TextAlign=ContentAlignment.MiddleLeft};
+ bool syncing;public Action<int,bool> Apply=(v,m)=>{};
+ public PreviewSoundControls(){Height=36;Width=350;WrapContents=false;Controls.AddRange(new Control[]{mute,volume,label});mute.Click+=(o,e)=>{previewMuted=!previewMuted;Sync();Apply(previewVolume,previewMuted);};volume.ValueChanged+=(o,e)=>{if(syncing)return;previewVolume=volume.Value;Sync();Apply(previewVolume,previewMuted);};Sync();}
+ public void Sync(){syncing=true;volume.Value=previewVolume;mute.Text=previewMuted?"Unmute":"Mute";label.Text=previewVolume+"%"+(previewMuted?" muted":"");syncing=false;}
+ }
+ class PreviewAudio:IDisposable {
+ [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential,Pack=2)]
+ struct Format {public ushort Tag,Channels;public uint Rate,Bytes;public ushort Align,Bits,Extra;}
+ [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+ struct Header {public IntPtr Data;public uint Length,Recorded;public IntPtr User;public uint Flags,Loops;public IntPtr Next,Reserved;}
+ [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+ struct Position {public uint Type,Value,Unused;}
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutOpen(out IntPtr handle,uint device,ref Format format,IntPtr callback,IntPtr instance,uint flags);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutPrepareHeader(IntPtr handle,IntPtr header,uint size);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutUnprepareHeader(IntPtr handle,IntPtr header,uint size);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutWrite(IntPtr handle,IntPtr header,uint size);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutReset(IntPtr handle);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutClose(IntPtr handle);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutSetVolume(IntPtr handle,uint volume);
+ [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint waveOutGetPosition(IntPtr handle,ref Position position,uint size);
+ readonly object gate=new object();readonly List<IntPtr> buffers=new List<IntPtr>();
+ readonly uint headerSize=(uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(Header));
+ IntPtr device;Process process;bool stopped,started,finished;double lastPosition;Stopwatch tail=new Stopwatch();
+ public readonly Task Completion;public string Error="";
+ static void Check(uint result){if(result!=0)throw new IOException("Preview audio device error "+result+".");}
+ public PreviewAudio(string source,double start,int volume,bool muted){
+ var format=new Format{Tag=1,Channels=2,Rate=48000,Bytes=192000,Align=4,Bits=16};Check(waveOutOpen(out device,UInt32.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0));
+ try{SetVolume(volume,muted);process=Run("ffmpeg7","-nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(source)+" -map 0:a:0 -vn -af aresample=48000:async=1:first_pts=0 -ac 2 -ar 48000 -f s16le pipe:1");Completion=Task.Run((Action)Decode);}catch{waveOutClose(device);device=IntPtr.Zero;throw;}
+ }
+ public void SetVolume(int volume,bool muted){lock(gate){if(device==IntPtr.Zero)return;uint value=(uint)(Math.Max(0,Math.Min(100,muted?0:volume))*65535/100);Check(waveOutSetVolume(device,value|(value<<16)));}}
+ double ReadPosition(){var value=new Position{Type=4};Check(waveOutGetPosition(device,ref value,12));return value.Type==4?value.Value/192000.0:value.Type==2?value.Value/48000.0:value.Type==1?value.Value/1000.0:lastPosition;}
+ public double Seconds {get{lock(gate){if(finished)return lastPosition+tail.Elapsed.TotalSeconds;if(!started)return 0;lastPosition=ReadPosition();return lastPosition;}}}
+ public bool Ready {get{lock(gate)return started||finished;}}
+ void Reap(){for(int i=buffers.Count-1;i>=0;i--){var header=(Header)System.Runtime.InteropServices.Marshal.PtrToStructure(buffers[i],typeof(Header));if((header.Flags&1)==0)continue;Check(waveOutUnprepareHeader(device,buffers[i],headerSize));System.Runtime.InteropServices.Marshal.FreeHGlobal(header.Data);System.Runtime.InteropServices.Marshal.FreeHGlobal(buffers[i]);buffers.RemoveAt(i);}}
+ void Decode(){var current=process;var errors=current.StandardError.ReadToEndAsync();
+ try{byte[] bytes=new byte[7680];while(true){lock(gate){if(stopped)break;Reap();}while(true){lock(gate){if(stopped)return;if(buffers.Count<3)break;Reap();}System.Threading.Thread.Sleep(5);}
+ int used=0;while(used<bytes.Length){int count=current.StandardOutput.BaseStream.Read(bytes,used,bytes.Length-used);if(count==0)break;used+=count;}if(used==0)break;used-=used%4;
+ lock(gate){if(stopped)break;IntPtr data=System.Runtime.InteropServices.Marshal.AllocHGlobal(used),pointer=System.Runtime.InteropServices.Marshal.AllocHGlobal((int)headerSize);bool prepared=false;try{System.Runtime.InteropServices.Marshal.Copy(bytes,0,data,used);System.Runtime.InteropServices.Marshal.StructureToPtr(new Header{Data=data,Length=(uint)used},pointer,false);Check(waveOutPrepareHeader(device,pointer,headerSize));prepared=true;Check(waveOutWrite(device,pointer,headerSize));buffers.Add(pointer);started=true;}catch{if(prepared)waveOutUnprepareHeader(device,pointer,headerSize);System.Runtime.InteropServices.Marshal.FreeHGlobal(data);System.Runtime.InteropServices.Marshal.FreeHGlobal(pointer);throw;}}
+ }
+ current.WaitForExit();if(current.ExitCode!=0)throw new IOException(errors.Result);
+ while(true){lock(gate){if(stopped)break;Reap();lastPosition=ReadPosition();if(buffers.Count==0)break;}System.Threading.Thread.Sleep(5);}
+ }catch(Exception ex){lock(gate){if(!stopped)Error="Audio unavailable. "+ex.Message;}}
+ finally{lock(gate){try{if(device!=IntPtr.Zero){try{lastPosition=Math.Max(lastPosition,ReadPosition());}catch{}waveOutReset(device);Reap();Check(waveOutClose(device));device=IntPtr.Zero;}}catch(Exception ex){Error="Audio cleanup unavailable. "+ex.Message;}finally{finished=true;tail.Start();process=null;}}if(!current.HasExited)try{current.Kill();}catch{}current.Dispose();}
+ }
+ public void Dispose(){lock(gate){stopped=true;if(device!=IntPtr.Zero)waveOutReset(device);if(process!=null)try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}}
+ }
  class LayoutPlayback:IDisposable {
  readonly object gate=new object();
- Process process;Bitmap pending;double pendingTime;bool stopped,finished;string error="";
+ Process process;Bitmap pending;double pendingTime;bool stopped,finished;string error="";PreviewAudio audio;int volume;bool muted;public string AudioStatus="";
  public readonly Task Completion;
- public LayoutPlayback(string source,double start){
- process=Run("ffmpeg7","-nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+" -re -i "+Q(source)+" -an -vf fps=30,scale=960:540 -pix_fmt bgr24 -f rawvideo pipe:1");
- Completion=Task.Run(()=>Decode(start));
+ public LayoutPlayback(string source,double start):this(source,start,previewVolume,previewMuted){}
+ public LayoutPlayback(string source,double start,int initialVolume,bool initialMuted){volume=initialVolume;muted=initialMuted;
+ process=Run("ffmpeg7","-nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(source)+" -an -vf fps=30,scale=960:540 -pix_fmt bgr24 -f rawvideo pipe:1");
+ Completion=Task.Run(()=>Decode(source,start));
  }
- void Decode(double start){
+ public void SetVolume(int value,bool mute){lock(gate){volume=value;muted=mute;if(audio!=null)try{audio.SetVolume(value,mute);}catch(Exception ex){AudioStatus="Preview volume unavailable. "+ex.Message;}}}
+ void Decode(string source,double start){
  var current=process;var errors=current.StandardError.ReadToEndAsync();
  try{
- byte[] pixels=new byte[960*540*3];int index=0;
+  try{bool hasAudio=Probe(source,"-select_streams a:0 -show_entries stream=index").Trim()!="";lock(gate){if(!stopped&&hasAudio)audio=new PreviewAudio(source,start,volume,muted);else AudioStatus="No audio track.";}}catch(Exception ex){AudioStatus="Audio unavailable. "+ex.Message;}
+ var clock=Stopwatch.StartNew();byte[] pixels=new byte[960*540*3];int index=0;
  while(true){int used=0;while(used<pixels.Length){int count=current.StandardOutput.BaseStream.Read(pixels,used,pixels.Length-used);if(count==0)break;used+=count;}if(used==0)break;if(used!=pixels.Length)throw new IOException("Incomplete preview frame.");
+  while(true){lock(gate){if(stopped)return;double position=audio==null?clock.Elapsed.TotalSeconds:audio.Ready?audio.Seconds:-1;if(position>=index/30.0)break;}System.Threading.Thread.Sleep(3);}
  var image=new Bitmap(960,540,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
  var data=image.LockBits(new Rectangle(0,0,960,540),System.Drawing.Imaging.ImageLockMode.WriteOnly,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
  try{System.Runtime.InteropServices.Marshal.Copy(pixels,0,data.Scan0,pixels.Length);}finally{image.UnlockBits(data);}
  lock(gate){if(stopped){image.Dispose();break;}if(pending!=null)pending.Dispose();pending=image;pendingTime=start+index/30.0;}index++;
  }
+ while(true){lock(gate){if(stopped)break;double position=audio==null?clock.Elapsed.TotalSeconds:audio.Ready?audio.Seconds:-1;if(position>=index/30.0)break;}System.Threading.Thread.Sleep(3);}
  current.WaitForExit();string detail=errors.Result;if(current.ExitCode!=0)throw new IOException("Cannot play this clip. "+detail);
  }catch(Exception ex){lock(gate){if(!stopped)error=ex.Message;}}
- finally{lock(gate){finished=true;process=null;}current.Dispose();}
+ finally{PreviewAudio ending;lock(gate){ending=audio;audio=null;}if(ending!=null){ending.Dispose();try{ending.Completion.Wait();}catch(Exception ex){AudioStatus="Audio stopped. "+ex.Message;}if(ending.Error!="")AudioStatus=ending.Error;}lock(gate){finished=true;process=null;}if(!current.HasExited)try{current.Kill();}catch{}current.Dispose();}
  }
  public Bitmap Take(out double time,out bool done,out string failure){lock(gate){var image=pending;pending=null;time=pendingTime;done=finished;failure=error;return image;}}
- public void Dispose(){lock(gate){stopped=true;if(pending!=null){pending.Dispose();pending=null;}if(process!=null)try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}}
+ public void Dispose(){lock(gate){stopped=true;if(audio!=null)audio.Dispose();if(pending!=null){pending.Dispose();pending=null;}if(process!=null)try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}}
  }
  class LayoutDesigner:Form {
  int builtIn=-1;
@@ -329,7 +410,7 @@ partial class Studio {
  readonly TrackBar timeline=new TrackBar{Minimum=0,Maximum=10000,TickStyle=TickStyle.None,AutoSize=false,Height=30};
  readonly Label playbackTime=new Label{Text="0:00 / 0:00",TextAlign=ContentAlignment.MiddleRight};
  Button playButton;
- bool scrubbing;
+ bool scrubbing;readonly PreviewSoundControls sound=new PreviewSoundControls();
  readonly List<string> undo=new List<string>(),redo=new List<string>();
  readonly LayoutCanvas canvas=new LayoutCanvas(),crop=new LayoutCanvas{Source=true};
  readonly ListBox elements=new ListBox();
@@ -400,10 +481,10 @@ partial class Studio {
  if(busy)return;if(playback!=null){PausePlayback();message.Text="Paused. Drag the timeline to seek, or edit the layout.";return;}
  if(PreviewSource==""||clipLength<=0){message.Text="Choose a preset reference or open a clip to play.";return;}
  double at=(double)seek.Value;if(at>=Math.Max(0,clipLength-.05)){seek.Value=0;at=0;}
- try{playback=new LayoutPlayback(PreviewSource,at);playButton.Text="Pause";playbackTimer.Start();message.Text="Playing silent editing preview. Blur and feed edges are approximate; Preview export checks the exact result.";}catch(Exception ex){PausePlayback();message.Text="Playback unavailable. "+ex.Message;}
+ try{playback=new LayoutPlayback(PreviewSource,at);playButton.Text="Pause";playbackTimer.Start();message.Text="Playing preview with audio. Blur and feed edges are approximate; Preview export checks the exact result.";}catch(Exception ex){PausePlayback();message.Text="Playback unavailable. "+ex.Message;}
  }
  void PlaybackTick(){
- if(playback==null)return;double at;bool done;string error;var image=playback.Take(out at,out done,out error);
+ if(playback==null)return;if(playback.AudioStatus!="")message.Text=playback.AudioStatus+" Video preview continues.";double at;bool done;string error;var image=playback.Take(out at,out done,out error);
  if(image!=null){if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;seek.Value=(decimal)Math.Min(Math.Max(0,clipLength-.001),at);UpdateTimeline();canvas.Invalidate();crop.Invalidate();}
  if(done){PausePlayback();message.Text=error!=""?error:"End of preview. Press Play to replay.";if(error==""){seek.Value=(decimal)Math.Min(clipLength,(double)seek.Maximum);UpdateTimeline();}}
  }
@@ -427,7 +508,7 @@ partial class Studio {
  }
  async Task ReadFrame(){
  if(PreviewSource=="")return;double at=Math.Min((double)seek.Value,Math.Max(0,clipLength-.05));string path=PreviewSource;
- var image=await Task.Run(()=>{string temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png");try{using(var process=Run("ffmpeg7","-nostdin -loglevel error -ss "+at.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(path)+" -vf scale=960:540 -frames:v 1 "+Q(temp))){var err=process.StandardError.ReadToEndAsync();process.StandardOutput.ReadToEnd();process.WaitForExit();if(process.ExitCode!=0||!File.Exists(temp))throw new IOException("Cannot preview this frame. "+err.Result);}using(var loaded=Image.FromFile(temp))return new Bitmap(loaded);}finally{if(File.Exists(temp))File.Delete(temp);}});
+ var image=await ReadPreviewBitmap(path,at);
  if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;canvas.Invalidate();crop.Invalidate();
  }
  async void RefreshFrame(){if(busy)return;PausePlayback();if(PreviewSource==""){await ShowReference();return;}busy=true;Enabled=false;try{await ReadFrame();}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;UpdateTimeline();}}
@@ -463,9 +544,10 @@ partial class Studio {
  var toolbar=new Panel{Dock=DockStyle.Top,Height=54};Controls.Add(toolbar);
  ButtonAt(toolbar,"Open clip",12,10,110,OpenClip);ButtonAt(toolbar,"Undo",132,10,72,()=>Undo(false));ButtonAt(toolbar,"Redo",212,10,72,()=>Undo(true));ButtonAt(toolbar,"Preview export",296,10,146,()=>Export(true));var export=ButtonAt(toolbar,"Export MP4",452,10,140,()=>Export(false));export.BackColor=Color.FromArgb(65,195,170);export.ForeColor=Color.Black;
  ButtonAt(toolbar,"Open exports",602,10,136,()=>{string folder=FolderSettings.Load().Exports;Directory.CreateDirectory(folder);Process.Start("explorer.exe",lastOutput!=""&&File.Exists(lastOutput)?"/select,"+Q(lastOutput):Q(folder));});ButtonAt(toolbar,"Auto Export games",748,10,190,AssignGames);
- var footer=new Panel{Dock=DockStyle.Bottom,Height=118,Width=ClientSize.Width};Place(footer,fileLabel,12,4,600,22);LabelAt(footer,"Frame",12,35,52);Place(footer,seek,65,34,83);ButtonAt(footer,"Refresh frame",158,32,135,RefreshFrame);LabelAt(footer,"In (s)",310,35,52);Place(footer,trimIn,365,34,83);LabelAt(footer,"Out (0 = end)",464,35,108);Place(footer,trimOut,578,34,83);Place(footer,gpu,690,34,230);fileLabel.Text="Open a 16:9 recording from any game. Layouts stay local.";
+ var footer=new Panel{Dock=DockStyle.Bottom,Height=154,Width=ClientSize.Width};Place(footer,fileLabel,12,4,600,22);LabelAt(footer,"Frame",12,35,52);Place(footer,seek,65,34,83);ButtonAt(footer,"Refresh frame",158,32,135,RefreshFrame);LabelAt(footer,"In (s)",310,35,52);Place(footer,trimIn,365,34,83);LabelAt(footer,"Out (0 = end)",464,35,108);Place(footer,trimOut,578,34,83);Place(footer,gpu,690,34,230);fileLabel.Text="Open a 16:9 recording from any game. Layouts stay local.";
  playButton=ButtonAt(footer,"Play",12,76,90,TogglePlayback);Place(footer,timeline,112,76,880,30);timeline.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;Place(footer,playbackTime,1000,76,224,30);playbackTime.Anchor=AnchorStyles.Right|AnchorStyles.Top;
  timeline.MouseDown+=(o,e)=>{if(busy)return;PausePlayback();scrubbing=true;};timeline.Scroll+=(o,e)=>SeekTimeline();timeline.MouseUp+=(o,e)=>{scrubbing=false;SeekTimeline();};
+ Place(footer,sound,12,111,350,36);sound.Apply=(v,m)=>{if(playback!=null)playback.SetVolume(v,m);};
  playbackTimer.Tick+=(o,e)=>PlaybackTick();seek.Enter+=(o,e)=>PausePlayback();seek.ValueChanged+=(o,e)=>UpdateTimeline();
  Controls.Add(footer);Controls.Add(message);Controls.Add(progress);
  var workspace=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1};workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,280));workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,416));

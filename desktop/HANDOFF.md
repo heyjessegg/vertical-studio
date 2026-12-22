@@ -1,4 +1,4 @@
-﻿# Vertical Studio engineering handoff
+# Vertical Studio engineering handoff
 
 ## Product boundaries
 
@@ -191,3 +191,13 @@ Timeline uses 0..10000 normalized positions; dragging pauses and release reads a
 Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures. All 17 program files were hash-verified with backups; nine audited local settings, presets, samples and history files were unchanged before restarting one watcher. Installed local checks confirmed moving Rocket League boost and Valorant kill-feed references, pause and timeline seeking. No preset was changed and no live export/upload occurred during those UI checks. Provider tests remained mocked; alternate DPI and audio playback were not tested.
 
 Test-harness note: earlier full runs stopped on unexpected unsaved edits in the built-in-library fixture; the focused layout group passed. That fixture now asserts clean state before switching and resets its temporary saved snapshot during failure cleanup, avoiding a modal hang. The diagnostic full deployment run passed; the earlier unexpected edit was not reproduced in that run.
+
+## Shared audio/video preview and main controls · 2026-12-22
+
+LayoutPlayback now decodes unpaced 30 fps frames and schedules them against PreviewAudio's Windows output position. With no audio it uses a Stopwatch. PreviewAudio decodes the first audio track with FFmpeg to 48 kHz stereo signed 16-bit PCM, resamples timestamp gaps, queues at most three 40 ms buffers and drains finished headers. Volume uses the opened waveOut handle, never a device ID or system mixer. Audio end continues the clock for remaining video. Pause/seek/close reset audio buffers and stop the owned audio/video decoders. Completion includes audio cleanup. No audio files are written to disk by playback.
+
+Buffer ownership follows Microsoft's [waveOutWrite](https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/nf-mmeapi-waveoutwrite) and [audio block lifecycle](https://learn.microsoft.com/en-us/windows/win32/multimedia/audio-data-blocks) contracts. PreviewSoundControls shares session-only settings, initially 50% and unmuted. No schema or deployment dependency changes are needed. Device removal, driver-specific failures and unusual timestamp discontinuities need further coverage; fallback guidance does not claim audio is audible.
+
+The main screen keeps separate reference path/duration/game metadata, with its imported file still the export authority. A non-interactive LayoutCanvas overlays the exact still while playing/seeking. Preset changes, exact preview/export, batch, designer entry and close stop playback. Main sound controls refresh on returning from the designer. ReadPreviewBitmap is shared for still seeking. The exact legacy/custom renderers and export audio filters are unchanged.
+
+Verification: desktop/deploy.ps1 passed the Windows build, full offline suite and deployment preservation/rollback fixtures. All 17 installed program files were hash-verified with backups, and nine audited local settings, presets, reference clips and history files were unchanged. One installed Auto Export process was restarted and reported Watching for new clips. Audio timing/output-handle tests used muted synthetic fixtures; provider tests were mocked. Audible output and hands-on installed UI checks are left to the owner under their current verification preference.

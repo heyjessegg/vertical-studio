@@ -97,3 +97,13 @@ Playback retains only the latest decoded frame and stops its owned FFmpeg decode
 Added synthetic checks for frame/time advancement, changing feed rows, pause stability, seeking, end/replay, reference safety, decoder failure and cleanup. Updated the operator guide, README, project memory and engineering handoff.
 
 Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures. All 17 program files were hash-verified with backups; nine audited local settings, presets, samples and history files were unchanged before restarting one watcher. Installed local checks confirmed moving Rocket League boost and Valorant kill-feed references, pause and timeline seeking. No preset was changed and no live export/upload occurred during those UI checks. Provider tests remained mocked; alternate DPI and audio playback were not tested.
+
+## Preview audio and main-screen playback · 2026-12-22
+
+Added preview audio, Mute/Unmute and a volume slider to the layout designer, plus Play/Pause, a timeline and the same sound controls on the main screen. Session-only preview volume starts at 50% and does not change system volume, presets, source recordings or exported audio. Audio follows the first track; silent clips still play, and audio startup failures provide fallback guidance.
+
+Both screens use a shared audio-clock-driven preview engine with bounded PCM/video buffers. Pause, seek, preset/source changes, export, designer entry and close stop the owned decoders. The main moving canvas is read-only; references remain protected from MP4 export and imported trim remains intact. Exact renderers and export audio filters are unchanged.
+
+Added muted synthetic audio/video timing, seek-offset, volume and cleanup checks, plus main-screen playback, sound-control, trim/export guard and close tests. Updated operator guides, README, project memory and handoff.
+
+Verification: desktop/deploy.ps1 passed the Windows build, full offline suite and deployment preservation/rollback fixtures. All 17 installed program files were hash-verified with backups, and nine audited local settings, presets, reference clips and history files were unchanged. One installed Auto Export process was restarted and reported Watching for new clips. Audio timing/output-handle tests used muted synthetic fixtures; provider tests were mocked. Audible output and hands-on installed UI checks are left to the owner under their current verification preference.

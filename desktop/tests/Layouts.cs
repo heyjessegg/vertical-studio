@@ -215,11 +215,38 @@ class LayoutTests {
  using(var failed=(IDisposable)Activator.CreateInstance(playerType,new object[]{broken,0.0})){var complete=(Task)playerType.GetField("Completion").GetValue(failed);Check(complete.Wait(5000),"Failed decoder did not finish");object[] values={0.0,false,""};var image=(Bitmap)playerType.GetMethod("Take").Invoke(failed,values);if(image!=null)image.Dispose();Check((bool)values[1]&&!String.IsNullOrEmpty((string)values[2]),"Decode error was not reported");}
  Console.WriteLine("Playback passed: advancing frames/feed, pause, timeline seek, end/replay, preset switch and decoder cleanup.");
  }
+ static void AudioPlayback(){
+ string source=Path.Combine(root,"audio-preview.mp4");Run(engine,"-nostdin -loglevel error -i "+Q(Path.Combine(root,"CropPresets","source.mp4"))+" -f lavfi -i sine=frequency=440:sample_rate=48000 -t 3 -map 0:v -map 1:a -c:v copy -c:a aac "+Q(source));
+ var type=typeof(Studio).GetNestedType("LayoutPlayback",BindingFlags.NonPublic);
+ using(var player=(IDisposable)Activator.CreateInstance(type,new object[]{source,.5,0,true})){
+ var watch=Stopwatch.StartNew();object audio=null;double displayed=0;bool synced=false;
+ while(watch.Elapsed.TotalSeconds<8){object[] values={0.0,false,""};using(var frame=(Bitmap)type.GetMethod("Take").Invoke(player,values)){if(frame!=null)displayed=(double)values[0];}
+ audio=type.GetField("audio",inst).GetValue(player);if(audio!=null&&(bool)audio.GetType().GetProperty("Ready").GetValue(audio,null)){double elapsed=(double)audio.GetType().GetProperty("Seconds").GetValue(audio,null);if(elapsed>.7&&displayed>.9){Check(Math.Abs(displayed-(.5+elapsed))<.2,"Audio/video clocks drifted");synced=true;break;}}
+ System.Threading.Thread.Sleep(20);
+ }
+ Check(synced,"Audio clock unavailable: "+type.GetField("AudioStatus").GetValue(player));type.GetMethod("SetVolume").Invoke(player,new object[]{0,false});player.Dispose();Check(((Task)type.GetField("Completion").GetValue(player)).Wait(5000),"Audio/video decoder cleanup timed out");
+ }
+ Console.WriteLine("Muted audio fixture passed: audio device, shared playback clock, seek offset, volume change and stop cleanup.");
+ }
+ static void MainPlayback(){
+ string samples=Path.Combine(root,"Source Clips");Directory.CreateDirectory(samples);string sample=Path.Combine(samples,"RocketLeague.mp4");File.Copy(Path.Combine(root,"audio-preview.mp4"),sample,true);
+ using(var form=new Studio()){
+ Func<string,object> field=name=>typeof(Studio).GetField(name,inst).GetValue(form);Action<string,object[]> call=(name,args)=>typeof(Studio).GetMethod(name,inst).Invoke(form,args);Exception failure=null;
+ form.Shown+=async(o,e)=>{try{var panel=(Panel)field("panel");await WaitEditor(panel);var nums=(NumericUpDown[])field("nums");nums[10].Value=0;call("ToggleMainPlayback",new object[0]);await WaitUntil(()=>nums[10].Value>.5M,"Main playback did not advance");var view=(Studio.LayoutCanvas)field("mainCanvas");Check(view.Visible&&view.Frame!=null&&!view.Interactive,"Main moving preview missing or editable");call("ToggleMainPlayback",new object[0]);decimal paused=nums[10].Value;await Task.Delay(150);Check(field("mainPlayback")==null&&nums[10].Value==paused,"Main pause did not hold time");
+ var timeline=(TrackBar)field("mainTimeline");timeline.Value=7000;call("SeekMainTimeline",new object[0]);await WaitEditor(panel);Check(nums[10].Value>2&&nums[10].Value<2.2M,"Main timeline seek incorrect");Check((string)field("file")=="","Playing/seeking reference imported it");call("Go",new object[]{false});Check((string)field("file")==""&&((Label)field("status")).Text.StartsWith("Open a clip"),"Reference MP4 guard lost");
+ var sound=(Control)field("mainSound");var volume=sound.Controls.OfType<TrackBar>().Single();volume.Value=0;sound.Controls.OfType<Button>().Single().PerformClick();Check((int)typeof(Studio).GetField("previewVolume",stat).GetValue(null)==0&&!(bool)typeof(Studio).GetField("previewMuted",stat).GetValue(null),"Preview sound controls did not update session settings");sound.Controls.OfType<Button>().Single().PerformClick();
+ call("OpenClip",new object[]{sample});await WaitEditor(panel);nums[11].Value=.2M;nums[12].Value=2.5M;nums[10].Value=0;call("ToggleMainPlayback",new object[0]);await WaitUntil(()=>nums[10].Value>.2M,"Imported main playback did not advance");var choices=(ComboBox)field("choice");choices.SelectedIndex=0;Check(field("mainPlayback")==null&&nums[11].Value==.2M&&nums[12].Value==2.5M&&(string)field("file")==sample,"Preset switch failed to stop playback/preserve trim");
+ call("ToggleMainPlayback",new object[0]);var active=field("mainPlayback");form.Close();Check(((Task)active.GetType().GetField("Completion").GetValue(active)).Wait(5000),"Main close left decoder running");
+ }catch(Exception ex){failure=ex;}finally{call("StopMainPlayback",new object[]{true});if(!form.IsDisposed)form.Close();}};Application.Run(form);if(failure!=null)throw failure;
+ }
+ Console.WriteLine("Main playback passed: reference/imported play, pause, seek, mute/volume, preset switch, trim/export guard and close cleanup.");
+ }
  [STAThread] static void Main(string[] args){
+ typeof(Studio).GetField("previewMuted",stat).SetValue(null,true);
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}
  input=Path.Combine(root,"source.mp4");Run(engine,"-nostdin -loglevel error -loop 1 -framerate 30 -i "+Q(imagePath)+" -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "+Q(input));
- if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();if(args[2]=="playback"){HudCrops();Playback();}else DesignerReferences();return;}
- var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();Playback();
+ if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();if(args[2]=="playback"){HudCrops();Playback();AudioPlayback();MainPlayback();}else DesignerReferences();return;}
+ var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();Playback();AudioPlayback();MainPlayback();
  }
 }

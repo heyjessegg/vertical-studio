@@ -100,3 +100,11 @@ The owner requested automatic sample previews in the designer, matching the main
 ## Designer playback and timeline · 2026-12-22
 
 The owner requested moving previews to inspect kill feeds and boost meters throughout clips. This supersedes the earlier playback deferral: the designer now offers Play/Pause, a seek timeline and elapsed/total time for references and imported clips. Preview is silent at 30 fps, using the existing editing compositor and per-frame feed detection; exact blur and feathering remain available through Preview export. Audio preview and keyframes remain deferred. Playback spans the whole source and does not change export trim or preset persistence. Scrubbing pauses; end-of-clip Play restarts. Source/preset changes and closing stop the owned decoder. Only the latest decoded frame is retained, allowing frame drops instead of unbounded memory growth on a busy PC.
+
+## Preview audio and main-screen playback · 2026-12-22
+
+The owner requested audible previews with mute/volume in the designer and moving playback on the main screen. This supersedes the earlier audio deferral. Both screens share the local preview decoder and session-only sound preferences, defaulting to 50% volume, with explicit Play. Volume applies only to the opened preview audio instance; exports, presets, source recordings and system volume stay unchanged. References remain preview-only and imported clip/trim state survives preset changes. The main moving canvas is read-only; layout changes belong in the designer. Preview audio follows the first track, and clips without audio or with unavailable audio output retain video playback with guidance.
+
+## Owner verification preference · 2026-12-22
+
+The owner will check updates in the app personally from now on. Continue automated build/tests, documentation, GitHub sync and the authorized deployment workflow, but do not launch the installed app or play recordings for manual verification unless asked again. Deployment still requires the editor closed and Auto Export to quit after its current clip; a statement about checking updates is not confirmation that the watcher has stopped.

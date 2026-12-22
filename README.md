@@ -33,6 +33,8 @@ The publishing library shows a status for each destination and **View recovery**
 
 Before importing footage, the editor can show a reference for the selected preset from local videos in `Source Clips` beside the app. Use game names such as `RocketLeague.mp4` and `Valorant.mp4`. Selecting a preset updates the reference, and **Refresh preview** applies layout adjustments. Importing your own clip takes over the preview. Reference footage is optional, stays local and is not bundled in this repository or selected for export automatically.
 
+The main screen also has **Play/Pause**, a timeline, **Mute/Unmute** and a preview volume slider. The same sound controls are available in the designer. Preview volume starts at 50%, is shared between these windows for the current app session, and does not change Windows system volume, saved presets or exported audio. Clips without audio still play; if the audio device is unavailable, the preview explains the fallback.
+
 ## Design your own presets
 
 The main dropdown contains Valorant, Rocket League and every saved custom layout. Choose a preset there to preview, trim and export. **Edit** or **Layout designer** opens the selected saved layout, or starts a named copy of a built-in preset. **Save as...** creates an independent version. Returning from the designer refreshes the dropdown and selects the saved layout. **Reload** rereads the selected preset.
@@ -45,7 +47,7 @@ Detailed crop and effect controls live in the designer. For original built-in se
 
 Open a 16:9 clip from any game. Add crop, text or image elements; drag them on the portrait and resize with the handles. Select a video element and drag its source crop to choose which part of the recording it shows. The element list controls stacking, visibility, locking, duplication and deletion. Undo/redo and numeric positioning are available. Scroll the side panels for additional controls.
 
-**Preview export** renders an exact still. Use **Play / Pause** and the timeline to watch or seek through a silent 30 fps editing preview in both the portrait and source-crop panels. Kill-feed visibility updates with each displayed frame; boost crops follow the footage. The editing preview uses approximate blur and feed edges. Export produces a 1080 × 1920, 60 fps MP4 with optional In/Out trimming. Up to 12 elements share one source recording. New Valorant copies retain automatic kill-feed detection when enabled in the built-in preset.
+**Preview export** renders an exact still. Use **Play / Pause** and the timeline to watch or seek through a 30 fps editing preview with audio in both the portrait and source-crop panels. Kill-feed visibility updates with each displayed frame; boost crops follow the footage. The editing preview uses approximate blur and feed edges. Export produces a 1080 × 1920, 60 fps MP4 with optional In/Out trimming. Up to 12 elements share one source recording. New Valorant copies retain automatic kill-feed detection when enabled in the built-in preset.
 
 **Add crop...** in the designer offers Free crop, **Valorant automatic kill feed** and **Rocket League boost meter**. Each is an independent element that can be moved, resized, duplicated or deleted. The kill-feed option hides empty rows and keeps active rows against the bottom of its box; its checkbox can turn detection off. The boost option starts with a lower-right HUD source crop. Reframe either source for your HUD scale. These crop presets add elements without replacing the rest of the layout. Existing saved fixed HUD crops remain unchanged; replace them or enable **Hide empty Valorant kill-feed rows** to use detection. Editing preview detection and edge appearance are approximate; Preview export checks the exact result.
 
@@ -53,7 +55,7 @@ For automatic exports, save the preset, open **Auto Export games**, enter the ga
 
 Presets, copied images and assignments live in the ignored `Layouts` folder beside the app. Back up that folder when moving installations. Presets do not store source clips or trim times. Deployment preserves this library. Custom layouts work in the main editor, designer and Auto Export. With a custom layout selected, importing a clip keeps that selection and dropping several clips applies it to every file. With a built-in preset selected, batches retain per-file Valorant/Rocket League detection; unknown games are skipped.
 
-The workflow takes inspiration from StreamLadder's [custom layouts](https://www.streamladder.com/clip-editor/custom-layouts) and [named templates](https://guides.streamladder.com/en/articles/19-how-to-create-a-template), with an original local Windows implementation. Audio preview, keyframes, captions and platform safe-zone guides remain future work.
+The workflow takes inspiration from StreamLadder's [custom layouts](https://www.streamladder.com/clip-editor/custom-layouts) and [named templates](https://guides.streamladder.com/en/articles/19-how-to-create-a-template), with an original local Windows implementation. Keyframes, captions and platform safe-zone guides remain future work.
 
 ## Build and try it
 
