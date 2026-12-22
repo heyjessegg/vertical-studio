@@ -103,3 +103,11 @@ desktop/deploy.ps1 reads the owner-configured local Git key verticalstudio.deplo
 Deployment fixtures use synthetic files to verify replacement, backups, preservation of settings and media, rejection of identical build/install folders, and restoration of an earlier file after a later locked-file failure. The deployment command does not launch installed apps or change startup configuration. Such actions remain explicit maintenance operations when authorized. Keep the deployment destination and local audit reports out of commits.
 
 The first owner-authorized deployment passed the Windows build, complete offline suite and deployment fixtures. All 16 installed program files were hash-verified and all eight audited preserved files retained their hashes before the watcher was restarted. Two existing shortcuts were corrected separately following an installation-folder rename. The restored watcher was verified through its process path and startup log. These were local deployment checks, with all provider tests still mocked.
+
+## Preset references · 2026-12-22
+
+ReferenceClip selects the first matching game video, sorted by path, under the app's Source Clips folder. ShowReference renders a still with the selected layout at the sample midpoint, capped at 21 seconds. It never assigns the editor's imported file. Shown and preset selection show references while no clip is imported, and Refresh preview also supports that state. Imported footage retains the existing preview and export path. Missing samples clear the previous image and show guidance. The old startup search for a specific recording suffix was removed.
+
+tests/Reference.cs uses a real WinForms message loop and synthetic samples to verify startup, game selection, missing-sample behavior, prevention of reference export and preservation of an imported clip's preview. The harness uses Application.Run and awaits UI completion so asynchronous rendering resumes on the UI thread. Samples and captured reference frames remain in ignored test output.
+
+The Windows build, full offline suite, reference UI tests and deployment fixtures passed, and the configured installation received hash-verified binaries. Computer-use permission blocked reopening the installed editor for visual inspection of the owner's samples. No provider uploads occurred.

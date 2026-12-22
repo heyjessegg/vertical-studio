@@ -304,8 +304,33 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  }
 nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Contains("212524526"))nums[10].Value=64.5M;if(len>23&&file.Contains("193847685"))nums[10].Value=22.5M;if(len>11&&file.Contains("215711867"))nums[10].Value=10.4M;
  Go(true);}
+ static string ReferenceClip(int game){
+ string dir=Path.Combine(home,"Source Clips");if(!Directory.Exists(dir))return null;
+ return Directory.GetFiles(dir,"*",SearchOption.AllDirectories)
+ .Where(f=>new[]{".mp4",".mov",".mkv",".webm"}.Contains(Path.GetExtension(f).ToLowerInvariant())&&GameLayout(f)==game)
+ .OrderBy(f=>f,StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+ }
+ async Task ShowReference(){
+ if(!panel.Enabled||file!="")return;
+ int game=choice.SelectedIndex;int[] layout=Values();
+ panel.Enabled=false;AllowDrop=false;queue.Visible=false;bar.Value=0;
+ if(pic.Image!=null){pic.Image.Dispose();pic.Image=null;}
+ string preview=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".png");
+ try{
+ string sample=ReferenceClip(game);
+ if(sample==null){status.Text="No reference clip for this preset. Open a clip to preview it.";return;}
+ status.Text="Building preset reference...";
+ await Task.Run(()=>{
+ double duration=BatchDuration(sample),frame=Math.Min(duration*.5,21);
+ Render(sample,game,layout,frame,duration-frame,preview,true,false,p=>BeginInvoke(new Action(()=>bar.Value=p)));
+ });
+ using(var image=Image.FromFile(preview)){pic.Image=new Bitmap(image);}
+ status.Text="Preset reference. Open a clip to edit and export your footage.";
+ }catch(Exception ex){status.Text="Reference preview unavailable. "+ex.Message;}
+ finally{if(File.Exists(preview))File.Delete(preview);panel.Enabled=true;AllowDrop=true;}
+ }
  async void Go(bool still){if(!panel.Enabled)return;queue.Visible=false;
- if(file==""){status.Text="Drop a Medal recording here first.";return;}
+ if(file==""){if(still)await ShowReference();else status.Text="Open a clip to export your footage.";return;}
  double start=(double)nums[still?10:11].Value,end=nums[12].Value==0||still?length:(double)nums[12].Value;
  if(start>=end||end>length+.01){status.Text="Check the frame time or trim range against the clip length.";return;}
  panel.Enabled=false;AllowDrop=false;bar.Value=0;status.Text=still?"Building preview...":"Rendering   /   1080 x 1920   /   60 fps";
@@ -443,10 +468,10 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  B("Settings",20,539,99,()=>{if(EditFolders(this)){where.Text=folder=FolderSettings.Load().Exports;status.Text="Folders saved. Restart Auto Export to use them.";}});where=L(folder,132,543,342);
  B("Export MP4     /     1080p60",20,583,305,()=>Go(false),true);
  B("Show files",335,583,138,()=>{Directory.CreateDirectory(folder);Process.Start("explorer.exe",Q(queue.Visible?folder:GameFolder(folder,choice.SelectedIndex)));});
- simpleHint=L("222% gives a tall 4:5 view. Lower Zoom to see more of the field.",20,267,430);simpleHint.Height=70;simpleHint.ForeColor=Color.Aquamarine;choice.DropDownWidth=370;choice.SelectedIndexChanged+=(o,e)=>{LoadLayout();status.Text="Refresh preview to see the selected layout.";};choice.SelectionChangeCommitted+=(o,e)=>{if(file!=""&&panel.Enabled&&Visible)BeginInvoke(new Action(GoStill));};choice.SelectedIndex=1;
+ simpleHint=L("222% gives a tall 4:5 view. Lower Zoom to see more of the field.",20,267,430);simpleHint.Height=70;simpleHint.ForeColor=Color.Aquamarine;choice.DropDownWidth=370;choice.SelectedIndexChanged+=(o,e)=>{LoadLayout();status.Text="Refresh preview to see the selected layout.";};choice.SelectionChangeCommitted+=(o,e)=>{if(panel.Enabled&&Visible)BeginInvoke(new Action(GoStill));};choice.SelectedIndex=1;
  AllowDrop=true;DragEnter+=(o,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};DragDrop+=(o,e)=>{try{ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop));}catch(Exception ex){MessageBox.Show(ex.Message);}};
  FormClosing+=(o,e)=>{if(!panel.Enabled)e.Cancel=true;};
- Shown+=(o,e)=>{string dir=Path.Combine(home,"Source Clips");if(Directory.Exists(dir)){var f=Directory.GetFiles(dir,"*193847685.mp4").FirstOrDefault();if(f!=null&&file=="")try{OpenClip(f);}catch(Exception ex){status.Text=ex.Message;}}};
+ Shown+=async(o,e)=>{if(file=="")await ShowReference();};
  }
  void GoStill(){Go(true);}
 

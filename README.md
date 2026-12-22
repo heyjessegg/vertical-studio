@@ -27,6 +27,8 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 
 These are upload targets. Platforms can transcode after submission. Conversion to 60 fps repeats frames from slower sources.
 
+Before importing footage, the editor can show a reference for the selected preset from local videos in `Source Clips` beside the app. Use game names such as `RocketLeague.mp4` and `Valorant.mp4`. Selecting a preset updates the reference, and **Refresh preview** applies layout adjustments. Importing your own clip takes over the preview. Reference footage is optional, stays local and is not bundled in this repository or selected for export automatically.
+
 ## Build and try it
 
 Use a writable checkout on Windows x64 with a desktop session, .NET Framework 4.8, PowerShell, Microsoft Edge WebView2 Runtime and Medal installed. The app looks for both `ffmpeg7.exe` and `ffprobe.exe` together beside the app, then in the newest complete recorder folder under `%LOCALAPPDATA%\Medal`. If neither location has both tools, it explains what is missing and asks you to open or repair Medal. The editor still opens so Settings remains available. The first build downloads the pinned WebView2 SDK from NuGet and checks its SHA-256 digest.

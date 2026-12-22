@@ -9,6 +9,8 @@ Right-click the Vertical Studio icon by the clock to open either folder. Double-
 
 To edit manually, launch VerticalStudio.exe. Drop one clip to preview and trim. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. Refresh preview after adjustments. Reset restores the default layout. Save makes the new settings apply to future automatic exports too.
 
+Before you open a clip, the portrait preview shows the selected preset using a local sample from Source Clips beside the app. RocketLeague.mp4 and Valorant.mp4 are supported, as are video filenames or subfolders containing the game name. Selecting another preset refreshes its reference. Refresh preview applies layout adjustments to the reference. Open your own clip to edit or export it. Reference clips stay local and are never selected for export automatically. If a sample is missing, the status explains that you can open a clip instead.
+
 Drop two or more clips together to start a full-length batch. The game name must appear in the filename or folder. Unknown games are skipped. Settings selects the clips folder and the parent directory for editor and automatic exports. Your two game folders are created inside it. Re-exporting creates a numbered copy.
 
 Your original recordings are unchanged. The automatic watcher remembers processed clips. Moving or deleting an export does not trigger another render. See Auto Export Guide.txt for startup and pause controls.

@@ -23,3 +23,9 @@ Windows build and the full offline suite passed, including new folder persistenc
 Added an owner-configured local deployment workflow for every completed app update. The deployment command builds and runs the full offline suite and synthetic deployment checks, backs up program files, copies a fixed list of binaries and instructions, and verifies installed hashes. Presets, videos, folder settings and watcher history remain in place. The installation path stays in local Git configuration.
 
 Build, offline suite and deployment fixtures passed. Deployed 16 verified program files to the owner's existing installation. All eight files in the preservation audit matched their original hashes before restarting the watcher. Corrected the existing startup and game-export shortcuts after an installation-folder rename, backed up those shortcuts, and verified the restored watcher process and startup log. No live provider upload occurred. Historical workspace contents were left intact.
+
+## Restore preset reference previews · 2026-12-22
+
+Replaced the startup lookup for one historical sample filename with game-based reference selection from local Source Clips. The portrait panel now previews the selected preset before importing a clip, updates when selecting another game, and supports Refresh preview for layout adjustments. Importing footage takes over the preview. Reference samples cannot be exported automatically, and missing samples show guidance.
+
+Windows build, complete offline suite, new synthetic reference UI tests and deployment fixtures passed. Deployed and hash-verified the update while preserving installed samples and presets. Provider tests remained mocked. Computer-use permission blocked reopening the installed editor, so visual verification of the owner's reference footage remains outstanding.
