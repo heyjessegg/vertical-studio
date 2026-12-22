@@ -1,0 +1,38 @@
+﻿# No real account or clip folder required. Run build.ps1 first.
+$ErrorActionPreference = 'Stop'
+Push-Location $PSScriptRoot
+try {
+    $cc = "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    $bin = (Get-ChildItem "$env:LOCALAPPDATA\Medal\recorder-*\ffmpeg7.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).Directory.FullName
+    if (!$bin) {throw 'Medal recorder tools not found'}
+    $run = Join-Path $PSScriptRoot ('.cache\run-' + [guid]::NewGuid())
+    foreach ($folder in 'Clips\Valorant','Clips\Rocket League','Exports','Auto Export') {
+        New-Item -ItemType Directory -Force (Join-Path $run $folder) | Out-Null
+    }
+    foreach ($test in 'Watcher','Publishing','Recovery') {
+        & $cc /nologo /r:System.Net.Http.dll "/out:$run\$test.exe" "tests\$test.cs"
+        if ($LASTEXITCODE) {throw "Compile failed for $test"}
+    }
+    & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
+    if ($LASTEXITCODE) {throw 'Fixture generation failed'}
+    & "$run\Watcher.exe" "$PSScriptRoot\out\AutoExport.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
+    if ($LASTEXITCODE) {throw 'Watcher test failed'}
+    foreach ($game in 'Valorant','Rocket League') {
+        $video = Get-ChildItem "$run\Exports\$game" -Filter *.mp4
+        $format = & "$bin\ffprobe.exe" -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 $video.FullName
+        if ($format -ne '1080,1920,60/1') {throw "Unexpected $game format $format"}
+        Write-Output "$game $format"
+    }
+    . .\tests\formats-and-caption.ps1
+    # Accelerate the polling clock only in the isolated test assembly.
+    $source = Get-Content src\Publish.cs -Raw
+    if (!$source.Contains('const int intervalMs=60000;')) {throw 'Review status check timing'}
+    $source.Replace('const int intervalMs=60000;', 'const int intervalMs=100;') | Set-Content "$run\Fast.cs" -Encoding UTF8
+    & $cc /nologo /target:winexe /main:Studio /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Fast.exe" src\Studio.cs "$run\Fast.cs"
+    if ($LASTEXITCODE) {throw 'Build of isolated test assembly failed'}
+    foreach ($test in 'Publishing','Recovery') {
+        & "$run\$test.exe" "$run\Fast.exe" "$run\$test.bin"
+        if ($LASTEXITCODE) {throw "$test failed"}
+    }
+    Write-Output "Offline checks passed. Artifacts in $run"
+} finally {Pop-Location}

@@ -1,0 +1,762 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Drawing;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Security.Cryptography;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Web;
+using System.Web.Script.Serialization;
+using System.Threading;
+using Map=System.Collections.Generic.Dictionary<string,object>;
+
+static class Social {
+ static Social(){ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;}
+ public static string[] Names={"YouTube","Instagram","TikTok"};
+ public static string[] Sites={"https://www.youtube.com/upload","https://www.instagram.com/","https://www.tiktok.com/tiktokstudio/upload"};
+ public static string[] Setup={"https://console.cloud.google.com/apis/credentials","https://developers.facebook.com/apps/","https://developers.tiktok.com/portal/apps"};
+ public static string Home=AppDomain.CurrentDomain.BaseDirectory;
+ public static string Storage=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"heyjesse","Vertical Studio");
+ static HttpClient http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(20)};
+ public static string Json(object o){return new JavaScriptSerializer().Serialize(o);}
+ public static Map Parse(string s){return new JavaScriptSerializer().Deserialize<Map>(s);}
+ public static string Get(Map m,string k){return m!=null&&m.ContainsKey(k)?Convert.ToString(m[k]):"";}
+ static string Need(Map m,string k){string v=Get(m,k);if(String.IsNullOrEmpty(v))throw new Exception("Missing "+k+". Check your account permissions.");return v;}
+ static string Key(int i){return Path.Combine(Storage,Names[i]+".dat");}
+ public static bool Configured(int i){return File.Exists(Key(i));}
+ public static void Forget(int i){if(Configured(i))File.Delete(Key(i));}
+ public static void Store(int i,Map m){
+ Directory.CreateDirectory(Storage);
+ File.WriteAllBytes(Key(i),ProtectedData.Protect(Encoding.UTF8.GetBytes(Json(m)),null,DataProtectionScope.CurrentUser));}
+ static Map Read(int i){return Parse(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(Key(i)),null,DataProtectionScope.CurrentUser)));}
+ static HttpContent Body(object o){return new StringContent(Json(o),Encoding.UTF8,"application/json");}
+ static FormUrlEncodedContent Form(params string[] kv){var d=new Dictionary<string,string>();for(int i=0;i<kv.Length;i+=2)d.Add(kv[i],kv[i+1]);return new FormUrlEncodedContent(d);}
+ static string Safe(string address,string domain){
+ Uri u;if(!Uri.TryCreate(address,UriKind.Absolute,out u)||u.Scheme!="https"||!u.IsDefaultPort||u.UserInfo!=""||!(u.Host==domain||u.Host.EndsWith("."+domain,StringComparison.OrdinalIgnoreCase)))throw new Exception("Unexpected upload destination. Transfer stopped.");return address;}
+ static string ReelAddress(Map container,string id){
+ string address=Need(container,"uri");
+ Uri u;
+ if(!Uri.TryCreate(address,UriKind.Absolute,out u)||u.Scheme!="https"||u.Host!="rupload.facebook.com"||!u.IsDefaultPort||u.UserInfo!=""||u.Fragment!=""||
+ !System.Text.RegularExpressions.Regex.IsMatch(id,@"^[0-9]+$")||!System.Text.RegularExpressions.Regex.IsMatch(u.AbsolutePath,@"^/ig-api-upload/v[0-9]+\.[0-9]+/"+id+"$"))
+ throw new Exception("Unexpected Instagram upload address. Transfer stopped.");
+ return u.AbsoluteUri;
+ }
+ public sealed class AccessBlocked:Exception{
+ public AccessBlocked():base("Meta blocked Vertical Studio API access (200/5258005). Check Facebook sign-in and the Meta app dashboard for alerts. Use Open website to upload manually."){}
+ }
+ public sealed class WaitingReel:Exception{
+ public bool Blocked;
+ public string Container;
+ public WaitingReel(string cid){Container=cid;}
+ }
+ public static async Task<string> CheckReel(string token,string cid){
+ if(!System.Text.RegularExpressions.Regex.IsMatch(cid,@"^[0-9]{1,30}$"))throw new Exception("Invalid saved Reel ID.");
+ string host=AccountId(token)!=""?"https://graph.facebook.com/v27.0/":ig;
+ using(var wait=new CancellationTokenSource(TimeSpan.FromSeconds(12))){
+ return Need(await Send("GET",host+cid+"?fields=status_code",token,null,null,wait.Token),"status_code");
+ }}
+ public static async Task<string> PublishReady(string token,string cid){
+ // ResumeReel just checked FINISHED and obtained explicit confirmation.
+ if(!System.Text.RegularExpressions.Regex.IsMatch(cid,@"^[0-9]{1,30}$"))throw new Exception("Invalid saved Reel ID.");
+ string id=AccountId(token),host=id!=""?"https://graph.facebook.com/v27.0/":ig;
+ if(id=="")id=Need(await Send("GET",ig+"me?fields=user_id,username",token),"user_id");
+ return "Reel published  "+Need(await Send("POST",host+id+"/media_publish",token,Form("creation_id",cid)),"id");
+ }
+ sealed class UnconfirmedReelUpload:Exception{}
+ static string ReelError(Map data,int code){
+ Map err=data!=null&&data.ContainsKey("debug_info")?data["debug_info"] as Map:null;
+ if(err==null&&data!=null&&data.ContainsKey("error"))err=data["error"] as Map;
+ string kind=Get(err,"type"),num=Get(err,"code"),sub=Get(err,"error_subcode");
+ string detail=Get(err,"error_user_msg");if(detail=="")detail=Get(err,"message");
+ if(!System.Text.RegularExpressions.Regex.IsMatch(kind,@"^[a-zA-Z0-9_]{1,60}$"))kind="";
+ if(!num.All(char.IsDigit)||num.Length>12)num="";
+ if(!sub.All(char.IsDigit)||sub.Length>12)sub="";
+ if(detail.Length>350||System.Text.RegularExpressions.Regex.IsMatch(detail,@"(?i)token|secret|https?://|[a-z0-9_-]{35,}"))detail="";
+ if(kind=="ProcessingFailedError")return "HTTP "+code+" ProcessingFailedError. Instagram could not process this file. Use Open website for a manual upload.";
+ return "HTTP "+code+" "+kind+(num==""?"":" #"+num)+(sub==""?"":"/"+sub)+(detail==""?"":" - "+detail);
+ }
+ static async Task<Map> Send(string method,string url,string token,HttpContent body=null,Action<HttpRequestMessage> more=null,CancellationToken cancel=default(CancellationToken)){
+ using(var request=new HttpRequestMessage(new HttpMethod(method),url)){
+ if(token!="")request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+ request.Content=body;if(more!=null)more(request);
+ using(var response=await http.SendAsync(request,cancel)){
+ string raw=await response.Content.ReadAsStringAsync();
+ Map m=null;try{m=Parse(raw);}catch{}
+ if(!response.IsSuccessStatusCode){
+ if((request.RequestUri.Host=="graph.facebook.com"||request.RequestUri.Host=="graph.instagram.com"||request.RequestUri.Host=="rupload.facebook.com")&&m!=null&&m.ContainsKey("error")){
+ var meta=m["error"] as Map;
+ if(Get(meta,"code")=="200"&&Get(meta,"error_subcode")=="5258005")throw new AccessBlocked();
+ }
+ if(request.RequestUri.Host=="rupload.facebook.com"&&response.StatusCode==HttpStatusCode.BadRequest&&m!=null&&m.ContainsKey("debug_info")&&Get(m["debug_info"] as Map,"type")=="ProcessingFailedError")throw new UnconfirmedReelUpload();
+ if(request.RequestUri.Host=="rupload.facebook.com"||request.RequestUri.Host=="graph.facebook.com")throw new Exception(ReelError(m,(int)response.StatusCode));
+ string error="";if(m!=null&&m.ContainsKey("error")){error=Get(m["error"] as Map,"message");if(url==google)error=Get(m,"error");else if(url.Contains("/youtube/v3/channels")){foreach(string code in new[]{"insufficientPermissions","accessNotConfigured","SERVICE_DISABLED","ACCESS_TOKEN_SCOPE_INSUFFICIENT"})if(raw.Contains(code))error=code;}}
+ if(error.Length>200||error.IndexOf("token",StringComparison.OrdinalIgnoreCase)>=0)error="";
+ throw new Exception("Service returned HTTP "+(int)response.StatusCode+". "+(error==""?"Check account access, permissions and clip requirements.":error));}
+ if(m==null)m=new Map();if(m.ContainsKey("success")&&Get(m,"success")=="False")throw new Exception("The service did not accept the upload.");
+ if(response.Headers.Location!=null)m["_session"]=response.Headers.Location.AbsoluteUri;
+ if(m.ContainsKey("error")&&m["error"] is Map){var e=(Map)m["error"];if(Get(e,"code")!="ok")throw new Exception("Platform error: "+Get(e,"code"));}
+ return m;
+ }}}
+ static string RandomKey(){byte[] data=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(data);return Url64(data);}
+ static string Url64(byte[] b){return Convert.ToBase64String(b).TrimEnd('=').Replace('+','-').Replace('/','_');}
+ const string google="https://oauth2.googleapis.com/token",ig="https://graph.instagram.com/v25.0/",tt="https://open.tiktokapis.com/v2/";
+ static string StageFile{get{return Path.Combine(Storage,"YouTube status.txt");}}
+ static void Stage(string text){
+ try{Directory.CreateDirectory(Storage);File.WriteAllText(StageFile,DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"  "+text);}catch{}
+ }
+ public static string LastLogin(){try{return File.ReadAllText(StageFile);}catch{return "";}}
+ static string LoginProblem(Exception ex,string step){
+ string s=ex.Message;
+ if(s.Contains("insufficientPermissions")||s.Contains("insufficient authentication scopes")||s.Contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT"))return "Allow both YouTube permissions, including viewing the channel, then reconnect.";
+ if(s.Contains("accessNotConfigured")||s.Contains("SERVICE_DISABLED")||s.Contains("has not been used"))return "Enable YouTube Data API v3 in the project that created this client file.";
+ if(s.Contains("invalid_grant"))return "Google rejected the sign-in code. Start a fresh sign-in.";
+ if(s.Contains("invalid_client"))return "Google rejected this client. Choose the current Desktop client JSON.";
+ if(s.Contains("refresh_token"))return "Google did not issue offline access. Sign in again with consent.";
+ if(s.Contains("Choose one YouTube channel"))return "No single channel was returned. Choose the Google profile with your YouTube channel.";
+ if(s.Contains("cancelled"))return "Google sign-in was cancelled or access was denied.";
+ if(ex is TaskCanceledException||ex is TimeoutException)return "Sign-in timed out. Keep Vertical Studio open while signing in.";
+ if(ex is HttpRequestException)return "Could not contact Google. Check your internet connection.";
+ var code=System.Text.RegularExpressions.Regex.Match(s,@"HTTP \d{3}");
+ return step+" failed ("+(code.Success?code.Value:ex.GetType().Name)+").";
+ }
+ static async Task Reply(NetworkStream stream,string message,string provider="YouTube"){
+ try{
+ var body=Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>Vertical Studio | "+provider+"</title><style>body{background:#141922;color:white;font:20px system-ui;max-width:640px;margin:12vh auto;padding:26px}h1{color:#72ead1;font-size:28px}</style><h1>Vertical Studio &nbsp; / &nbsp; "+provider+"</h1><p>"+HttpUtility.HtmlEncode(message)+"</p><p>You can close this tab.</p>");
+ var header=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "+body.Length+"\r\nConnection: close\r\n\r\n");
+ await stream.WriteAsync(header,0,header.Length);await stream.WriteAsync(body,0,body.Length);
+ }catch(IOException){}catch(ObjectDisposedException){}
+ }
+ public static async Task GoogleLogin(string path){
+ string step="Reading the Google Desktop client";Stage(step);
+ try{
+ var cfg=Parse(File.ReadAllText(path));
+ if(!cfg.ContainsKey("installed"))throw new Exception("Choose a Google Desktop app client JSON file.");
+ var settings=(Map)cfg["installed"];string client=Need(settings,"client_id"),secret=Need(settings,"client_secret");
+ string state=RandomKey(),verifier=RandomKey(),challenge;
+ using(var sha=SHA256.Create())challenge=Url64(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
+ step="Starting the local sign-in window";Stage(step);
+ var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
+ try{
+ string redirect="http://127.0.0.1:"+((IPEndPoint)listener.LocalEndpoint).Port+"/";
+ string url="https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=select_account%20consent&client_id="+Uri.EscapeDataString(client)+"&redirect_uri="+Uri.EscapeDataString(redirect)+"&scope="+Uri.EscapeDataString("https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly")+"&state="+state+"&code_challenge="+challenge+"&code_challenge_method=S256";
+ Process.Start(url);
+ step="Waiting for Google to return to this PC";Stage(step);
+ Task limit=Task.Delay(600000);
+ while(true){
+ var accept=listener.AcceptTcpClientAsync();if(await Task.WhenAny(accept,limit)!=accept)throw new TimeoutException();
+ using(var c=await accept)using(var stream=c.GetStream())using(var reader=new StreamReader(stream)){
+ string line;
+ try{
+ var lineTask=reader.ReadLineAsync();if(await Task.WhenAny(lineTask,Task.Delay(1500))!=lineTask)continue;
+ line=await lineTask;if(line==null||!line.StartsWith("GET /?"))continue;
+ for(int k=0;k<100;k++){var ht=reader.ReadLineAsync();if(await Task.WhenAny(ht,Task.Delay(2000))!=ht)break;if(String.IsNullOrEmpty(await ht))break;}
+ }catch(IOException){continue;}
+ var q=HttpUtility.ParseQueryString(line.Split(' ')[1].Substring(2));if(q["state"]!=state)continue;
+ Exception failed=null;try{
+ step="Google sign-in response";Stage(step);
+ if(String.IsNullOrEmpty(q["code"]))throw new Exception("Sign-in cancelled.");
+ step="Exchanging the Google sign-in code";Stage(step);
+ var result=await Send("POST",google,"",Form("client_id",client,"client_secret",secret,"code",q["code"],"code_verifier",verifier,"redirect_uri",redirect,"grant_type","authorization_code"));
+ string tok=Need(result,"access_token"),refresh=Need(result,"refresh_token");
+ step="Checking YouTube permissions";Stage(step);
+ var scopes=Get(result,"scope").Split(' ');
+ if(scopes.Length>0&&scopes[0]!=""&&(!scopes.Contains("https://www.googleapis.com/auth/youtube.readonly")||!scopes.Contains("https://www.googleapis.com/auth/youtube.upload")))throw new Exception("insufficientPermissions");
+ step="Verifying the YouTube channel";Stage(step);
+ string user=await Identity(0,tok);
+ step="Saving the account in Windows";Stage(step);
+ Store(0,new Map{{"client",client},{"secret",secret},{"refresh",refresh},{"user",user}});
+ if(SavedUser(0)!=user)throw new IOException();
+ Stage("Channel verified and saved");await Reply(stream,"Connected and saved: "+user+". No videos were uploaded.");return;
+ }catch(Exception ex){failed=ex;}await Reply(stream,"Not connected. "+LoginProblem(failed,step));throw failed;
+ }}
+ }finally{listener.Stop();}
+ }catch(Exception ex){
+ string reason=LoginProblem(ex,step);Stage(step+" | "+reason);throw new Exception(reason);}
+ }
+
+
+ public const string Callback="http://127.0.0.1:3455/callback/";
+ static async Task<Map> Exchange(HttpContent body){
+ using(var request=new HttpRequestMessage(HttpMethod.Post,tt+"oauth/token/"))
+ using(var timeout=new CancellationTokenSource(30000)){
+ request.Content=body;
+ using(var response=await http.SendAsync(request,timeout.Token)){
+ if(!response.IsSuccessStatusCode)throw new Exception("TikTok declined authorization. Check the sandbox key, secret and redirect URI, then reconnect.");
+ var data=Parse(await response.Content.ReadAsStringAsync());
+ Need(data,"access_token");return data;
+ }}}
+ static void SaveTikTok(Map saved,Map data){
+ saved["token"]=Need(data,"access_token");
+ if(Get(data,"refresh_token")!="")saved["refresh"]=Get(data,"refresh_token");
+ saved["expiry"]=DateTime.UtcNow.AddSeconds(Convert.ToInt32(Need(data,"expires_in"))).Ticks;
+ saved["scope"]=Need(data,"scope");Store(2,saved);}
+ static bool Allowed(Map data,string scope){return Get(data,"scope").Split(',',' ').Contains(scope);}
+ public static async Task<string> TikTokLogin(string client,string secret,bool upload,CancellationToken cancel){
+ if(client.Length<4||secret.Length<4)throw new Exception("Enter both sandbox credentials.");
+ var listener=new TcpListener(IPAddress.Loopback,3455);
+ listener.ExclusiveAddressUse=true;
+ try{listener.Start();}catch(SocketException){throw new Exception("Port 3455 is busy. Close any other sign-in attempt and try again.");}
+ try{
+ string verifier=RandomKey(),state=RandomKey(),challenge;
+ using(var sha=SHA256.Create())challenge=BitConverter.ToString(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier))).Replace("-","").ToLowerInvariant();
+ string url="https://www.tiktok.com/v2/auth/authorize/?response_type=code&client_key="+Uri.EscapeDataString(client)+"&redirect_uri="+Uri.EscapeDataString(Callback)+"&scope="+Uri.EscapeDataString(upload?"user.info.basic,video.upload":"user.info.basic")+"&state="+state+"&code_challenge="+challenge+"&code_challenge_method=S256";
+ Process.Start(url);
+ Task limit=Task.Delay(300000,cancel);
+ while(true){
+ var accept=listener.AcceptTcpClientAsync();
+ if(await Task.WhenAny(accept,limit)!=accept)throw new Exception(cancel.IsCancellationRequested?"Sign-in cancelled.":"Sign-in timed out. Try again.");
+ using(var c=await accept)using(var stream=c.GetStream())using(var reader=new StreamReader(stream)){
+ string line;bool valid=false;
+ try{
+ var read=reader.ReadLineAsync();var delay=Task.Delay(3000,cancel);
+ if(await Task.WhenAny(read,delay)!=read)continue;line=await read;
+ if(line==null||!line.StartsWith("GET /callback/?",StringComparison.Ordinal)||line.Length>16000)continue;
+ for(int i=0;i<100;i++){var h=reader.ReadLineAsync();if(await Task.WhenAny(h,delay)!=h)break;string header=await h;if(String.IsNullOrEmpty(header))break;
+ if(header.Equals("Host: 127.0.0.1:3455",StringComparison.OrdinalIgnoreCase))valid=true;}
+ }catch(IOException){continue;}
+ if(!valid)continue;
+ var q=HttpUtility.ParseQueryString(line.Split(' ')[1].Substring("/callback/?".Length));
+ if(q["state"]!=state)continue;
+ Exception error;try{
+ if(String.IsNullOrEmpty(q["code"])||q["error"]!=null)throw new Exception("TikTok did not grant access. Check the target account and scopes.");
+ var result=await Exchange(Form("client_key",client,"client_secret",secret,"code",q["code"],"code_verifier",verifier,"grant_type","authorization_code","redirect_uri",Callback));
+ if(!Allowed(result,"user.info.basic"))throw new Exception("Allow basic profile access to verify your TikTok account.");
+ var user=await Identity(2,Need(result,"access_token"));
+ cancel.ThrowIfCancellationRequested();
+ SaveTikTok(new Map{{"client",client},{"secret",secret},{"user",user}},result);
+ var message=Allowed(result,"video.upload")?"Connected. Draft permission granted.":"Connected for profile access only. Draft uploads are disabled.";
+ await Reply(stream,message+" No videos were uploaded.","TikTok");return message;
+ }catch(Exception ex){error=ex;}await Reply(stream,"Sign-in failed. Check Vertical Studio for details.","TikTok");throw error;
+ }}
+ }finally{listener.Stop();}
+ }
+ public static async Task<string> Token(int n){
+ Map saved=Read(n);
+ if(n==2&&saved.ContainsKey("expiry")){
+ if(!Allowed(saved,"video.upload"))throw new Exception("Reconnect with draft uploads enabled after TikTok allows video.upload.");
+ if(Convert.ToInt64(saved["expiry"])<=DateTime.UtcNow.AddMinutes(3).Ticks){
+ var fresh=await Exchange(Form("client_key",Need(saved,"client"),"client_secret",Need(saved,"secret"),"grant_type","refresh_token","refresh_token",Need(saved,"refresh")));
+ SaveTikTok(saved,fresh);if(!Allowed(saved,"video.upload"))throw new Exception("Draft permission is missing.");
+ }}
+ if(n!=0)return Need(saved,"token");
+ return Need(await Send("POST",google,"",Form("client_id",Need(saved,"client"),"client_secret",Need(saved,"secret"),"refresh_token",Need(saved,"refresh"),"grant_type","refresh_token")),"access_token");}
+ public static string SavedUser(int n){try{return Get(Read(n),"user");}catch{return "";}}
+ const string Unified="https://graph.facebook.com/v25.0/";
+ static string AccountId(string token){
+ if(!Configured(1))return "";
+ var m=Read(1);return Get(m,"token")==token?Get(m,"igAccount"):"";
+ }
+ static async Task<string> UnifiedProfile(string id,string token){
+ if(id.Length<5||id.Length>30||id.Any(c=>c<'0'||c>'9'))throw new Exception("Use the numeric Instagram account ID shown under your username.");
+ var result=await Send("GET",Unified+id+"?fields=id,username",token);
+ if(Need(result,"id")!=id)throw new Exception("Instagram account ID mismatch.");
+ return "@"+Need(result,"username")+" ("+id+")";
+ }
+ public static async Task SetInstagram(string id,string token){
+ if(id==""){await SetToken(1,token);return;}
+ if(token.Length<10)throw new Exception("Paste the Instagram access token in the masked field.");
+ var user=await UnifiedProfile(id,token);
+ Store(1,new Map{{"token",token},{"user",user},{"igAccount",id}});
+ }
+ public static async Task<string> Identity(int n,string token){
+ if(n==1){var account=AccountId(token);if(account!="")return await UnifiedProfile(account,token);}
+ if(n==0){
+ var response=await Send("GET","https://www.googleapis.com/youtube/v3/channels?mine=true&part=snippet",token);
+ var items=response.ContainsKey("items")?response["items"] as System.Collections.IList:null;if(items==null||items.Count!=1)throw new Exception("Choose one YouTube channel.");
+ var item=(Map)items[0];return Need((Map)item["snippet"],"title")+" ("+Need(item,"id")+")";}
+ if(n==1){var r=await Send("GET",ig+"me?fields=user_id,username",token);return "@"+Need(r,"username")+" ("+Need(r,"user_id")+")";}
+ var data=(Map)(await Send("GET",tt+"user/info/?fields=open_id,display_name",token))["data"];
+ return Need((Map)data["user"],"display_name")+" ("+Need((Map)data["user"],"open_id")+")";
+ }
+ public static async Task SetToken(int n,string token){if(token.Length<10)throw new Exception("Enter an authorised user token.");string user=await Identity(n,token);Store(n,new Map{{"token",token},{"user",user}});}
+ public static async Task<string> Transfer(int n,string token,FileStream file,string title,string caption,string privacy,bool kids,DateTime? publishAt,Action<string> report){
+ long size=file.Length;
+ if(n==0){
+ report("Starting YouTube upload...");
+ var visibility=new Map{{"privacyStatus",privacy},{"selfDeclaredMadeForKids",kids}};if(publishAt.HasValue){if(privacy!="private"||publishAt.Value.ToUniversalTime()<=DateTime.UtcNow.AddMinutes(10))throw new Exception("Choose a time more than ten minutes ahead.");visibility["publishAt"]=publishAt.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ");}var session=await Send("POST","https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",token,
+ Body(new{snippet=new{title=title,description=caption,categoryId="20"},status=visibility}),
+ req=>{req.Headers.Add("X-Upload-Content-Length",size.ToString());req.Headers.Add("X-Upload-Content-Type","video/mp4");});
+ string uri=Safe(Need(session,"_session"),"googleapis.com");
+ var content=new StreamContent(file);content.Headers.ContentType=new MediaTypeHeaderValue("video/mp4");content.Headers.ContentLength=size;
+ report("Sending video to YouTube...");
+ return "YouTube upload accepted ("+(publishAt.HasValue?"scheduled "+publishAt.Value.ToString("g"):privacy)+")  "+Need(await Send("PUT",uri,token,content),"id");
+ }
+ if(n==1){
+ report("Preparing Instagram Reel...");
+  string id=AccountId(token),host=id!=""?"https://graph.facebook.com/v27.0/":ig;
+ if(id=="")id=Need(await Send("GET",ig+"me?fields=user_id,username",token),"user_id");
+ var container=await Send("POST",host+id+"/media",token,Form("media_type","REELS","upload_type","resumable","caption",caption));
+ string cid=Need(container,"id");string uploadAddress=ReelAddress(container,cid);
+ HttpContent content;
+ if(size<=96000000){
+ var bytes=new byte[(int)size];int pos=0;
+ while(pos<bytes.Length){int read=await file.ReadAsync(bytes,pos,bytes.Length-pos);if(read==0)throw new EndOfStreamException();pos+=read;}
+ content=new ByteArrayContent(bytes);
+ }else content=new StreamContent(file);
+ content.Headers.ContentType=new MediaTypeHeaderValue("video/mp4");content.Headers.ContentLength=size;
+ report("Uploading Reel...");
+ bool unconfirmed=false;
+ try{
+ var receipt=await Send("POST",uploadAddress,"",content,r=>{r.Headers.ExpectContinue=false;r.Headers.Authorization=new AuthenticationHeaderValue("OAuth",token);r.Headers.Add("offset","0");r.Headers.Add("file_size",size.ToString());});
+ if(receipt.ContainsKey("success")&&!String.Equals(Get(receipt,"success"),"true",StringComparison.OrdinalIgnoreCase))throw new Exception("Instagram declined the file upload.");
+ }catch(UnconfirmedReelUpload){unconfirmed=true;}
+ // Only an explicit Publish Reel now action can reach publication.
+ const int checks=5;
+ const int intervalMs=60000;
+ int readFailures=0;
+ var waiting=Stopwatch.StartNew();
+ long next=intervalMs;
+ for(int k=0;k<checks;k++){
+ string progress=unconfirmed?"Waiting for Instagram confirmation":"Instagram processing";
+ while(waiting.ElapsedMilliseconds<next){
+ long remaining=next-waiting.ElapsedMilliseconds;
+ if(remaining<=0)break;
+ report(progress+"   Check "+(k+1)+"/"+checks+" in "+((remaining+999)/1000)+"s. Will publish when ready.");
+ await Task.Delay((int)Math.Min(1000,remaining));
+ }
+ // Do not resume automatic publication after a long sleep.
+ if(waiting.ElapsedMilliseconds>checks*intervalMs+1000)throw new WaitingReel(cid);
+ next=waiting.ElapsedMilliseconds+intervalMs;
+ string state;
+ try{state=await CheckReel(token,cid);readFailures=0;}
+ catch(AccessBlocked){throw new WaitingReel(cid){Blocked=true};}
+ catch(HttpRequestException){if(++readFailures<3)continue;throw new WaitingReel(cid);}
+ catch(OperationCanceledException){if(++readFailures<3)continue;throw new WaitingReel(cid);}
+ catch(Exception){throw new WaitingReel(cid);}
+ if(state=="FINISHED"){report("Publishing Instagram Reel...");return "Reel published  "+Need(await Send("POST",host+id+"/media_publish",token,Form("creation_id",cid)),"id");}
+ if(state!="IN_PROGRESS")throw new Exception("Instagram did not confirm this Reel is ready. Check your profile before retrying.");
+ }throw new WaitingReel(cid);
+ }
+ long chunk=Math.Min(size,10000000L),count=size/chunk;
+ report("Starting TikTok draft...");
+ var init=await Send("POST",tt+"post/publish/inbox/video/init/",token,Body(new{source_info=new{source="FILE_UPLOAD",video_size=size,chunk_size=chunk,total_chunk_count=count}}));
+ var upload=(Map)init["data"];string url=Safe(Need(upload,"upload_url"),"tiktokapis.com");
+ for(long i=0;i<count;i++){
+ report("TikTok draft   "+(i+1)+" / "+count);long start=file.Position;
+ int len=(int)(i==count-1?size-start:chunk);var bytes=new byte[len];int off=0;
+ while(off<len){int read=await file.ReadAsync(bytes,off,len-off);if(read==0)throw new EndOfStreamException();off+=read;}
+ var piece=new ByteArrayContent(bytes);piece.Headers.ContentType=new MediaTypeHeaderValue("video/mp4");piece.Headers.ContentRange=new ContentRangeHeaderValue(start,start+len-1,size);
+ await Send("PUT",url,"",piece);
+ }
+ return "Draft sent. Finish in TikTok inbox. "+Need(upload,"publish_id");
+ }
+}
+
+
+public class PostDraft {
+ public string pendingId="",pendingUser="",pendingCaption="",pendingQuality="";
+ public bool pendingTest; // Read old drafts only. Never publish a previously saved test.
+ public long nextCheckUtc;
+ public bool[] selected=new bool[3];
+ public string[] text=new string[3],status=new string[3];
+ public string title="",game="";
+ public int variant;
+ public List<string> history=new List<string>();
+}
+class Publish:Form{
+ static Color ink=Color.FromArgb(19,24,34),surface=Color.FromArgb(30,38,51),accent=Color.FromArgb(108,238,208);
+ static string db=Path.Combine(Social.Storage,"Posts");
+ string root,ff,file="",key="";PostDraft current;bool loading,busy;
+ DataGridView grid=new DataGridView();
+ PictureBox preview=new PictureBox();
+ ComboBox platform=new ComboBox(),privacy=new ComboBox(),audience=new ComboBox();
+ TextBox body=new TextBox(),title=new TextBox();
+ Label status,clipInfo,summary,titleLabel,postState,how;
+ Button send,web,mark;
+ int page,seq;
+ static string[] platforms=Social.Names;
+ static string Q(string path){return "\""+path+"\"";}
+ static void Style(Form f){
+ f.Font=new Font("Segoe UI",10);f.BackColor=ink;f.ForeColor=Color.WhiteSmoke;f.StartPosition=FormStartPosition.CenterScreen;f.AutoScroll=true;
+ string icon=Path.Combine(Social.Home,"VerticalStudio.ico");if(File.Exists(icon))f.Icon=new Icon(icon,32,32);
+ }
+ static T Add<T>(Control f,T c,string text,int x,int y,int w,int h)where T:Control{
+ c.SetBounds(x,y,w,h);c.Text=text;f.Controls.Add(c);return c;}
+ static Label L(Control f,string s,int x,int y,int w,int h=24,bool mint=false){return Add(f,new Label{ForeColor=mint?accent:Color.WhiteSmoke,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true},s,x,y,w,h);}
+ static Button B(Control f,string s,int x,int y,int w,Action action,bool mint=false){
+ var b=Add(f,new Button{FlatStyle=FlatStyle.Flat,BackColor=mint?accent:Color.FromArgb(48,60,78),ForeColor=mint?ink:Color.WhiteSmoke},s,x,y,w,34);
+ b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>{try{action();}catch(Exception ex){MessageBox.Show(ex.Message);}};return b;}
+ static void Field(Control f,TextBox t,int x,int y,int w,int h){
+ t.Multiline=h>35;t.BackColor=surface;t.ForeColor=Color.White;t.BorderStyle=BorderStyle.FixedSingle;
+ if(t.Multiline)t.ScrollBars=ScrollBars.Vertical;Add(f,t,"",x,y,w,h);}
+ static void Options(Control f,ComboBox c,string[] items,int x,int y,int w){
+ c.DropDownStyle=ComboBoxStyle.DropDownList;Add(f,c,"",x,y,w,30);c.Items.AddRange(items);c.SelectedIndex=0;}
+ static string Id(string path){var f=new FileInfo(path);return f.Name+"|"+f.Length+"|"+f.LastWriteTimeUtc.Ticks;}
+ static string DraftFile(string id){using(var hash=SHA256.Create())return Path.Combine(db,BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(id))).Replace("-","")+".json");}
+ static PostDraft LoadPost(string path){
+ string id=Id(path),fp=DraftFile(id);
+ if(File.Exists(fp))return new JavaScriptSerializer().Deserialize<PostDraft>(File.ReadAllText(fp));
+ var d=new PostDraft();string test=path.ToLowerInvariant().Replace(" ","");
+ d.game=test.Contains("rocketleague")?"Rocket League":test.Contains("valorant")?"Valorant":"Gaming";
+ d.variant=(int)(new FileInfo(path).Length%5);
+ d.title=d.game+" | "+Hook(d);for(int i=0;i<3;i++)d.text[i]=Suggest(d,i);return d;}
+ static string Hook(PostDraft d){
+ string[] hooks=d.game=="Valorant"?new[]{"What would you do on this peek?","Would you swing or hold here?","Rate this play out of 10","How would you play this round?","Watch the crosshair 👀"}:d.game=="Rocket League"?new[]{"Would you go for this ball?","Rate my car control out of 10","Where would you take this touch?","What’s your next move here?","Ball cam on or off for this play?"}:new[]{"How would you play this?","Rate this clip out of 10","What would you do here?","Watch this one back 👀","Your move. What happens next?"};
+ return hooks[d.variant%hooks.Length];}
+ static string Suggest(PostDraft d,int n){
+ string game=d.game=="Rocket League"?"#RocketLeague #RLClips":d.game=="Valorant"?"#Valorant #ValorantClips":"#Gaming #GameClips";
+ return Hook(d)+"\r\n\r\n"+game+" #heyjesse"+(n==0?" #Shorts":n==1?" #GamingReels":" #GamingTikTok");}
+ static void Persist(PostDraft d,string id){
+ Directory.CreateDirectory(db);string path=DraftFile(id),tmp=path+"."+Guid.NewGuid()+".tmp";
+ File.WriteAllText(tmp,Social.Json(d));if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
+ void SaveDraft(){if(loading||current==null)return;current.text[page]=body.Text;current.title=title.Text;Persist(current,key);}
+ void Note(int i,string msg){string line=DateTime.Now.ToString("dd MMM yyyy HH:mm")+"   "+platforms[i]+"   "+msg;current.history.Add(line);if(grid.CurrentRow!=null){var cell=grid.CurrentRow.Cells[i+1];cell.ToolTipText=msg;cell.Style.BackColor=Color.FromArgb(29,85,81);}current.status[i]=msg;SaveDraft();ShowState();}
+ void ShowState(){
+ if(current==null)return;
+ int n=current.selected.Count(v=>v);summary.Text=n==0?"Tick a destination next to your clip.":n+" selected   /   "+String.Join(", ",platforms.Where((v,i)=>current.selected[i]));
+ titleLabel.Text="YouTube title    "+title.Text.Length+"/100";
+ postState.Text=current.status[page]??"No upload recorded";
+ bool yt=page==0,enabled=current.selected[page];
+ title.Enabled=privacy.Enabled=audience.Enabled=yt;
+ web.Enabled=enabled;send.Enabled=enabled;mark.Enabled=enabled;
+ web.Text=page==2?"Inbox draft":"Open website";
+ send.Text=page==2?"Upload to TikTok Studio":!Social.Configured(page)?"Set up "+platforms[page]:page==1&&!String.IsNullOrEmpty(current.pendingId)?"Check Instagram upload":"Review "+platforms[page];
+ how.Text=!enabled?"Tick "+platforms[page]+" on the left to enable sharing.":page==2?"Studio sends the selected video and fills your caption. Check the signed-in TikTok account before clicking Post. Inbox draft uses your connected account.":Social.Configured(page)?"Account: "+Social.SavedUser(page):"Browser upload works without an API connection.";
+ }
+ void RefreshPage(){
+ loading=true;page=platform.SelectedIndex;title.Text=current==null?"":current.title;body.Text=current==null?"":current.text[page];loading=false;ShowState();}
+ void UpdateChecks(){
+ if(loading||grid.CurrentRow==null)return;
+ var row=grid.CurrentRow;
+ if(file!=(string)row.Tag||current==null)return;
+ for(int i=0;i<3;i++)current.selected[i]=Convert.ToBoolean(row.Cells[i+1].Value);
+ SaveDraft();ShowState();}
+ void Fill(IEnumerable<string> files){
+ if(busy)return;SaveDraft();loading=true;grid.Rows.Clear();
+ foreach(string path in files.Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists).OrderByDescending(x=>File.GetLastWriteTimeUtc(x))){
+ try{var d=LoadPost(path);
+ int index=grid.Rows.Add(Path.GetFileNameWithoutExtension(path),d.selected[0],d.selected[1],d.selected[2]);
+ var row=grid.Rows[index];row.Tag=path;row.Cells[0].ToolTipText=path;
+ for(int j=0;j<3;j++){row.Cells[j+1].ToolTipText=d.status[j]??platforms[j];if(!String.IsNullOrEmpty(d.status[j]))row.Cells[j+1].Style.BackColor=Color.FromArgb(29,85,81);}
+ }catch(Exception e){status.Text="Could not read a draft: "+e.Message;}}
+ loading=false;
+ if(grid.Rows.Count>0){loading=true;grid.CurrentCell=grid.Rows[0].Cells[0];loading=false;SelectClip();}
+ else{seq++;current=null;file="";if(preview.Image!=null)preview.Image.Dispose();preview.Image=null;summary.Text="No clips yet. Choose Add clips.";clipInfo.Text="";web.Enabled=send.Enabled=mark.Enabled=false;RefreshPage();}
+ }
+ IEnumerable<string> Library(){
+ return Directory.Exists(root)?Directory.EnumerateFiles(root,"*.mp4",SearchOption.AllDirectories).Where(p=>{Guid g;return !Guid.TryParse(Path.GetFileNameWithoutExtension(p),out g)&&new FileInfo(p).Length>0;}):new string[0];}
+ void Pick(){using(var d=new OpenFileDialog{InitialDirectory=root,Multiselect=true,Filter="Finished videos|*.mp4"})if(d.ShowDialog()==DialogResult.OK)Fill(d.FileNames.Concat(grid.Rows.Cast<DataGridViewRow>().Select(r=>(string)r.Tag)).ToArray());}
+ async void SelectClip(){
+ if(loading||grid.CurrentRow==null||busy)return;int version=++seq;
+ try{
+ SaveDraft();file=(string)grid.CurrentRow.Tag;key=Id(file);current=LoadPost(file);
+ int first=Array.IndexOf(current.selected,true);loading=true;platform.SelectedIndex=first<0?0:first;privacy.SelectedIndex=0;audience.SelectedIndex=0;loading=false;RefreshPage();
+ if(preview.Image!=null){preview.Image.Dispose();preview.Image=null;}
+ clipInfo.Text=current.game+"   /   "+Math.Round(new FileInfo(file).Length/1048576.0)+" MB";
+ status.Text="Saved locally. Only a confirmed upload sends a video.";
+ string path=file;
+ var img=await Task.Run(()=>Thumb(path));if(!IsDisposed&&version==seq)preview.Image=img;else img.Dispose();
+ }catch(Exception e){if(!IsDisposed&&version==seq)status.Text="Preview unavailable. "+e.Message;}
+ }
+ Bitmap Thumb(string path){
+ string temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".jpg");
+ try{
+ foreach(string at in new[]{"2","0"}){
+ using(var p=Process.Start(new ProcessStartInfo(ff,"-v error -nostdin -ss "+at+" -i "+Q(path)+" -vf scale=360:-2 -frames:v 1 -y "+Q(temp)){CreateNoWindow=true,UseShellExecute=false})){
+ p.WaitForExit();if(p.ExitCode==0&&File.Exists(temp))using(var img=Image.FromFile(temp))return new Bitmap(img);}}
+ throw new Exception("Play the clip to check it.");}finally{if(File.Exists(temp))File.Delete(temp);}}
+ bool Confirm(string s){return MessageBox.Show(this,s,"Vertical Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
+ void CheckClip(){if(current==null||!File.Exists(file)||Id(file)!=key)throw new Exception("Refresh your library and select a finished video.");}
+ void CopyText(string s){if(s.Length>0){Clipboard.SetText(s);status.Text="Copied to the clipboard.";}}
+ readonly Dictionary<string,string> webCopies=new Dictionary<string,string>();
+ void MainAction(){if(page==2)Browser();else Direct();}
+ void SecondaryAction(){if(page==2)Direct();else Browser();}
+ void StartStudio(string selected,string caption){
+ string app=Path.Combine(Social.Home,"StudioBrowser","TikTokStudio.exe");
+ using(var p=Process.Start(new ProcessStartInfo(app){UseShellExecute=false,RedirectStandardInput=true,CreateNoWindow=true})){
+ using(var input=p.StandardInput){
+ input.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(Social.Json(new{video=selected,caption=caption}))));
+ }}
+ }
+ async void Browser(){
+ if(busy)return;try{
+ CheckClip();SaveDraft();if(!current.selected[page])return;
+ if(!String.IsNullOrEmpty(current.status[page])&&!Confirm(current.status[page]+"\n\nOpen the uploader again?"))return;
+ int n=page;string selected=file;
+ busy=true;Enabled=false;status.Text="Preparing "+FormatFor(n)+"...";
+ using(var source=File.OpenRead(file)){
+ CheckClip();
+ if(await Task.Run(()=>NeedsCopy(ff,source.Name,n))){
+ string folder=Path.Combine(Path.GetTempPath(),"VerticalStudio-Web");
+ Directory.CreateDirectory(folder);
+ string cacheKey=source.Name+"|"+key+"|"+FormatFor(n);
+ if(!webCopies.TryGetValue(cacheKey,out selected)||!File.Exists(selected)){
+ foreach(string old in Directory.GetFiles(folder,"*.mp4")){
+ if(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(old),@"^(YouTube|Instagram|TikTok) - (720p 30|1080p 30|1080p 60) fps - [a-f0-9]{32}\.mp4$")&&File.GetLastWriteTimeUtc(old)<DateTime.UtcNow.AddDays(-1)){
+ try{File.Delete(old);}catch(IOException){}catch(UnauthorizedAccessException){}
+ }}
+ selected=Path.Combine(folder,platforms[n]+" - "+FormatFor(n)+" - "+Guid.NewGuid().ToString("N")+".mp4");
+ await Task.Run(()=>PrepareCopy(ff,source.Name,selected,n));
+ webCopies[cacheKey]=selected;
+ }
+ }
+ }
+ if(n==2){
+ CheckClip();
+ try{
+ StartStudio(selected,body.Text.Trim());
+ status.Text="Finish in TikTok Studio. Review the account and caption, then click Post yourself.";return;
+ }catch{MessageBox.Show(this,"Studio could not start. The browser will open for manual upload.","TikTok Studio");}
+ }
+ CopyText(body.Text);Process.Start("explorer.exe","/select,"+Q(selected));Process.Start(Social.Sites[n]);
+ status.Text="Drag the selected MP4 into "+platforms[page]+", paste the caption and finish there. No upload was sent by the app.";}
+ catch(Exception ex){MessageBox.Show(this,ex.Message,"Could not prepare upload");}
+ finally{busy=false;Enabled=true;}}
+ void Mark(){
+ CheckClip();if(!current.selected[page])return;
+ if(Confirm("Did you already post "+Path.GetFileName(file)+" to "+platforms[page]+"?\nThis updates your local history only."))Note(page,"Marked posted by you");}
+ void NextCaption(){
+ if(current==null)return;bool suggestedTitle=title.Text==current.game+" | "+Hook(current);current.variant=(current.variant+1)%5;body.Text=Suggest(current,page);if(page==0&&suggestedTitle)title.Text=current.game+" | "+Hook(current);SaveDraft();ShowState();}
+ void History(){
+ if(current==null)return;MessageBox.Show(this,current.history.Count==0?"No posts recorded for this clip.":String.Join("\n",current.history.AsEnumerable().Reverse()),"History for "+Path.GetFileName(file));}
+
+
+ void Accounts(){
+ using(var dialog=new Form()){
+ Style(dialog);dialog.Text="Accounts   /   Vertical Studio";dialog.ClientSize=new Size(594,460);
+ var p=new ComboBox();Options(dialog,p,platforms,20,20,240);p.SelectedIndex=page;
+ var account=L(dialog,"",20,65,550,38,true);
+ var help=L(dialog,"",20,110,549,94);
+ var idLabel=L(dialog,"Instagram account ID",20,159,189,28);
+ var igID=new TextBox();Field(dialog,igID,215,156,355,28);
+ var accessLabel=L(dialog,"Access token",20,209,185,30);
+ var token=new TextBox{UseSystemPasswordChar=true};Field(dialog,token,20,207,550,27);
+ var state=L(dialog,"",20,302,550,80);
+ bool connecting=false;
+ var connect=B(dialog,"Connect",20,252,174,()=>{},true);
+ var forget=B(dialog,"Disconnect",204,252,149,()=>{if(Confirm("Remove the saved "+platforms[p.SelectedIndex]+" login from this PC?")){Social.Forget(p.SelectedIndex);account.Text="Disconnected";state.Text="Local login removed. Revoke app access separately in your account settings.";}});
+ B(dialog,"Developer site",363,252,207,()=>Process.Start(Social.Setup[p.SelectedIndex]));
+ B(dialog,"Open setup guide",20,395,220,()=>Process.Start("notepad.exe",Q(Path.Combine(Social.Home,"Instructions","Publishing.txt"))));
+ B(dialog,"Done",420,395,150,()=>dialog.Close());
+ Action refresh=()=>{
+ int n=p.SelectedIndex;account.Text=Social.Configured(n)?"Saved on this PC: "+Social.SavedUser(n):"Browser mode available   /   No account connected";
+ token.Clear();token.Visible=n!=0;
+ help.Height=n==1?45:94;igID.Visible=idLabel.Visible=accessLabel.Visible=n==1;
+ token.Left=n==1?215:20;token.Width=n==1?355:550;
+ if(n==1){string who=Social.SavedUser(1);int idx=who.LastIndexOf(" (");igID.Text=idx>=0?who.Substring(idx+2).TrimEnd(')'):"";}
+ connect.Text=n==0?"Choose client JSON":n==2?"Connect TikTok":"Verify and save";
+ help.Text=n==0?"Enable YouTube Data API v3 in Google Cloud. Choose an OAuth Desktop client JSON file here, then sign in with Google in your browser.":n==1?"Unified Login: enter your numeric Instagram ID and token. Legacy Instagram Login: leave the ID blank.":"Choose Connect TikTok to sign in with Login Kit. Leave the field below blank unless you already have a user access token.";
+ state.Text=n==0&&Social.LastLogin()!=""&&!Social.Configured(0)?Social.LastLogin():"Use your own developer credentials only. Never enter a password here. Windows protects saved credentials for your user account.";};
+ p.SelectedIndexChanged+=(o,e)=>refresh();refresh();
+ dialog.FormClosing+=(o,e)=>{if(connecting)e.Cancel=true;};
+ connect.Click+=async(o,e)=>{
+ int n=p.SelectedIndex;try{
+ if(n==2&&token.Text.Trim()==""){var result=ConnectTikTok(dialog);refresh();state.Text=result;return;}
+ connecting=true;dialog.Enabled=false;state.Text="Connecting...";if(n==0){
+ using(var picker=new OpenFileDialog{Filter="Desktop OAuth client|*.json"}){if(picker.ShowDialog(dialog)!=DialogResult.OK){refresh();return;}state.Text="Finish signing in through Google. Keep this window open. You have ten minutes.";await Social.GoogleLogin(picker.FileName);}
+ }else if(n==1)await Social.SetInstagram(igID.Text.Trim(),token.Text.Trim());else await Social.SetToken(n,token.Text.Trim());refresh();state.Text="Account verified and saved.";
+ }catch(Exception ex){state.Text="Connection failed. "+ex.Message;if(n==0)MessageBox.Show(dialog,state.Text,"YouTube connection");}finally{token.Clear();dialog.Enabled=true;connecting=false;}};
+ dialog.ShowDialog(this);ShowState();
+ }}
+ string ConnectTikTok(Form parent){
+ using(var d=new Form())using(var cancel=new CancellationTokenSource()){
+ Style(d);d.Text="TikTok sandbox   /   Vertical Studio";d.ClientSize=new Size(580,475);
+ L(d,"Login Kit   /   Desktop redirect URI",20,14,530,26,true);
+ var uri=new TextBox{ReadOnly=true};Field(d,uri,20,44,540,26);uri.Text=Social.Callback;
+ L(d,"Sandbox client key",20,82,540);var key=new TextBox{UseSystemPasswordChar=true};Field(d,key,20,108,540,26);
+ L(d,"Sandbox client secret",20,146,540);var secret=new TextBox{UseSystemPasswordChar=true};Field(d,secret,20,172,540,26);
+ var upload=Add(d,new CheckBox(),"Request draft uploads (only if video.upload is enabled)",20,213,540,32);
+ var msg=L(d,"Sign in with a sandbox target account. Windows protects your saved credentials on this PC. No clips are sent during sign-in.",20,258,540,126);
+ string result=null;bool busy=false;
+ var go=B(d,"Sign in with TikTok",20,410,245,()=>{},true);
+ B(d,"Cancel",355,410,205,()=>d.Close());
+ d.FormClosing+=(o,e)=>{if(busy){e.Cancel=true;cancel.Cancel();msg.Text="Cancelling sign-in...";}};
+ go.Click+=async(o,e)=>{
+ busy=true;go.Enabled=key.Enabled=secret.Enabled=upload.Enabled=false;
+ msg.Text="Finish sign-in in your browser within five minutes. If TikTok reports a configuration error, cancel and check Login Kit.";
+ try{result=await Social.TikTokLogin(key.Text.Trim(),secret.Text.Trim(),upload.Checked,cancel.Token);}
+ catch(Exception ex){msg.Text=ex.Message;}
+ finally{busy=false;go.Enabled=key.Enabled=secret.Enabled=upload.Enabled=true;}
+ if(result!=null||cancel.IsCancellationRequested)d.Close();};
+ d.ShowDialog(parent);return result??"Sign-in cancelled.";}
+ }
+ static string FormatFor(int n){return n==1?"720p 30 fps":"1080p 60 fps";}
+ static bool NeedsCopy(string engine,string input,int n){
+ if(n==1)return true;
+ string probe=Path.Combine(Path.GetDirectoryName(engine),"ffprobe.exe");
+ if(!File.Exists(probe))return true;
+ var options=new ProcessStartInfo(probe,"-v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,avg_frame_rate:stream_side_data=rotation -of default=nw=1 "+Q(input)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true};
+ using(var p=Process.Start(options)){
+ var lines=p.StandardOutput.ReadToEnd().Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);p.WaitForExit();
+ return p.ExitCode!=0||!lines.Contains("width=1080")||!lines.Contains("height=1920")||!lines.Contains("r_frame_rate=60/1")||!lines.Contains("avg_frame_rate=60/1")||lines.Any(l=>l.StartsWith("rotation=")&&l!="rotation=0");
+ }}
+ static void PrepareCopy(string engine,string input,string output,int platform){
+ bool instagram=platform==1;
+ string dims=instagram?"720:1280":"1080:1920";
+ string rate=instagram?"-crf 23 -maxrate 3M -bufsize 6M":"-crf 18 -maxrate 18M -bufsize 36M";
+ string args="-nostdin -loglevel error -i "+Q(input)+" -map 0:v:0 -map 0:a:0? -vf \"scale="+dims+":flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2,pad="+dims+":(ow-iw)/2:(oh-ih)/2,setsar=1,fps="+(instagram?"30":"60")+"\" -c:v libx264 -preset veryfast "+rate+" -pix_fmt yuv420p -profile:v high -level "+(instagram?"4.1 -g 60":"4.2 -g 120")+" -bf 0 -flags +cgop -c:a aac -ar 48000 -ac 2 -b:a 128k -movflags +faststart "+(instagram?"-use_editlist 0 ":"")+"-n "+Q(output);
+ using(var p=Process.Start(new ProcessStartInfo(engine,args){CreateNoWindow=true,UseShellExecute=false})){
+ p.WaitForExit();if(p.ExitCode!=0||!File.Exists(output)||new FileInfo(output).Length==0)throw new Exception("Could not prepare the video copy. Check free disk space and the clip.");
+ }}
+ bool Review(int n,string who,string description,out DateTime? planned){
+ planned=null;
+ using(var f=new Form()){
+ Style(f);f.Text="Review upload";f.ClientSize=new Size(560,488);
+ L(f,platforms[n]+"   /   "+who,20,12,520,42,true);
+ L(f,Path.GetFileName(file),20,54,520,24);
+ L(f,"Upload format   /   "+FormatFor(n),20,79,520,24,true);
+ var read=new TextBox{ReadOnly=true};Field(f,read,20,106,520,186);read.Text=description;
+ var schedule=Add(f,new CheckBox{Enabled=n==0&&privacy.SelectedIndex==0},"Schedule public release on YouTube (choose Private first)",20,304,520,32);
+ var when=Add(f,new DateTimePicker{Format=DateTimePickerFormat.Custom,CustomFormat="ddd dd MMM yyyy   HH:mm",Enabled=false},"",20,342,265,28);when.Value=DateTime.Now.AddDays(1);
+ L(f,"Local computer time",301,342,228);
+ if(n!=0){schedule.Visible=false;when.Visible=false;foreach(Control c in f.Controls)if(c.Top==342)c.Visible=false;}
+ if(n==1){
+ L(f,"Keep Vertical Studio open while Instagram processes your Reel.",20,299,520,32);
+ L(f,"Checks once per minute for up to five minutes.",20,335,520,32);
+ }
+ var ok=B(f,n==1?"Publish Reel now":n==2?"Send to TikTok inbox":"Upload to YouTube",274,426,266,()=>{if(schedule.Checked&&when.Value<=DateTime.Now.AddMinutes(10)){MessageBox.Show("Choose a time more than ten minutes ahead.");return;}f.DialogResult=DialogResult.OK;},true);
+ schedule.CheckedChanged+=(o,e)=>{when.Enabled=schedule.Checked;ok.Text=schedule.Checked?"Upload and schedule":"Upload to YouTube";};
+ L(f,n==2?"Only the video is sent. Your caption will be copied.":"Confirm the account, audience and content before sharing.",20,374,520,36);
+ var cancel=B(f,"Cancel",20,426,200,()=>f.DialogResult=DialogResult.Cancel);f.CancelButton=cancel;f.ActiveControl=cancel;
+ if(f.ShowDialog(this)!=DialogResult.OK)return false;
+ if(schedule.Checked)planned=when.Value;return true;
+ }}
+ void ClearReel(){
+ current.pendingId=current.pendingUser=current.pendingCaption=current.pendingQuality="";
+ current.pendingTest=false;current.nextCheckUtc=0;SaveDraft();
+ }
+ async Task ResumeReel(){
+ if(current.pendingTest){ClearReel();Note(1,"Previous test closed. Nothing published.");return;}
+ long left=current.nextCheckUtc-DateTime.UtcNow.Ticks;
+ if(left>0){status.Text="Check again in "+Math.Ceiling(left/(double)TimeSpan.TicksPerSecond)+" seconds.";return;}
+ busy=true;Enabled=false;
+ try{
+ string token=await Social.Token(1),who=await Social.Identity(1,token);
+ if(who!=current.pendingUser||who!=Social.SavedUser(1))throw new Exception("Reconnect the original Instagram account to check this Reel.");
+ string cid=current.pendingId;
+ current.nextCheckUtc=DateTime.UtcNow.AddMinutes(1).Ticks;SaveDraft();
+ string state=await Social.CheckReel(token,cid);
+ if(state=="IN_PROGRESS"){Note(1,"Still processing. Check again later. Nothing published.");return;}
+ if(state!="FINISHED"){ClearReel();Note(1,state=="PUBLISHED"?"Already published. Check your profile.":"Reel unavailable. Check your profile before starting over.");return;}
+
+ if(!(current.pendingQuality??"").StartsWith(FormatFor(1)+" / ")){ClearReel();Note(1,"Earlier upload used a different format. Review again for 720p 30 fps.");return;}
+ Enabled=true;
+ string warning=current.history.Any(h=>h.Contains("Instagram   Reel published"))?"This clip was previously published. Check for duplicates.\n\n":"";
+ if(!Confirm(warning+"Publish this saved Reel now using your Instagram account visibility?\n\n"+who+"\n"+Path.GetFileName(file)+"\n"+current.pendingQuality+"\n\nSaved caption\n"+current.pendingCaption)){Note(1,"Ready. Nothing published. Check Instagram upload to review again.");return;}
+ Enabled=false;
+ CheckClip();
+ ClearReel();Note(1,"Publication requested. Check Instagram before retrying.");
+ Note(1,await Social.PublishReady(token,cid));
+ }catch(Exception ex){MessageBox.Show(this,ex.Message+"\nCheck Instagram before retrying.","Instagram");}
+ finally{busy=false;Enabled=true;ShowState();}
+ }
+ async void Direct(){
+ if(busy||current==null||!current.selected[page])return;
+ if(!Social.Configured(page)){Accounts();return;}
+ if(page==1&&!String.IsNullOrEmpty(current.pendingId)){
+ var choice=MessageBox.Show(this,"Check the earlier "+current.pendingQuality+" upload without resending it?\n\nYes checks its status. Nothing posts without confirmation.\nNo opens a new review. Starting a new upload replaces this saved check.","Instagram",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button1);
+ if(choice==DialogResult.Yes){await ResumeReel();return;}if(choice!=DialogResult.No)return;
+ }
+ int n=page;bool attempted=false;string stage="Preparing Instagram Reel...";
+ try{
+ CheckClip();SaveDraft();string cap=body.Text.Trim(),name=title.Text.Trim();
+ if(n==0&&(name.Length<1||name.Length>100||name.IndexOfAny(new[]{'<','>'})>=0||Encoding.UTF8.GetByteCount(cap)>5000))throw new Exception("Use a YouTube title of 1–100 characters without angle brackets and a description under 5,000 bytes.");
+ if(n==0&&audience.SelectedIndex==0)throw new Exception("Choose the YouTube audience first.");
+ if(n==1&&cap.Length>2200)throw new Exception("Shorten the Instagram caption to 2,200 characters.");
+ string previous=current.status[n];
+ if(n==1&&current.history.Any(h=>h.Contains("Instagram   Reel published"))&&(previous??"").IndexOf("Reel published")<0)previous="This clip was already published on Instagram. Check for duplicates before posting again.\n"+previous;
+ if(!String.IsNullOrEmpty(previous)&&!Confirm("Already recorded for "+platforms[n]+":\n"+previous+"\n\nReview another upload of this clip?"))return;
+ busy=true;Enabled=false;status.Text="Verifying your "+platforms[n]+" account...";
+ string token=await Social.Token(n),who=await Social.Identity(n,token);
+ if(who!=Social.SavedUser(n))throw new Exception("Account changed. Reconnect before uploading.");
+ string access=privacy.Text.ToLowerInvariant();
+ string detailLine=n==0?privacy.Text+"   /   "+audience.Text+"\n"+name+"\n"+cap:n==1?"Publish automatically when ready using your Instagram account visibility.\n"+cap:"Send to your TikTok inbox only. Paste your caption and finish in TikTok.";
+ Enabled=true;
+ DateTime? planned;if(!Review(n,who,detailLine,out planned)){status.Text="Review cancelled. No video sent.";return;}
+ Enabled=false;
+ string temp=null;
+ try{
+ using(var original=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read)){
+ CheckClip();
+ if(await Task.Run(()=>NeedsCopy(ff,original.Name,n))){
+ status.Text="Preparing "+FormatFor(n)+"...";
+ temp=Path.Combine(Path.GetTempPath(),"VerticalStudio-"+Guid.NewGuid().ToString("N")+".mp4");
+ await Task.Run(()=>PrepareCopy(ff,original.Name,temp,n));
+ }
+ using(var fs=temp!=null?File.OpenRead(temp):original){
+ CheckClip();attempted=true;
+ string info=FormatFor(n)+" / "+(fs.Length/1000000.0).ToString("0.0")+" MB / ";
+ if(n==1&&!String.IsNullOrEmpty(current.pendingId))ClearReel();
+ Note(n,info+"Transfer started. Check the account before retrying.");
+ string result;
+ try{result=await Social.Transfer(n,token,fs,name,cap,access,audience.SelectedIndex==2,planned,msg=>{stage=msg;status.Text=msg;});}
+ catch(Social.WaitingReel pending){
+ current.pendingId=pending.Container;current.pendingCaption=cap;current.pendingUser=who;
+ current.pendingQuality=info.TrimEnd(' ','/');current.pendingTest=false;current.nextCheckUtc=DateTime.UtcNow.AddMinutes(1).Ticks;
+ if(pending.Blocked){
+ Note(1,"Meta blocked access during processing. Upload ID saved. Check again after access is restored.");
+ MessageBox.Show(this,new Social.AccessBlocked().Message+"\nThe upload ID was saved. Nothing was published by this attempt.","Instagram access blocked");return;}
+ Note(1,"Not published. Use Check Instagram upload later. No need to resend.");
+ status.Text="Instagram has not confirmed processing. The upload ID is saved.";return;
+ }
+ Note(n,result);status.Text=result;if(n==2&&cap.Length>0)try{Clipboard.SetText(cap);}catch{status.Text="Draft sent. Use Copy caption before finishing in TikTok."; }
+ }
+ }
+ }finally{if(temp!=null)try{File.Delete(temp);}catch{}}
+ }catch(Exception ex){Enabled=true;
+ if(n==1&&!attempted&&ex is Social.AccessBlocked){
+ status.Text="Meta blocked Instagram access before upload. Open website is available.";
+ MessageBox.Show(this,"No video was sent.\n\n"+ex.Message,"Instagram access blocked");return;}
+ if(attempted&&n==1&&stage!="Publishing Instagram Reel..."){
+ string failed=stage.TrimEnd('.')+" failed. "+ex.Message+"\nThis attempt stopped before publication.";
+ Note(n,failed);status.Text=failed;MessageBox.Show(this,failed,"Reel not published");return;
+ }
+ if(attempted)Note(n,"Result uncertain. Check "+platforms[n]+" before retrying.");
+ status.Text=ex.Message;MessageBox.Show(this,ex.Message+(attempted?"\nCheck the platform before retrying.":""),"Upload not confirmed");
+ }finally{Enabled=true;busy=false;ShowState();}
+ }
+ public Publish(string folder,string engine){
+ root=folder;ff=engine;Style(this);Text="Vertical Studio   /   Publish";ClientSize=new Size(1160,697);
+ L(this,"HEYJESSE     /     PUBLISH",18,12,410,34,true).Font=new Font("Segoe UI Semibold",14);
+ B(this,"Add clips",708,14,120,Pick);B(this,"Refresh",838,14,110,()=>Fill(Library().ToArray()));
+ B(this,"Accounts",958,14,184,Accounts,true);
+ L(this,"1    CHOOSE CLIPS AND DESTINATIONS",18,66,438,26,true);
+ grid.SetBounds(18,102,437,443);Controls.Add(grid);
+ grid.AllowUserToAddRows=false;grid.AllowUserToDeleteRows=false;grid.AllowUserToResizeRows=false;grid.RowHeadersVisible=false;grid.MultiSelect=false;
+ grid.SelectionMode=DataGridViewSelectionMode.FullRowSelect;grid.BackgroundColor=surface;grid.BorderStyle=BorderStyle.None;
+ grid.EnableHeadersVisualStyles=false;grid.ColumnHeadersHeight=36;
+ grid.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(40,50,66);grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.White;
+ grid.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI Semibold",9);
+ grid.GridColor=Color.FromArgb(58,67,79);grid.DefaultCellStyle.BackColor=surface;grid.DefaultCellStyle.ForeColor=Color.White;
+ grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(40,79,83);grid.DefaultCellStyle.SelectionForeColor=Color.White;
+ grid.DefaultCellStyle.WrapMode=DataGridViewTriState.True;grid.DefaultCellStyle.Font=new Font("Segoe UI",9);
+ grid.RowTemplate.Height=83;grid.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Video",ReadOnly=true,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,SortMode=DataGridViewColumnSortMode.NotSortable});
+ for(int k=0;k<3;k++)grid.Columns.Add(new DataGridViewCheckBoxColumn{HeaderText=platforms[k],Width=k==1?83:71,SortMode=DataGridViewColumnSortMode.NotSortable});
+ grid.CurrentCellDirtyStateChanged+=(o,e)=>{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};
+ grid.CurrentCellChanged+=(o,e)=>{if(!loading&&grid.CurrentRow!=null&&(string)grid.CurrentRow.Tag!=file)SelectClip();};
+ grid.CellValueChanged+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&!loading){UpdateChecks();if(Convert.ToBoolean(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value))platform.SelectedIndex=e.ColumnIndex-1;}};
+ grid.CellClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0)platform.SelectedIndex=e.ColumnIndex-1;};
+ summary=L(this,"",18,551,437,30,true);
+ L(this,"Tick each destination, then review one platform at a time. Your choices are saved on this PC.",18,582,432,60);
+ L(this,"2    REVIEW",474,66,247,26,true);preview.SetBounds(474,102,249,443);preview.BackColor=Color.Black;preview.SizeMode=PictureBoxSizeMode.Zoom;Controls.Add(preview);
+ clipInfo=L(this,"",474,551,249,30);
+ B(this,"Play clip",474,591,119,()=>{CheckClip();Process.Start(file);});B(this,"Show file",603,591,120,()=>{CheckClip();Process.Start("explorer.exe","/select,"+Q(file));});
+ L(this,"3    EDIT AND SHARE",743,66,390,26,true);Options(this,platform,platforms,743,102,205);
+ B(this,"History",959,99,183,History);
+ titleLabel=L(this,"YouTube title",743,141,380);
+ Field(this,title,743,168,399,27);title.MaxLength=100;
+ L(this,"Post text and hashtags",743,204,210);
+ B(this,"New suggestion",966,199,176,NextCaption);
+ Field(this,body,743,240,399,117);
+ B(this,"Copy title",743,367,121,()=>CopyText(title.Text));B(this,"Copy caption",871,367,129,()=>CopyText(body.Text));mark=B(this,"Mark posted",1007,367,135,Mark);
+ Options(this,privacy,new[]{"Private","Unlisted","Public"},743,417,126);
+ Options(this,audience,new[]{"YouTube audience","Not made for kids","Made for kids"},879,417,263);
+ postState=L(this,"",743,453,399,47,true);how=L(this,"",743,503,399,68);
+ web=B(this,"Open website",743,591,166,SecondaryAction);send=B(this,"Review",919,591,223,MainAction,true);
+ status=L(this,"",18,646,1124,40,true);
+ platform.SelectedIndexChanged+=(o,e)=>{if(!loading)RefreshPage();};
+ body.TextChanged+=(o,e)=>{if(!loading&&current!=null){SaveDraft();ShowState();}};
+ title.TextChanged+=(o,e)=>{if(!loading&&current!=null){SaveDraft();ShowState();}};
+ FormClosing+=(o,e)=>{if(busy)e.Cancel=true;else SaveDraft();};
+ Shown+=(o,e)=>Fill(Library().ToArray());
+ AllowDrop=true;DragEnter+=(o,e)=>{if(!busy&&e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
+ DragDrop+=(o,e)=>{if(!busy)Fill(((string[])e.Data.GetData(DataFormats.FileDrop)).Concat(grid.Rows.Cast<DataGridViewRow>().Select(r=>(string)r.Tag)).ToArray());};
+ }
+}

@@ -1,0 +1,21 @@
+/desktop/out/
+/desktop/.cache/
+*.exe
+*.dll
+*.pdb
+*.bak
+*.tmp
+*.zip
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.dat
+*.lnk
+*.log
+*.json
+.env*
+.vs/
+Exports/
+Posts/
+Auto Export/

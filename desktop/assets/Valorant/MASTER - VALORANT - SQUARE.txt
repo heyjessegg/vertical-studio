@@ -1,0 +1,11 @@
+Zoom %=178
+Blur=46
+Darkness %=10
+Left=1320
+Top=92
+Width=592
+Height=200
+HUD width=490
+Centre X=831
+Centre Y=314
+Auto rows=1

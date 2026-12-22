@@ -1,0 +1,41 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vertical Studio | Share clips</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101520;color:#f4f7ff;font:15px/1.5 "Segoe UI",sans-serif}main{max-width:1300px;margin:4vh auto;padding:0 3vw}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:30px}small,.accent{color:#76ecd2;font-weight:600;letter-spacing:1.5px}h1{font-size:28px;margin:3px 0}h2{font-size:17px;margin:0 0 18px}p{color:#afbed0}button,.btn,select,input,textarea{background:#2a354b;color:#fff;border:1px solid #435065;border-radius:8px;padding:10px 13px;font:inherit}button,.btn,select{cursor:pointer}button:hover,.btn:hover{border-color:#75ebd5}.mint{background:#75ebd5;color:#0d2427;border-color:#75ebd5;font-weight:600}.grid{display:grid;grid-template-columns:1fr minmax(210px,25%) 1.2fr;gap:18px}section{padding:20px;background:#192231;border:1px solid #303d52;border-radius:15px;min-width:0}video{width:100%;aspect-ratio:9/16;display:block;background:#080d14;border-radius:10px}#library{max-height:62vh;overflow:auto}.card{padding:14px 8px;border-bottom:1px solid #425268}.current{background:#213e45;border-radius:8px}.clip{padding:0;text-align:left;border:0;background:transparent;overflow-wrap:anywhere;width:100%;margin-bottom:9px}.current .clip{color:#88f3df}label{display:inline-block;margin-right:5px;font-size:14px}input[type=checkbox]{accent-color:#75ebd5;margin:0 4px 0 0}textarea,#title,select{display:block;width:100%;margin:8px 0 16px}textarea{height:152px;resize:vertical}#state{min-height:44px;overflow-wrap:anywhere}#msg{color:#81eacf}#name{overflow-wrap:anywhere}.drag{outline:3px dashed #75ebd5}button:disabled{opacity:.48;cursor:default}[hidden]{display:none!important}@media(max-width:930px){.grid{grid-template-columns:1fr 1fr}.editor{grid-column:1/-1}}@media(max-width:600px){.grid{display:block}section{margin-bottom:12px}video{max-height:50vh}}
+</style><main><header><div><small>HEYJESSE &nbsp; / &nbsp; VERTICAL STUDIO</small><h1>Share clips</h1></div><div class="row"><label class="btn" for="folder">Choose Exports folder</label><input id="folder" type="file" webkitdirectory multiple hidden><label class="btn mint" for="files">Add MP4s</label><input type="file" multiple accept="video/mp4" id="files" hidden></div></header>
+<div class="grid"><section><h2>1 &nbsp; Choose destinations</h2><div id="library"><p>Drop finished videos here, or open your Exports folder to load both games.</p></div><p>Tick the sites you want for each clip. Nothing is posted automatically.</p></section>
+<section><h2>2 &nbsp; Review</h2><video controls playsinline id="player"></video><p id="name"></p></section>
+<section class="editor"><h2>3 &nbsp; Prepare post</h2><select id="site" aria-label="Platform"><option>YouTube</option><option>Instagram</option><option>TikTok</option></select>
+<div id="yt"><label for="title">YouTube title</label><input maxlength="100" id="title"><button id="copyTitle">Copy title</button></div>
+<p></p><label for="text">Post text and hashtags</label><textarea id="text"></textarea>
+<div class="row"><button id="suggest">New suggestion</button><button id="copy">Copy caption</button></div>
+<p id="state">Choose a video to start.</p><div class="row"><button id="open" class="mint" disabled>Open website</button><button id="done" disabled>Mark posted</button></div>
+<p id="msg" role="status"></p></section></div>
+<p>Choose a clip, copy the text, then open the website. Select the same MP4 there and review the post before sharing. Use Create → Post on Instagram. This page works locally. Drafts stay in this browser when local storage is available. Reopen your MP4s to restore them.</p></main>
+<script>
+const $=id=>document.getElementById(id),sites=['YouTube','Instagram','TikTok'],urls=['https://www.youtube.com/upload','https://www.instagram.com/','https://www.tiktok.com/tiktokstudio/upload'],clips=new Map();
+let active=null,platform=0,url=null;
+function save(){if(!active)return;try{localStorage.setItem(active.key,JSON.stringify(active.d))}catch{$('msg').textContent='Draft available for this session only.'}}
+function add(list){for(const file of list){if(!/\.mp4$/i.test(file.name)||!file.size)continue;
+const key='vs-post-'+[file.name,file.size,file.lastModified].join('|');if(clips.has(key))continue;
+const name=(file.webkitRelativePath||file.name).toLowerCase().replace(/[^a-z]/g,''),game=name.includes('rocketleague')?'Rocket League':name.includes('valorant')?'Valorant':'Gaming';
+const hooks=game==='Rocket League'?['Which touch would you change?','What would you do with this ball?','Rate my car control out of 10','Ball cam on or off here?']:game==='Valorant'?['Would you swing or hold?','Watch the crosshair 👀','How would you play this round?','What’s your call here?']:['What would you do here?','Rate this play out of 10','Watch this one back 👀','Your move. What happens next?'];
+const tag=game==='Rocket League'?'#RocketLeague #RLClips':game==='Valorant'?'#Valorant #ValorantClips':'#Gaming #GameClips';
+const caption=(i,p)=>hooks[i]+'\n\n'+tag+' #heyjesse '+['#Shorts','#GamingReels','#GamingTikTok'][p];
+const i=file.size%4;let d={title:game+' | '+hooks[i],text:sites.map((_,p)=>caption(i,p)),posted:['','',''],on:[false,false,false],i};
+try{d=JSON.parse(localStorage.getItem(key))||d}catch{}
+clips.set(key,{file,key,caption,d});}
+if(clips.size)choose(active||clips.values().next().value)}
+function choose(c){if(active!==c){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(c.file);$('player').src=url;active=c;platform=Math.max(0,c.d.on.indexOf(true));$('name').textContent=c.file.name}render();listClips()}
+function listClips(){const box=$('library');box.replaceChildren();for(const c of clips.values()){const div=document.createElement('div');div.className='card'+(active===c?' current':'');const b=document.createElement('button');b.className='clip';b.textContent=c.file.name;b.onclick=()=>choose(c);div.append(b);
+sites.forEach((site,p)=>{const l=document.createElement('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=c.d.on[p];ck.onchange=()=>{c.d.on[p]=ck.checked;choose(c);platform=p;render();save()};l.append(ck,site+(c.d.posted[p]?' ✓':''));div.append(l)});box.append(div)}}
+function render(){$('site').selectedIndex=platform;$('yt').hidden=platform!==0;if(!active)return;const d=active.d;$('text').value=d.text[platform];$('title').value=d.title;$('open').disabled=$('done').disabled=!d.on[platform];$('state').textContent=!d.on[platform]?'Tick '+sites[platform]+' beside this clip first.':d.posted[platform]?'Marked posted '+d.posted[platform]:'Ready for manual upload';$('msg').textContent=''}
+$('site').onchange=e=>{platform=e.target.selectedIndex;render()};$('title').oninput=e=>{if(active){active.d.title=e.target.value;save()}};$('text').oninput=e=>{if(active){active.d.text[platform]=e.target.value;save()}};
+$('suggest').onclick=()=>{if(active){const d=active.d;d.i=(d.i+1)%4;d.text[platform]=active.caption(d.i,platform);save();render()}};
+async function copy(id){if(!active)return;try{await navigator.clipboard.writeText($(id).value);$('msg').textContent='Copied.'}catch{$(id).select();$('msg').textContent='Press Ctrl+C to copy.'}}
+$('copy').onclick=()=>copy('text');$('copyTitle').onclick=()=>copy('title');
+$('open').onclick=()=>{if(active&&active.d.on[platform]&&(!active.d.posted[platform]||confirm('Already marked posted. Open the website again?')))window.open(urls[platform],'_blank','noopener,noreferrer')};
+$('done').onclick=()=>{if(active&&confirm('Already posted this clip to '+sites[platform]+'? This only records it locally.')){active.d.posted[platform]=new Date().toLocaleString();save();render();listClips()}};
+for(const id of ['files','folder'])$(id).onchange=e=>add(e.target.files);
+window.ondragover=e=>{e.preventDefault();$('library').classList.add('drag')};window.ondrop=e=>{e.preventDefault();$('library').classList.remove('drag');add(e.dataTransfer.files)};window.ondragend=()=> $('library').classList.remove('drag');
+</script></html>

@@ -1,0 +1,14 @@
+﻿VERTICAL STUDIO   /   QUICK START
+
+Start AutoExport.exe once before saving new Medal clips. The editor and watcher use the folder containing their executables.
+
+Valorant - Square (178%) goes to Exports\Valorant
+Rocket League - Tall (222%) goes to Exports\Rocket League
+
+Right-click the Vertical Studio icon by the clock to open either folder. Double-click for both folders.
+
+To edit manually, launch VerticalStudio.exe. Drop one clip to preview and trim. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. Refresh preview after adjustments. Reset restores the default layout. Save makes the new settings apply to future automatic exports too.
+
+Drop two or more clips together to start a full-length batch. The game name must appear in the filename or folder. Unknown games are skipped. Folder selects the parent directory for manual exports. Your two game folders are created inside it. Re-exporting creates a numbered copy.
+
+Your original recordings are unchanged. The automatic watcher remembers processed clips. Moving or deleting an export does not trigger another render. See Auto Export Guide.txt for startup and pause controls.

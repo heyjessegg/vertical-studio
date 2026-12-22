@@ -1,0 +1,53 @@
+﻿# Vertical Studio
+
+Vertical Studio is a Windows desktop app for turning landscape Medal clips into portrait videos and sharing selected highlights. It handles two games. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
+
+**Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
+
+[Developer and AI handoff](desktop/HANDOFF.md) · [Code map and maintenance rules](AGENTS.md) · [Website](https://heyjessegg.github.io/vertical-studio/)
+
+## From a game to a post
+
+1. Start Auto Export from the app folder. On first launch it records existing clips and watches for new ones under `C:\Medal\Clips`. It can run in the tray while the editor is closed.
+2. To edit manually, open Vertical Studio. Drop one file to preview, trim and adjust the layout. Drop several to export full clips using game names in their paths. Exports get readable names, separate game folders and numbered suffixes on collisions.
+3. Open **Publish clips**. Select a row, tick destinations and review one platform at a time. Suggested titles and hashtags come from local templates. They are editable and do not transcribe speech or analyze the play.
+4. Check the video, recipient account, audience and caption. Each destination has its own final action.
+
+| Destination | Prepared video | What sends or publishes it |
+| --- | --- | --- |
+| Local master | 1080 × 1920, 60 fps | Editor, batch or tray watcher. Originals remain in place. |
+| Instagram Reels | 720 × 1280, 30 fps, 3 Mbps video cap | **Publish Reel now** uploads once. The app checks once a minute for up to five minutes and publishes when ready. Pending uploads can be checked later. |
+| YouTube | 1080 × 1920, 60 fps | Review title, description, audience and visibility. Private uploads can have a scheduled public release. |
+| TikTok Studio | 1080 × 1920, 60 fps | **Upload to TikTok Studio** starts sending the selected file in a separate browser session. The helper attempts to fill the description. The creator clicks **Post** on TikTok. |
+| TikTok inbox | 1080 × 1920, 60 fps | Optional API upload sends a draft. Finish in TikTok. |
+
+These are upload targets. Platforms can transcode after submission. Conversion to 60 fps repeats frames from slower sources.
+
+## Build and try it
+
+Use a writable checkout on Windows x64 with a desktop session, .NET Framework 4.8, PowerShell, Microsoft Edge WebView2 Runtime and Medal installed. The app expects Medal's `ffmpeg7.exe` and `ffprobe.exe` in a recorder folder under `%LOCALAPPDATA%\Medal`. The first build downloads the pinned WebView2 SDK from NuGet and checks its SHA-256 digest.
+
+From the repository root in PowerShell, run
+
+```powershell
+.\desktop\build.ps1
+.\desktop\test.ps1
+.\desktop\out\VerticalStudio.exe
+```
+
+The build leaves the watcher disabled. To enable local automation, create or use the Medal clips folder, run `desktop\out\AutoExport.exe` and choose the startup option in the tray if wanted. Keep the app folder in its final location before enabling startup. For a working installation, copy the whole output folder to its own writable location. Rebuilding replaces bundled presets in `out`. Back up custom settings before upgrading.
+
+**Use a fresh Windows profile for development when possible.** Different checkouts share the same per-user accounts, drafts and browser profile. The test suite uses generated footage, fake API responses, a local HTML editor and isolated test state. It does not send clips to social platforms. Use a separate development account for any explicitly authorized live testing.
+
+## Repository guide
+
+| Area | Start here |
+| --- | --- |
+| Desktop source | [Studio and watcher](desktop/src/Studio.cs), [publishing and authentication](desktop/src/Publish.cs), [TikTok window](desktop/src/TikTokStudio.cs) |
+| Build and verification | [Build script](desktop/build.ps1), [test runner](desktop/test.ps1), [test sources](desktop/tests) |
+| Layouts, icon and standalone sharing page | [Assets](desktop/assets) |
+| Operator instructions | [Quick start](desktop/docs/Quick%20Start.txt), [auto export](desktop/docs/Auto%20Export%20Guide.txt), [account setup and publishing](desktop/docs/Publishing.txt) |
+| Engineering details, known issues and extension points | [Handoff](desktop/HANDOFF.md) |
+| Public GitHub Pages site | [Home](index.html), [styles](style.css), [terms](terms.html), [privacy](privacy.html) and the TikTok verification file at the repository root |
+
+The repository contains application source and build inputs. Supply your own provider registrations and credentials through **Accounts**. Media, account files, developer secrets, logs and compiled applications are excluded. This repository has no software license file. Ask the owner before redistributing the code.

@@ -1,0 +1,56 @@
+﻿VERTICAL STUDIO   /   PUBLISH CLIPS
+
+Start here
+Open Vertical Studio from your desktop and choose Publish clips. The window reads the finished videos in your Exports folder, including its game folders. Refresh after Auto Export finishes. Add clips also accepts other finished MP4s. Manual additions are displayed for this session. Use Add clips to bring an external file back later.
+
+Choose the destinations beside each clip. You can tick YouTube and TikTok for one clip and just Instagram for another. Ticks are saved locally. Each action applies only to the current row and platform. Nothing uploads when you save a Medal clip.
+
+Play clip opens your default video player. Check the framing, voices and private information before posting. The thumbnail samples a frame near two seconds.
+
+Upload formats
+Vertical Studio uses 720 x 1280 at 30 fps with a 3 Mbps video bitrate cap for Instagram and 1080 x 1920 at 60 fps for YouTube and TikTok. The review window shows the upload format. These settings also apply to Add clips and Open website. YouTube and TikTok use matching 60 fps exports directly. Converting slower sources to 60 fps repeats frames.
+
+Direct uploads use temporary copies when needed. Open website selects the prepared file in Explorer. The app keeps converted browser copies in the Windows temporary folder and clears copies older than a day when preparing another browser copy. Your original exports stay unchanged.
+
+Suggested captions
+Each platform has its own text. New suggestion cycles through local game-specific prompts and hashtags. You can type over them. The suggestions use game and platform names, not speech or a visual analysis of your gameplay. Add your own details about the play. No subtitles or watermarks are added. Text edits and selections save on this PC. The title applies only to YouTube.
+
+Free browser workflow for YouTube and Instagram
+1. Tick the platform and select it in the menu above the caption.
+2. Open website copies your caption, selects your MP4 in File Explorer and opens the official website. Sign in to the intended account. For Instagram choose Create and then Post. Select or drag the video into the uploader. Paste the caption with Ctrl+V. Copy title separately for YouTube.
+3. Check the platform preview, audience and privacy. Choose Post or Schedule in the platform when ready.
+4. After a successful browser post, return and choose Mark posted. Check History before repeating. This is a local record and does not query your live feed.
+
+Optional direct connections
+These require your own developer setup and the platform's permission. No Buffer subscription is required. Developer access, upload quotas, region and account eligibility are controlled by the platforms. Use Open website if you do not have API access. Never send passwords, access tokens or client files in chat.
+
+YouTube
+1. In https://console.cloud.google.com/ select or create a project, enable YouTube Data API v3, configure Google Auth Platform and add your own Google account as a test user if the app is in testing.
+2. Under Clients create an OAuth client of type Desktop app. Download its JSON file. Do not use a service account or web client.
+3. Publish clips > Accounts > YouTube > Choose client JSON. Sign in to the channel you want in your browser. The app requests upload and read-only channel access. Check the channel shown after login.
+4. Choose your title, visibility and whether the upload is made for kids. Visibility starts private. Review YouTube shows the channel and video. Choose Private to enable optional scheduled public release. Choose a future time in your Windows time zone, with ample time for uploading and processing. Confirm only when ready. Check YouTube Studio for processing, visibility, restrictions and Shorts eligibility.
+https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
+https://developers.google.com/identity/protocols/oauth2/native-app
+
+Instagram
+1. Use Meta Unified Login for your professional Instagram account with instagram_basic and instagram_content_publish. Select the Instagram account assigned to your portfolio.
+2. In Accounts > Instagram enter the numeric Instagram ID under the username in Meta, then paste the generated access token into the masked field and click Verify and save. The ID stays blank only for legacy Instagram Login. Renew the token when it expires. A verified profile does not guarantee publishing access.
+3. Review Instagram shows the destination and caption. Publish Reel now sends the clip once. Keep Vertical Studio open. It checks processing once a minute for up to five minutes and publishes automatically when Instagram confirms the Reel is ready. If processing is still pending when the checks end, use Check Instagram upload later to review the saved upload before publishing. Use the browser if your account cannot use local resumable uploads. No external media hosting is configured.
+https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/content-publishing/
+
+TikTok
+Select TikTok and click Upload to TikTok Studio. This starts sending the selected video to the TikTok account signed in to the Studio window. Sign in there on first use. This window has a separate session from Chrome and the optional Inbox draft connection. If login lands on another page, click Open upload. Confirm the account, file, caption and audience before clicking Post yourself. After TikTok confirms publication, use Mark posted in Vertical Studio if you want to record it.
+
+If the editor changes or autofill cannot find a field, use Show file and Copy caption. Check whether TikTok already received the file before adding it manually. Use browser stops autofill and opens the normal browser for manual upload. Sign out in the Studio window to switch accounts.
+
+Optional inbox draft setup
+1. For sandbox testing, open https://developers.tiktok.com/portal/apps and choose Vertical Studio > Sandbox. Add your account under Sandbox settings > Target users. Add Login Kit for Desktop, enable user.info.basic and register this exact redirect URI with the final slash
+http://127.0.0.1:3455/callback/
+Apply changes. In Publish clips > Accounts > TikTok, leave the token field blank and click Connect TikTok. Enter the sandbox client key and secret only inside the local dialog. Leave draft uploads unchecked for the first test. Click Sign in with TikTok and authorize your target account. Confirm that the correct profile appears. Windows protects the saved credentials for this user. To test drafts, reconnect with the draft checkbox selected only after the Content Posting API and video.upload are available. A profile connection alone cannot upload videos.
+2. Inbox draft > Send to TikTok inbox sends the video and copies the caption locally. Open the TikTok notification on your phone. Paste or transfer the caption, choose music, audience and other options, then finish there. Returning a draft ID does not mean publication.
+https://developers.tiktok.com/docs/en/content-posting-api-reference-upload-video
+https://developers.tiktok.com/docs/en/content-sharing-guidelines
+
+Privacy and troubleshooting
+Windows protects saved login data for your user account. Drafts, local history and captions are stored as plain text under %LOCALAPPDATA%\heyjesse\Vertical Studio\Posts. Disconnect removes a local login. Remove access on the provider's account page as well if desired. The background watcher only exports files locally.
+If a transfer times out, check the platform before retrying. Transfers are not resumed automatically. Keep the app open until the response appears. A platform response confirms the request, not eventual public visibility. Posting history is tied to a file's name, size and modification time. Renaming or re-exporting can give it a new history.

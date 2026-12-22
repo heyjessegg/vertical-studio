@@ -1,0 +1,85 @@
+﻿# Vertical Studio engineering handoff
+
+## Product boundaries
+
+The owner wants a fast path from saving a Medal highlight to choosing which accounts receive it. Local editing must still work when social APIs are unavailable. The two games share a portrait canvas but have different crop and HUD requirements. There is no hosted application backend. The GitHub Pages site describes the app and supplies URLs for developer registrations. It does not process footage or hold provider credentials.
+
+The editor and watcher are C# WinForms executables built from the same sources using different entry points. The third executable hosts WebView2 for TikTok. The repository captures the working product, including the standalone HTML sharing utility. Earlier experimental binaries, test recordings, account state and personal shortcut files are outside the source tree.
+
+## Start a maintenance session
+
+1. Read the root README and [AGENTS.md](../AGENTS.md). Check the branch and local changes before editing.
+2. Build in a fresh checkout with `desktop\build.ps1`. Use Windows x64, the Framework compiler and C# syntax compatible with that compiler. No Visual Studio solution is required. The build writes only to the checkout and creates a disabled startup shortcut for the watcher.
+3. Run `desktop\test.ps1`. Read the pass criteria below. Avoid opening a second watcher against a real library. For a manual test, generate a short landscape MP4 and put a game name in its path.
+4. Change the sources, rebuild, test and document any changes to saved data or user actions. Do not deploy an untested build over a working installation. Keep a backup of the existing app, WebView2 helper folder, presets and instructions.
+
+## Source and runtime map
+
+| Entry or symbol | Responsibility |
+| --- | --- |
+| `src/Studio.cs` → `Studio.Main` | Editor, preset controls, drag and drop, preview, batch queue and rendering. `VerticalStudio.exe --publish` opens the publisher. |
+| `Studio.Watch.Main` → `Tray` → `AutoQueue` | Single-instance background worker, tray menu, local state and stable-file detection. The watcher and editor call the same render code. |
+| `src/Publish.cs` → `Publish` | Clip library, destination checkboxes, preview, accounts, review, history, format selection and recovery. |
+| `Social` | HTTP requests, OAuth callbacks, token storage, identity checks and provider-specific transfers. |
+| `PostDraft` | Per-clip selection, editable text, history and pending Instagram state. |
+| `src/TikTokStudio.cs` → `StudioWindow` | Dedicated browser process. Receives the local video path and caption as base64-encoded JSON over standard input. Base64 is transport encoding only. |
+| `assets/Share Clips.html` | Standalone browser-based sharing aid. The integrated publisher is implemented in C#. |
+
+The two main executables share the application directory and icon. The watcher needs access to Medal's recorder folder even if the editor finds local binaries. The existing user installation may have an older watcher binary compiled before publisher UI changes. The repository rebuilds both from the shared current source. The current watcher logic and render pipeline are shared.
+
+## Clip lifecycle
+
+1. **Discovery.** `GameLayout` scans path components from filename toward the root, normalizes case and punctuation and looks for Valorant or Rocket League. The watcher scans top-level recordings and recognized game folders recursively. It accepts MP4, MOV, MKV and WebM. Batch processing expects a valid 16:9 source with positive duration.
+2. **Stability.** The watcher seeds existing files when its ledger is absent. It polls roughly every 2.5 seconds and waits eight seconds for the same path, size and UTC modification time. It opens the source for shared reading, rechecks its identity, renders sequentially and records completion. Busy files retry with exponential backoff up to 15 minutes. Moving a source can cause a new export. Removing an output does not invalidate the ledger.
+3. **Layout.** Game indexes are 0 for Valorant and 1 for Rocket League. Saved presets override defaults. Each text file contains eleven ordered integer values parsed from the right of the equals sign. Preserve the order of zoom, blur, darkness, source rectangle (left, top, width, height), HUD width, center X, center Y and automatic rows. Trim controls are per job.
+4. **Composition.** `Render` normalizes the source to 1920 × 1080 at 60 fps. It crops, blurs and darkens a background, then centers the scaled gameplay. At 178% the visible Valorant gameplay is 1080 × 1080. At 222% Rocket League shows 1080 × 1350 with no separate boost overlay. Valorant's `Feed` samples the configured source rectangle at 148 × 50, detects colored row accents and generates a temporary mask and position commands. Check this logic against HUD scale or color changes before modifying thresholds.
+5. **Output.** FFmpeg tries AMF, NVENC, QSV and then software x264 for GPU-enabled jobs. The master targets H.264, 18 Mbps video, 60 fps and AAC from the first audio stream when available. The app renders to a unique scratch file and moves a successful result into place. `FriendlyName` uses the recording timestamp when available and falls back to the file timestamp. `OutputName` adds numeric suffixes on collisions.
+
+For a local command-line render, run this from the repository root after building. Supply an existing input and a fresh destination. The last argument forces the software path. Omit it to allow hardware encoders. Use layout 1 and zoom 222 for Rocket League.
+
+```powershell
+.\desktop\out\VerticalStudio.exe 0 C:\Clips\Valorant.mp4 0 5 C:\Clips\preview.mp4 178 cpu
+```
+
+The arguments are layout, input, start seconds, duration seconds, output, optional zoom, optional CPU flag. A PNG destination requests one frame. WinForms executables may return control to an interactive shell before processing completes.
+
+## Publishing and recovery
+
+The platform indexes in `Publish.cs` are 0 YouTube, 1 Instagram and 2 TikTok. These indexes are unrelated to the game indexes. Changing the order would affect stored arrays, checkbox columns and provider dispatch.
+
+- **Review.** Select one clip and one platform. Checkboxes record intent, not permission to submit all selected destinations. Direct API paths verify the saved identity before review. `FormatFor`, `NeedsCopy` and `PrepareCopy` determine what is sent. Compatible YouTube and TikTok exports pass through. Other inputs are scaled and padded. Instagram gets a temporary 720p/30 H.264 copy with CRF 23, a 3 Mbps cap, a 6 Mb buffer, AAC stereo and fast-start metadata. The cap is not a guaranteed average.
+- **YouTube.** Desktop OAuth uses a loopback callback, state and PKCE. The app checks channel identity and requests read and upload access. The resumable upload carries the title, caption, visibility and audience. Scheduling requires private visibility and a local time more than ten minutes ahead. Acceptance does not establish public playback.
+- **Instagram.** The main account path uses a numeric Instagram ID and Meta token. The code uses Graph v25 for the saved profile and v27 for the unified upload. Check the version constants when upgrading. The legacy Instagram path uses a different host. After confirmation, create one Reel container and send the bytes to the validated upload URL. A specific `ProcessingFailedError` can precede successful processing. Poll the same container at one-minute intervals up to five times. Only `FINISHED` permits publication. If still pending, save the ID, account, caption, format and next allowed check. Manual recovery verifies the account and requests confirmation. Do not reupload blindly. Old test drafts must remain unpublishable. Access block 200/5258005 is distinct from processing delay. Check the provider dashboard before changing credentials.
+- **TikTok Studio.** The primary action starts a real upload to the account signed into the separate browser window. It is independent of the inbox API account. The helper checks the origin and upload path, selects a single file input and attempts to replace only empty or filename-derived descriptions. It verifies the caption twice and leaves custom edits alone. The user checks the account and audience and clicks Post. Browser fallback and manual paste remain available. A successful selection is not proof of a public post.
+- **Inbox draft.** The secondary action uses TikTok OAuth and the video.upload permission. It starts an inbox upload, sends chunks, and copies the caption for the user. Finish in TikTok. No public Direct Post integration is configured.
+- **Uncertain results.** A failed response after publication was requested can leave the result unknown. Check the provider before repeating an upload. The app cannot infer browser publication from a window closing. Use Mark posted to record it manually.
+
+See [Publishing.txt](docs/Publishing.txt) for provider registration, callbacks and account setup. Follow current provider documentation when changing permissions.
+
+## State and privacy
+
+| Location | Purpose and migration notes |
+| --- | --- |
+| App folder, game subfolders | Writable preset files. Copy custom versions before upgrading. |
+| App folder, Exports | Personal videos. The watcher writes one subfolder per game. Manual export can use another parent. |
+| App folder, Auto Export | Processed.txt and Activity.txt contain local paths. Preserve the ledger when migrating the same library. The tray moves an existing shortcut between this folder and Windows Startup. |
+| %LOCALAPPDATA%\heyjesse\Vertical Studio | Windows current-user protected account files, status data, browser profile and Posts. Different builds under the same Windows user share this location. |
+| Posts | Plain JSON drafts and history. The draft key hashes filename, size and UTC modification time. Two folders with identical file metadata can share a draft. Clip replacement can create a new draft. |
+| Temporary directory | Render intermediates and prepared web copies. The browser path cleans up matching old copies on later preparation. Check available disk space for large clips. |
+
+Never attach raw account files, screenshots containing tokens, browser profiles or activity logs to a public issue. Disconnecting the API account does not sign the embedded browser out. Revoke access at the provider when required. The owner must supply independent developer credentials on a new machine.
+
+## Tests and limits
+
+The test runner generates two seconds of synthetic video and audio and works inside a fresh ignored cache directory. The watcher test creates a new queue, locks one file, verifies retry, restarts the queue and expects exactly two outputs. Probes verify the per-game frame sizes and rates. The format test verifies Instagram conversion and matching master pass-through. The compiled local WebView2 fixture checks filename replacement, one selected file and zero clicks on Post.
+
+The publishing tests replace the HTTP handler with fake responses and use a separate account storage directory. A disposable test assembly accelerates the clock. It exercises the three transfer paths, a late Instagram result, five pending checks and saved-ID recovery. The release build keeps the one-minute interval. Test artifacts can be removed from the ignored cache after inspection.
+
+Tests cannot establish live account access, provider approval, public playback quality, actual TikTok page compatibility, or whether the Valorant detector handles every HUD theme. Review real footage visually and use a separate account only with explicit authorization. Recheck provider policies and web selectors before a rollout.
+
+## Where to extend
+
+- New game support touches detection, labels, preset defaults, export folders, editor controls, watcher discovery, rendering and fixtures. Keep existing game indexes stable.
+- A format change touches both direct upload and browser preparation. Update the review label, cache naming, pending-format guard, tests and operator guide together.
+- A new destination needs account lifecycle, explicit review, error handling, draft migration, transfer tests and corresponding public privacy disclosures.
+- Prioritize a configurable Medal folder, better errors for missing recorder tools and stronger real-footage regression coverage. Avoid silently expanding access to user data.
