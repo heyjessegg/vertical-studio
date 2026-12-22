@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using System.Threading.Tasks;
 using System.Globalization;
 using System.Text;
-class Studio:Form {
+partial class Studio:Form {
  static string home=AppDomain.CurrentDomain.BaseDirectory,bin=home;
 
 
@@ -146,6 +146,7 @@ class Studio:Form {
  }
  class AutoQueue {
  readonly string sourceDir,destination,state,ledger;
+ readonly System.Collections.Generic.List<GameRule> customRules;
  readonly System.Collections.Generic.HashSet<string> done=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
  class Pending{public DateTime ready;public int attempts;}
  readonly System.Collections.Generic.Dictionary<string,Pending> pending=new System.Collections.Generic.Dictionary<string,Pending>(StringComparer.OrdinalIgnoreCase);
@@ -156,6 +157,7 @@ class Studio:Form {
  string activityError="";
  public AutoQueue(string src,string dir,string store){
  sourceDir=src;destination=dir;state=store;
+ customRules=LayoutLibrary.Rules();
  Directory.CreateDirectory(state);ledger=Path.Combine(state,"Processed.txt");
  if(File.Exists(ledger))foreach(string k in File.ReadLines(ledger))done.Add(k);
  try{activity=ActivitySnapshot.Load(state);}catch(Exception ex){activity=new ActivitySnapshot();Log("Cannot load activity history: "+ex.Message);}
@@ -185,15 +187,22 @@ class Studio:Form {
  public void Log(string msg){try{File.AppendAllText(Path.Combine(state,"Activity.txt"),DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"  "+msg+Environment.NewLine);}catch{}}
  FileInfo[] Clips(){
  if(!Directory.Exists(sourceDir))throw new IOException("Clips folder unavailable. Reconnect the drive or open Vertical Studio Settings to choose the recordings folder.");
- var dirs=new DirectoryInfo(sourceDir).GetDirectories().Where(x=>GameLayout(x.Name)>=0&&(x.Attributes&FileAttributes.ReparsePoint)==0);
+ var dirs=new DirectoryInfo(sourceDir).GetDirectories().Where(x=>(GameLayout(x.Name)>=0||LayoutLibrary.Match(x.Name,customRules)!=null)&&(x.Attributes&FileAttributes.ReparsePoint)==0);
  return dirs.SelectMany(x=>x.GetFiles("*",SearchOption.AllDirectories)).Concat(new DirectoryInfo(sourceDir).GetFiles())
- .Where(x=>new[]{".mp4",".mov",".mkv",".webm"}.Contains(x.Extension.ToLowerInvariant())&&GameLayout(x.FullName)>=0)
+ .Where(x=>new[]{".mp4",".mov",".mkv",".webm"}.Contains(x.Extension.ToLowerInvariant())&&(GameLayout(x.FullName)>=0||LayoutLibrary.Match(x.FullName,customRules)!=null))
  .OrderBy(x=>x.LastWriteTimeUtc).ToArray();
  }
  public void Seed(){
- if(File.Exists(ledger))return;
+ if(!File.Exists(ledger)){
  var keys=Clips().Select(Key).ToArray();
  File.WriteAllLines(ledger,keys);done.UnionWith(keys);Log("Watching "+sourceDir+" | Existing clips ignored: "+keys.Length);
+ }
+ string gamesFile=Path.Combine(state,"CustomGamesSeeded.txt");
+ var seeded=new System.Collections.Generic.HashSet<string>(File.Exists(gamesFile)?File.ReadAllLines(gamesFile):new string[0]);
+ foreach(var rule in customRules.Where(r=>GameLayout(r.Game)<0&&!seeded.Contains(LayoutLibrary.Key(r.Game)))){
+ foreach(var clip in Clips().Where(f=>LayoutLibrary.Match(f.FullName,new System.Collections.Generic.List<GameRule>{rule})!=null)){string key=Key(clip);if(!done.Contains(key))Mark(key);}
+ File.AppendAllText(gamesFile,LayoutLibrary.Key(rule.Game)+Environment.NewLine);seeded.Add(LayoutLibrary.Key(rule.Game));Log("Enabled custom game "+rule.Game+". Existing recordings ignored.");
+ }
  }
  public void Scan(){
  if(quit||paused)return;
@@ -217,10 +226,12 @@ class Studio:Form {
  if(Key(new FileInfo(path))!=k)continue;
  Directory.CreateDirectory(destination);
  double len=BatchDuration(path);
- var settings=Read(n);
- string output=OutputName(destination,path,n);
- Log("Started "+f.Name+" | "+labels[n]);
- Render(path,n,settings,0,len,output,false,true,p=>{Track(k,path,"Exporting",p,"","",default(DateTime),item.attempts+1);report(labels[n]+"  "+p+"%","");});
+ var rule=LayoutLibrary.Match(path,customRules);var layout=rule==null?null:LayoutLibrary.Load(rule.PresetId);
+ string display=rule==null?labels[n]:rule.Game+" / "+layout.Name;
+ string output=rule==null?OutputName(destination,path,n):LayoutLibrary.Output(destination,path,layout,rule.Game);
+ Log("Started "+f.Name+" | "+display);
+ Action<int> progress=p=>{Track(k,path,"Exporting",p,"","",default(DateTime),item.attempts+1);report(display+"  "+p+"%","");};
+ if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);
  Mark(k);pending.Remove(k);
  Track(k,path,"Completed",100,output,"",default(DateTime),item.attempts+1);
  Log("Saved "+output);report("Saved",Path.GetFileName(output));
@@ -534,7 +545,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  panel.SetBounds(0,0,490,620);Controls.Add(panel);
  pic.SetBounds(500,18,360,640);pic.SizeMode=PictureBoxSizeMode.Zoom;pic.BackColor=Color.Black;Controls.Add(pic);SetupBatch();
  status=L("Drop a 16:9 Medal clip to begin.",20,650,470);Controls.Add(status);bar.SetBounds(20,632,454,7);Controls.Add(bar);
- L("Drop 1 to preview   /   2+ to export",20,12,293).ForeColor=Color.Aquamarine;B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
+ L("Drop clips here",20,12,160).ForeColor=Color.Aquamarine;B("Layout designer",180,6,134,()=>{using(var designer=new LayoutDesigner(LayoutLibrary.FromLegacy(choice.SelectedIndex,Values()),file))designer.ShowDialog(this);},true);B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
  B("Open clips",20,47,110,()=>{using(var dialog=new OpenFileDialog(){Multiselect=true,Title="One clip previews. Two or more export in full automatically.",Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips,RestoreDirectory=true})if(dialog.ShowDialog()==DialogResult.OK)ImportFiles(dialog.FileNames);},true);
  source=L("or drop a video anywhere",145,40,333);info=L("16:9 Medal footage",145,63,333);
  Put(choice,20,100,305,30);choice.DropDownStyle=ComboBoxStyle.DropDownList;choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
@@ -564,6 +575,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  [STAThread] static int Main(string[] args){
  try{
  if(args.Length==1&&args[0]=="--settings"){Application.EnableVisualStyles();EditFolders(null);return 0;}
+ if(args.Length==1&&args[0]=="--designer"){Application.EnableVisualStyles();Application.Run(new LayoutDesigner(LayoutLibrary.Starter("Blurred gameplay"),""));return 0;}
  if(args.Length>=5)EnsureTools();
  if(args.Length>=5){int n=int.Parse(args[0]);if(n==4)n=0;else if(n==6)n=1;else if(n!=0&&n!=1)throw new ArgumentException("Choose Valorant or Rocket League.");int[] a=Read(n);if(args.Length>5)a[0]=int.Parse(args[5]);Console.WriteLine(Render(args[1],n,a,double.Parse(args[2],CultureInfo.InvariantCulture),double.Parse(args[3],CultureInfo.InvariantCulture),args[4],args[4].EndsWith(".png"),args.Length<7,x=>{}));return 0;}
  Application.EnableVisualStyles();if(args.Length==1&&args[0]=="--publish"){EnsureTools();Application.Run(new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")));return 0;}try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}

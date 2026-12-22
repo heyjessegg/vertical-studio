@@ -20,7 +20,7 @@ try {
     Copy-Item assets\* out -Recurse -Force
     Copy-Item docs\*.txt,src\*.cs out\Instructions -Force
     $common = @('/nologo','/optimize','/target:winexe','/win32icon:assets\VerticalStudio.ico','/r:System.Web.Extensions.dll')
-    $sources = @('/r:System.Net.Http.dll','/r:System.Web.dll','/r:System.Security.dll','src\Studio.cs','src\Publish.cs')
+    $sources = @('/r:System.Net.Http.dll','/r:System.Web.dll','/r:System.Security.dll','src\Studio.cs','src\Layouts.cs','src\Publish.cs')
     & $compiler @common /main:Studio /out:out\VerticalStudio.exe @sources
     if ($LASTEXITCODE) {throw "Editor build failed"}
     & $compiler @common /main:Studio.Watch /out:out\AutoExport.exe @sources

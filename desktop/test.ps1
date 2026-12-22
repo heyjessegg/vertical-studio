@@ -24,6 +24,7 @@ try {
     if ($LASTEXITCODE) {throw 'Preset reference checks failed'}
     & "$run\VisualRegression.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$bin\ffmpeg7.exe"
     if ($LASTEXITCODE) {throw 'Visual regression checks failed'}
+    . .\tests\layouts.ps1
     & "$run\Watcher.exe" "$PSScriptRoot\out\AutoExport.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Watcher test failed'}
     foreach ($game in 'Valorant','Rocket League') {
@@ -37,7 +38,7 @@ try {
     $source = Get-Content src\Publish.cs -Raw
     if (!$source.Contains('const int intervalMs=60000;')) {throw 'Review status check timing'}
     $source.Replace('const int intervalMs=60000;', 'const int intervalMs=100;') | Set-Content "$run\Fast.cs" -Encoding UTF8
-    & $cc /nologo /target:winexe /main:Studio /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Fast.exe" src\Studio.cs "$run\Fast.cs"
+    & $cc /nologo /target:winexe /main:Studio /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Fast.exe" src\Studio.cs src\Layouts.cs "$run\Fast.cs"
     if ($LASTEXITCODE) {throw 'Build of isolated test assembly failed'}
     foreach ($test in 'Publishing','Recovery') {
         & "$run\$test.exe" "$run\Fast.exe" "$run\$test.bin"
@@ -45,7 +46,7 @@ try {
     }
     # Isolate the UI fixture from any installed watcher mutex and account state.
     (Get-Content src\Studio.cs -Raw).Replace('Local\heyjesseVerticalStudioAutoExport', ('Local\VerticalStudioSettingsTest-' + [guid]::NewGuid())) | Set-Content "$run\SettingsStudio.cs" -Encoding UTF8
-    & $cc /nologo /main:SettingsUI /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\SettingsUI.exe" "$run\SettingsStudio.cs" src\Publish.cs tests\SettingsUI.cs
+    & $cc /nologo /main:SettingsUI /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\SettingsUI.exe" "$run\SettingsStudio.cs" src\Layouts.cs src\Publish.cs tests\SettingsUI.cs
     if ($LASTEXITCODE) {throw 'Settings UI fixture build failed'}
     & "$run\SettingsUI.exe" $run
     if ($LASTEXITCODE) {throw 'Settings UI checks failed'}

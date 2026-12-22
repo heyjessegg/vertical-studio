@@ -1,7 +1,7 @@
-﻿VERTICAL STUDIO  /  AUTO EXPORT
+VERTICAL STUDIO  /  AUTO EXPORT
 
 Start AutoExport.exe, then save a new clip in Medal. There is no need to open Vertical Studio or drag anything.
-Auto Export watches the clips folder selected in Settings, default C:\Medal\Clips, for Valorant and Rocket League MP4, MOV, MKV and WebM recordings. Keep the game name in the file or its folder. It expects 16:9 landscape videos. Other games are ignored.
+Auto Export watches the clips folder selected in Settings, default C:\Medal\Clips, for Valorant and Rocket League MP4, MOV, MKV and WebM recordings. Keep the game name in the file or its folder. It expects 16:9 landscape videos. Other games require a saved custom preset assignment, described below.
 
 Find your videos in the configured export folder, default Exports beside AutoExport.exe, in the Valorant or Rocket League folder.
 The name shows the game, recording date, local time and layout. A number in brackets keeps clips from the same minute separate. If the Medal timestamp is unavailable, the app uses the file's last modified time.
@@ -28,3 +28,13 @@ Click Auto Export activity in the editor, or View activity in the tray menu. The
 Pause takes effect after the current clip. The activity header shows the last reported watcher state and update time. A warning appears after 30 seconds without an update, which can mean the watcher stopped or is busy. Opening or closing this view does not start or stop Auto Export.
 
 Activity.json stays local beside the current source folder's Processed.txt ledger. Keep the Auto Export folder when moving the installation. The view retains 200 recent historical entries plus all current queued clips. Older exports and recordings ignored during first-start seeding are not reconstructed into this view. On restart, unfinished clips are rediscovered and wait for stability again. Changed or removed source versions leave the queue. The ledger remains the authority for avoiding duplicate exports, even if activity history cannot be read or saved.
+
+PER-GAME CUSTOM PRESETS
+
+Other games are supported after assigning a saved layout in Layout designer / Auto Export games. Quit Auto Export after its current clip first. Enter a game name, choose a saved preset, click Assign / replace, then Save assignments and restart AutoExport.exe. Editing an already assigned preset takes effect for the next clip.
+
+Place each game folder directly under the clips folder, with recordings inside it. Alternatively include the game name in recordings at the clips root. Matching ignores spaces and punctuation. Use a distinct game name containing at least two English letters or digits. The longest name wins within a path component; filenames and nearer folders take precedence.
+
+A newly enabled custom game ignores recordings already present on its first watcher start. Save new clips afterward. Its seed record and ledger survive restarts and preset reassignment. Built-in overrides do not reseed their queue. Removing an override restores the original quick preset; removing a custom game's assignment stops discovering it. Preset changes do not rerender completed exports.
+
+Custom layouts use the same activity view, retries and duplicate protection. Their output names use the game, source file modification time and preset name. No social upload is triggered. Preserve Layouts (presets, copied images and AutoExport.json) and the entire Auto Export state folder when moving the installation. A malformed or missing assigned preset produces an error rather than silently using another layout.

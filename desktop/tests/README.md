@@ -17,3 +17,9 @@ These checks use software encoding and synthetic colours. They do not establish 
 `RecoveryUI.cs` uses temporary drafts and protected synthetic account data, with a strict mocked HTTP handler. The disposable test assembly substitutes confirmation answers and collects notices. The normal build retains real confirmation dialogs. Tests exercise the production saved-upload recovery method and assert that checking status neither resends a video nor publishes without confirmation.
 
 Coverage includes processing and cooldown, an unrecognised status, readiness across reload, declined and approved confirmation, a lost publication response, account mismatch, legacy test rejection and expiry. The captured `RecoveryUI/publisher-recovery.png` is a synthetic UI example. Existing publishing and pending-recovery fixtures also remain part of the suite. None of these results demonstrates a live provider upload or public post.
+
+## Custom layouts
+
+Layouts.cs tests independent crops, text/image overlays, stacking, visibility, fit, effects, silent 1080p60 output and export preservation with generated color fixtures. Persistence checks cover independent IDs, duplicate names, unsafe paths, invalid rectangles, copied image ownership and assigned-preset deletion. A queue fixture seeds an existing custom game and exports exactly one new clip across restarts and reassignment.
+
+The WinForms fixture exercises movement, resizing, source reframing, undo/redo, duplication, deletion, stacking, locks and saving. Inspect Layouts/layout-designer.png in the ignored run directory. The disposable assembly isolates the assignment mutex from any installed watcher. Tests use no personal recordings or provider calls. Alternate DPI and real-footage interaction are not covered.

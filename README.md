@@ -1,6 +1,6 @@
 # Vertical Studio
 
-Vertical Studio is a Windows desktop app for turning landscape Medal clips into portrait videos and sharing selected highlights. It handles two games. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
+Vertical Studio is a Windows desktop app for turning landscape Medal clips into portrait videos and sharing selected highlights. It includes two quick presets and a visual layout designer for other games. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
 
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 
@@ -32,6 +32,20 @@ These are upload targets. Platforms can transcode after submission. Conversion t
 The publishing library shows a status for each destination and **View recovery** beside clips that need attention. Select it to see the next step without contacting a provider. Saved Instagram uploads can be checked without resending the video, with a visible cooldown and another confirmation before publication. **Outcome unknown** means you should verify the original account on the platform before uploading again. Browser uploads and inbox drafts remain **Finish on platform** until you record completion.
 
 Before importing footage, the editor can show a reference for the selected preset from local videos in `Source Clips` beside the app. Use game names such as `RocketLeague.mp4` and `Valorant.mp4`. Selecting a preset updates the reference, and **Refresh preview** applies layout adjustments. Importing your own clip takes over the preview. Reference footage is optional, stays local and is not bundled in this repository or selected for export automatically.
+
+## Design your own presets
+
+Open **Layout designer** in the editor. Start with a copy of the current quick preset, or choose **New** for a blank, blurred-gameplay or facecam layout. Give it a name and game, then **Save**. **Save as...** creates an independent preset.
+
+Open a 16:9 clip from any game. Add crop, text or image elements; drag them on the portrait and resize with the handles. Select a video element and drag its source crop to choose which part of the recording it shows. The element list controls stacking, visibility, locking, duplication and deletion. Undo/redo and numeric positioning are available. Scroll the side panels for additional controls.
+
+**Preview export** renders an exact still. The editing canvas uses a selected frame and approximate blur; it is not a video playback timeline. Export produces a 1080 × 1920, 60 fps MP4 with optional In/Out trimming. Up to 12 elements share one source recording. A copied Valorant layout uses a fixed HUD crop; the original quick preset retains automatic kill-feed detection.
+
+For automatic exports, save the preset, open **Auto Export games**, enter the game name and assign it. Quit the watcher after its current clip before saving assignments, then restart it. Place recordings under a matching game folder directly inside the configured clips folder, or include the game name in files at that root. Matching ignores spaces and punctuation. Newly enabled games ignore existing recordings on their first watcher start. Overrides for Valorant and Rocket League use the existing ledger; removing an override restores their quick preset. Saving edits to an assigned preset affects the next clip.
+
+Presets, copied images and assignments live in the ignored `Layouts` folder beside the app. Back up that folder when moving installations. Presets do not store source clips or trim times. Deployment preserves this library. Custom layouts apply through the designer and Auto Export; the original multi-file quick-editor batch retains its two built-in layouts.
+
+The workflow takes inspiration from StreamLadder's [custom layouts](https://www.streamladder.com/clip-editor/custom-layouts) and [named templates](https://guides.streamladder.com/en/articles/19-how-to-create-a-template), with an original local Windows implementation. Playback, keyframes, captions and platform safe-zone guides remain future work.
 
 ## Build and try it
 

@@ -7,9 +7,9 @@ $files = @('VerticalStudio.exe','AutoExport.exe','VerticalStudio.ico','Share Cli
     'StudioBrowser\TikTokStudio.exe','StudioBrowser\Microsoft.Web.WebView2.Core.dll',
     'StudioBrowser\Microsoft.Web.WebView2.WinForms.dll','StudioBrowser\WebView2Loader.dll',
     'StudioBrowser\LICENSE.txt','StudioBrowser\NOTICE.txt',
-    'Instructions\Studio.cs','Instructions\Publish.cs','Instructions\TikTokStudio.cs',
+    'Instructions\Studio.cs','Instructions\Layouts.cs','Instructions\Publish.cs','Instructions\TikTokStudio.cs',
     'Instructions\Quick Start.txt','Instructions\Auto Export Guide.txt','Instructions\Publishing.txt')
-$preserved = @('Valorant\preset.txt','Rocket League\preset.txt','Exports\fixture.mp4','Source Clips\fixture.mp4','Folders.json','Auto Export\Processed.txt')
+$preserved = @('Valorant\preset.txt','Rocket League\preset.txt','Exports\fixture.mp4','Source Clips\fixture.mp4','Folders.json','Auto Export\Processed.txt','Layouts\Preset-fixture.json','Layouts\Images\fixture.png','Layouts\AutoExport.json')
 foreach ($relative in $files) {
     foreach ($directory in @($build,$install)) {
         $target = Join-Path $directory $relative

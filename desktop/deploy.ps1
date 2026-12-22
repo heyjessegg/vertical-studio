@@ -13,7 +13,7 @@ function Install-StudioBuild {
         'StudioBrowser\TikTokStudio.exe','StudioBrowser\Microsoft.Web.WebView2.Core.dll',
         'StudioBrowser\Microsoft.Web.WebView2.WinForms.dll','StudioBrowser\WebView2Loader.dll',
         'StudioBrowser\LICENSE.txt','StudioBrowser\NOTICE.txt',
-        'Instructions\Studio.cs','Instructions\Publish.cs','Instructions\TikTokStudio.cs',
+        'Instructions\Studio.cs','Instructions\Layouts.cs','Instructions\Publish.cs','Instructions\TikTokStudio.cs',
         'Instructions\Quick Start.txt','Instructions\Auto Export Guide.txt','Instructions\Publishing.txt')
     foreach ($relative in $files) {
         if (!(Test-Path -LiteralPath (Join-Path $buildRoot $relative) -PathType Leaf)) { throw "Build file missing: $relative" }

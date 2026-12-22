@@ -24,3 +24,15 @@ Defaults are C:\Medal\Clips and Exports beside the app. Quit Auto Export after i
 On first watcher start with a new clips folder, recordings already there are ignored. Start the watcher before saving new highlights. Returning to a previously used folder resumes its history. Changing only the export folder does not export old clips again.
 
 If video tools are missing, open or repair Medal, then retry. Both ffmpeg7.exe and ffprobe.exe must be together beside the app or in a Medal recorder folder. Settings works even when these tools are missing. If saved settings cannot be read, the editor opens Settings for recovery. You can also run VerticalStudio.exe --settings. Cancel leaves saved settings untouched.
+
+LAYOUT DESIGNER / CUSTOM PRESETS
+
+Open Layout designer from the editor. New offers Blank, Blurred gameplay, Facecam + gameplay or a copy of your quick preset. Give the preset a name and game, then Save. Save as makes an independent version. Deleting a preset leaves videos alone; remove its Auto Export assignment first.
+
+Open a 16:9 clip from any game. Add crop, Add text or Add image creates an element. Select it in the list or portrait, drag to move, and drag handles to resize. For video elements, use the source panel to reframe the crop independently. Fit whole crop adds black bars. Lock position protects movement, resizing and deletion. Move up/down changes stacking. Visible hides without deleting. Duplicate and Delete element are undoable. Scroll the side panels for lower controls.
+
+Ctrl+S saves; Ctrl+Shift+S saves a new copy; Ctrl+Z/Y undo/redo layout changes outside text entry. With the portrait focused, arrow keys nudge one pixel, Shift+arrow ten and Delete removes an unlocked element. Numeric positioning is also available.
+
+Frame and Refresh frame select the editing still. Preview export renders the exact result; interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. There is no moving playback or keyframe timeline. Copied Valorant presets use a fixed HUD crop; the original quick editor retains automatic kill-feed detection.
+
+Save the preset before assigning it under Auto Export games. Keep the local Layouts folder beside the app: it contains presets, copied overlay images and game assignments, but no source recording or trim selection. Updates preserve it. The original multi-file quick-editor batch still uses its two built-in layouts.
