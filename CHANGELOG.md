@@ -117,3 +117,13 @@ Saved presets are selected immediately. Original built-ins retain their renderer
 Added synthetic integration coverage for startup, controls, sizing, import recovery, saving, inline previews, trimmed exports, batch routing/cancellation and editing-state preservation. Updated README, operator instructions, project memory and handoff.
 
 Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures on the final source. All 17 installed program files were hash-verified with backups; all nine audited local settings, preset, reference and watcher-state files were unchanged before restarting one installed Auto Export instance. Its fresh activity status reported Watching for new clips. Synthetic combined-editor screenshots were inspected; provider tests remained mocked and audio fixtures muted. Installed-app usability, audible output and alternate DPI remain owner/manual checks.
+
+## Defer automatic exports until games close · 2026-12-22
+
+Auto Export now queues clips while a configured game is running, including minimized games, and resumes after a short cooldown. Valorant and Rocket League are covered by default. Settings accepts additional game executable names; activity and tray status explain why exports are waiting. Existing folder settings inherit defaults without being rewritten.
+
+Reopening a game stops only the watcher's owned video-tool processes and leaves unfinished jobs queued to restart later. Scratch files are cleaned, sources remain intact and deferral does not count as failure or completion. Custom layouts receive the same protection. Manual exports, seeding, retries, pause/quit and duplicate protection remain available. Process-check errors also defer work. Detection is polled and other games require their executable names in Settings.
+
+Added synthetic process/queue coverage for detection, restart, cooldown, interruption, cleanup, resume, deduplication and error recovery, with Settings/activity UI checks. Updated operator guides, README, project memory and engineering handoff.
+
+Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures. All 17 program files were installed with verified hashes and retained backups. Eleven audited local settings, presets, media and watcher-state files were unchanged before starting one installed Auto Export process; its fresh snapshot reported Watching for new clips. The synthetic Settings screenshot was inspected. Game detection/interruption used synthetic processes and generated footage; provider tests remained mocked. Actual game FPS and installed-app usability remain owner checks.

@@ -13,6 +13,7 @@ partial class Studio:Form {
 
  class FolderSettings {
  public string Clips=@"C:\Medal\Clips",Exports=Path.Combine(home,"Exports");
+ public string GameProcesses="VALORANT-Win64-Shipping.exe; VALORANT.exe; RocketLeague.exe";
  public static string FilePath {get{return Path.Combine(home,"Folders.json");}}
  public static string Absolute(string path){
  if(String.IsNullOrWhiteSpace(path)||!Path.IsPathRooted(path)||(!path.StartsWith(@"\\")&&(path.Length<3||path[1]!=':'||path[2]!='\\')))throw new IOException("Choose a full folder path, such as C:\\Medal\\Clips.");
@@ -25,11 +26,11 @@ partial class Studio:Form {
  public static FolderSettings Load(){
  if(!File.Exists(FilePath))return new FolderSettings();
  try{var value=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<FolderSettings>(File.ReadAllText(FilePath));
- if(value==null)throw new Exception("Empty settings.");value.Clips=Absolute(value.Clips);value.Exports=Absolute(value.Exports);CheckSeparate(value.Clips,value.Exports);return value;
+ if(value==null)throw new Exception("Empty settings.");value.Clips=Absolute(value.Clips);value.Exports=Absolute(value.Exports);CheckSeparate(value.Clips,value.Exports);ParseGameProcesses(value.GameProcesses);return value;
  }catch(Exception ex){throw new IOException("Cannot read folder settings. Open Settings to choose your folders again. "+ex.Message);}
  }
  public void Validate(){
- Clips=Absolute(Clips);Exports=Absolute(Exports);CheckSeparate(Clips,Exports);
+ Clips=Absolute(Clips);Exports=Absolute(Exports);CheckSeparate(Clips,Exports);ParseGameProcesses(GameProcesses);
  if(!Directory.Exists(Clips))throw new IOException("Clips folder unavailable. Connect the drive or choose an existing recordings folder.");
  try{Directory.GetFiles(Clips);Directory.GetDirectories(Clips);}catch(Exception ex){throw new IOException("Cannot read the clips folder. Check its permissions. "+ex.Message);}
  try{Directory.CreateDirectory(Exports);string probe=Path.Combine(Exports,Guid.NewGuid()+".tmp");using(File.Create(probe)){}File.Delete(probe);}
@@ -64,7 +65,7 @@ partial class Studio:Form {
  try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
  if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
  FolderSettings settings;try{settings=FolderSettings.Load();}catch{settings=new FolderSettings();}
- using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,290),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)}){
+ using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,405),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)}){
  var clips=new TextBox(){Text=settings.Clips,Left=18,Top=46,Width=480};
  var exports=new TextBox(){Text=settings.Exports,Left=18,Top=116,Width=480};
  dialog.Controls.Add(new Label(){Text="Clips folder",Left=18,Top=18,Width=400});
@@ -72,14 +73,38 @@ partial class Studio:Form {
  dialog.Controls.Add(clips);dialog.Controls.Add(exports);
  foreach(var box in new[]{clips,exports}){var target=box;var browse=new Button(){Text="Browse",Left=510,Top=box.Top-2,Width=90};browse.Click+=(o,e)=>{using(var picker=new FolderBrowserDialog(){SelectedPath=target.Text})if(picker.ShowDialog(dialog)==DialogResult.OK)target.Text=picker.SelectedPath;};dialog.Controls.Add(browse);}
  dialog.Controls.Add(new Label(){Text="Applies to this app folder's editor, publisher and Auto Export. Existing videos stay where they are. On first use of a new clips folder, Auto Export ignores existing recordings.",Left=18,Top=154,Width=580,Height=62});
- var save=new Button(){Text="Save",Left=402,Top=240,Width=94};
- var cancel=new Button(){Text="Cancel",Left=506,Top=240,Width=94,DialogResult=DialogResult.Cancel};
- save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check folders");}};
+ dialog.Controls.Add(new Label{Text="Auto Export waits for these games to close (.exe names separated by ;)",Left=18,Top=221,Width=580,Height=24});
+ var games=new TextBox{Text=settings.GameProcesses,Left=18,Top=249,Width=580,Height=48,Multiline=true,ScrollBars=ScrollBars.Vertical,AccessibleName="Game executable names"};dialog.Controls.Add(games);
+ dialog.Controls.Add(new Label{Text="Use the game names from Task Manager > Details. Minimized games still count. Add other games here; avoid launchers such as Steam or Riot Client.",Left=18,Top=306,Width=580,Height=44});
+ var save=new Button(){Text="Save",Left=402,Top=360,Width=94};
+ var cancel=new Button(){Text="Cancel",Left=506,Top=360,Width=94,DialogResult=DialogResult.Cancel};
+ save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
  dialog.Controls.Add(save);dialog.Controls.Add(cancel);dialog.AcceptButton=save;dialog.CancelButton=cancel;
  return dialog.ShowDialog(owner)==DialogResult.OK;
  }
  }finally{if(held)guard.ReleaseMutex();}
  }}
+
+ static string[] ParseGameProcesses(string value){
+ var names=(value??"").Split(new[]{';',',','\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length>0).Select(x=>x.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?x.Substring(0,x.Length-4):x).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+ if(names.Length==0||names.Length>64||names.Any(x=>x.Length==0||x.Length>150||x=="."||x==".."||x.Any(c=>!(Char.IsLetterOrDigit(c)||c==' '||c=='_'||c=='-'||c=='.'))))throw new IOException("Enter game executable names, such as RocketLeague.exe, separated by semicolons. Use names only, without paths or wildcards.");
+ return names;
+ }
+ static Func<string,bool> gameProcessRunning=name=>{var processes=Process.GetProcessesByName(name);try{return processes.Length>0;}finally{foreach(var process in processes)process.Dispose();}};
+ static string RunningGameReason(){foreach(string name in ParseGameProcesses(FolderSettings.Load().GameProcesses))if(gameProcessRunning(name))return "Waiting for game to close: "+name+".exe";return "";}
+ [ThreadStatic] static AutoRenderGuard autoRenderGuard;
+ // Applies only to the watcher thread. Manual renders and previews never register here.
+ class AutoRenderGuard:IDisposable {
+ readonly object gate=new object();readonly Func<string> check;readonly System.Collections.Generic.List<Process> children=new System.Collections.Generic.List<Process>();readonly System.Threading.Timer timer;bool disposed;string reason="";
+ public string Reason{get{lock(gate)return reason;}}
+ public AutoRenderGuard(Func<string> test){check=test;autoRenderGuard=this;timer=new System.Threading.Timer(o=>{lock(gate){if(!disposed)Inspect();}},null,1000,1000);}
+ void Inspect(){if(reason.Length==0)try{reason=check();}catch{reason="Waiting: cannot check running games.";}if(reason.Length>0)foreach(var child in children)try{if(!child.HasExited)child.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}
+ void Check(){Inspect();if(reason.Length>0)throw new OperationCanceledException(reason);}
+ public void Start(Process child){lock(gate){Check();child.Start();children.Add(child);}}
+ public void Commit(Action commit){lock(gate){Check();commit();}}
+ public void Dispose(){lock(gate){disposed=true;timer.Dispose();children.Clear();}autoRenderGuard=null;}
+ }
+ static void CommitRender(string source,string destination){if(autoRenderGuard==null)File.Move(source,destination);else autoRenderGuard.Commit(()=>File.Move(source,destination));}
 
  static string[] labels={"Valorant - Square","Rocket League - Tall (4x5)"};
  static string FriendlyName(string input,int n){
@@ -148,10 +173,18 @@ partial class Studio:Form {
  readonly string sourceDir,destination,state,ledger;
  readonly System.Collections.Generic.List<GameRule> customRules;
  readonly System.Collections.Generic.HashSet<string> done=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
- class Pending{public DateTime ready;public int attempts;}
+ class Pending{public DateTime ready;public int attempts;public string retryError="";}
  readonly System.Collections.Generic.Dictionary<string,Pending> pending=new System.Collections.Generic.Dictionary<string,Pending>(StringComparer.OrdinalIgnoreCase);
  public volatile bool paused,quit;
  public Action<string,string> report=(s,d)=>{};
+ public Func<string> gameWait=RunningGameReason;
+ readonly object gameGate=new object();DateTime resumeAfter;string waitStatus="";
+ string GameWait(){lock(gameGate){string reason;try{reason=gameWait();}catch(Exception ex){reason="Waiting: cannot check running games. Check Settings. "+ex.Message;}if(reason.Length>0){resumeAfter=DateTime.UtcNow.AddSeconds(10);return reason;}return DateTime.UtcNow<resumeAfter?"Waiting 10 seconds after the game closes":"";}}
+ void WaitForGames(FileInfo[] clips,string reason){
+ waitStatus=reason;
+ foreach(var f in clips){string key=Key(f);Pending item;if(pending.TryGetValue(key,out item)&&!done.Contains(key))Track(key,f.FullName,"Waiting",0,"",reason,item.attempts>0?item.ready:default(DateTime),item.attempts);}
+ SaveActivity(reason,true);report(reason,"");
+ }
  readonly ActivitySnapshot activity;
  DateTime lastWrite;
  string activityError="";
@@ -206,6 +239,7 @@ partial class Studio:Form {
  }
  public void Scan(){
  if(quit||paused)return;
+ waitStatus="";
  var clips=Clips();
  var seen=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
  foreach(var f in clips){
@@ -215,12 +249,17 @@ partial class Studio:Form {
  }
  foreach(string stale in pending.Keys.Where(k=>!seen.Contains(k)).ToArray()){pending.Remove(stale);activity.Items.RemoveAll(x=>x.Key==stale);}
  SaveActivity(paused?"Paused":"Watching for new clips",true);
+ string waiting=GameWait();if(waiting.Length>0){WaitForGames(clips,waiting);return;}
  foreach(var f in clips){
  if(quit||paused)return;
  string k=Key(f);Pending item;
- if(!pending.TryGetValue(k,out item)||item.ready>DateTime.UtcNow||done.Contains(k))continue;
+ if(!pending.TryGetValue(k,out item)||done.Contains(k))continue;
+ if(item.ready>DateTime.UtcNow){Track(k,f.FullName,item.attempts>0?"Failed":"Waiting",0,"",item.attempts>0?item.retryError:"Waiting for the recording to finish.",item.attempts>0?item.ready:default(DateTime),item.attempts);continue;}
+ waiting=GameWait();if(waiting.Length>0){WaitForGames(clips,waiting);return;}
  string path=f.FullName;int n=GameLayout(path);
+ AutoRenderGuard renderGuard=null;
  try{
+ using(renderGuard=new AutoRenderGuard(GameWait)){
  Track(k,path,"Exporting",0,"","",default(DateTime),item.attempts+1);
  using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
  if(Key(new FileInfo(path))!=k)continue;
@@ -236,10 +275,13 @@ partial class Studio:Form {
  Track(k,path,"Completed",100,output,"",default(DateTime),item.attempts+1);
  Log("Saved "+output);report("Saved",Path.GetFileName(output));
  }
+ }
  }catch(Exception ex){
+ if(renderGuard!=null&&renderGuard.Reason.Length>0){WaitForGames(clips,renderGuard.Reason);return;}
  item.attempts++;
  item.ready=DateTime.UtcNow.AddSeconds(Math.Min(900,10*Math.Pow(2,Math.Min(item.attempts-1,7))));
- Track(k,path,"Failed",0,"","Automatic retry scheduled. "+ex.Message,item.ready,item.attempts);
+ item.retryError="Automatic retry scheduled. "+ex.Message;
+ Track(k,path,"Failed",0,"",item.retryError,item.ready,item.attempts);
  if(item.attempts==1||item.attempts==4||item.attempts%12==0)Log("Will retry "+f.Name+" | "+ex.Message);
  if(item.attempts==4)report("Retrying later",f.Name);
  }
@@ -248,7 +290,7 @@ partial class Studio:Form {
  public void Loop(){
  Log("Auto export started");
  while(!quit){
- try{Scan();string status=paused?"Paused":pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status,"");}
+ try{Scan();string status=paused?"Paused":waitStatus.Length>0?waitStatus:pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status,"");}
  catch(Exception ex){Log(ex.Message);SaveActivity("Check clips folder: "+ex.Message,true);report("Check the clips folder","");System.Threading.Thread.Sleep(15000);}
  System.Threading.Thread.Sleep(2500);
  }
@@ -310,7 +352,7 @@ icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(expor
  static string Preset(int n){return Path.Combine(home,n==0?"Valorant":"Rocket League",names[n]+".txt");}
  static int[] Read(int n){return File.Exists(Preset(n))?File.ReadAllLines(Preset(n)).Select(l=>int.Parse(l.Split('=')[1])).ToArray():Default(n);}
  static Process Run(string exe,string args){
- EnsureTools();var p=new Process();p.StartInfo=new ProcessStartInfo(Path.Combine(bin,exe+".exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};p.Start();return p;}
+ EnsureTools();var p=new Process();p.StartInfo=new ProcessStartInfo(Path.Combine(bin,exe+".exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};try{if(autoRenderGuard==null)p.Start();else autoRenderGuard.Start(p);return p;}catch{p.Dispose();throw;}}
  static string Probe(string f,string what){
  using(var p=Run("ffprobe","-v error "+what+" -of csv=p=0 "+Q(f))){string a=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();if(p.ExitCode!=0)throw new Exception("Cannot open video. "+p.StandardError.ReadToEnd());return a;}}
  static string Input(string f,double start,double duration){return "-hide_banner -nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+(duration>0?" -t "+duration.ToString("0.###",CultureInfo.InvariantCulture):"")+" -i "+Q(f)+" ";}
@@ -356,11 +398,11 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  foreach(string codec in still?new[]{"png"}:gpu?new[]{"h264_amf -quality quality -rc vbr_peak","h264_nvenc","h264_qsv","libx264 -preset veryfast"}:new[]{"libx264 -preset veryfast"}){
  string output=still?"-frames:v 1 -an -update 1 ":"-t "+duration.ToString("0.######",CultureInfo.InvariantCulture)+" -map 0:a:0? -af volume=-2dB,alimiter=limit=0.84:level=false:latency=1 -c:a aac -ar 48000 -b:a 256k -c:v "+codec+" -b:v 18000k -maxrate 20000k -bufsize 36000k -g 120 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart ";
  string scratch=Path.Combine(Path.GetDirectoryName(dest),Guid.NewGuid()+Path.GetExtension(dest));
- using(var p=Run("ffmpeg7",args+output+Q(scratch))){
+ try{using(var p=Run("ffmpeg7",args+output+Q(scratch))){
  var err=p.StandardError.ReadToEndAsync();string line;while((line=p.StandardOutput.ReadLine())!=null){long t;if(line.StartsWith("out_time_us=")&&long.TryParse(line.Substring(12),out t))progress((int)Math.Max(0,Math.Min(99,(auto?28:0)+(auto?72:100)*t/(1000000.0*duration))));}
- p.WaitForExit();if(p.ExitCode==0&&File.Exists(scratch)&&new FileInfo(scratch).Length>0){File.Move(scratch,dest);progress(100);return codec;}
+ p.WaitForExit();if(p.ExitCode==0&&File.Exists(scratch)&&new FileInfo(scratch).Length>0){CommitRender(scratch,dest);progress(100);return codec;}
  error=err.Result;if(File.Exists(scratch))File.Delete(scratch);
- }}
+ }}finally{if(File.Exists(scratch))File.Delete(scratch);}}
  throw new Exception(error);
  }finally{if(File.Exists(tmp))File.Delete(tmp);if(File.Exists(tmp+".cmds"))File.Delete(tmp+".cmds");}
  }

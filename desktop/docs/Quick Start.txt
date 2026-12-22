@@ -1,6 +1,7 @@
 VERTICAL STUDIO   /   QUICK START
 
 Start AutoExport.exe once before saving new Medal clips. The editor and watcher share settings saved beside their executables.
+Auto Export queues clips while Valorant or Rocket League is running, then exports after the games close and a short cooldown passes. Reopening a listed game stops an unfinished automatic render and queues it to restart later. Auto Export activity shows the waiting reason. Add other games' executable names in Settings; manual exports remain available while playing.
 
 Valorant - Square (178%) goes to Exports\Valorant
 Rocket League - Tall (222%) goes to Exports\Rocket League

@@ -274,6 +274,7 @@ class LayoutTests {
  Console.WriteLine("Unified workspace passed: single-window startup, controls, sizing, import recovery, save, inline exact preview, trimmed export, batch routing/cancellation and preserved editing state.");
  }
  [STAThread] static void Main(string[] args){
+ typeof(Studio).GetField("gameProcessRunning",stat).SetValue(null,new Func<string,bool>(name=>false));
  typeof(Studio).GetField("previewMuted",stat).SetValue(null,true);
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}

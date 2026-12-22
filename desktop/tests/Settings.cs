@@ -16,6 +16,7 @@ class SettingsQA {
  Check((string)clips.GetValue(value)==@"C:\Medal\Clips","Default clips");
  Check((string)exports.GetValue(value)==Path.Combine(root,"Exports"),"Default exports");
  Check((string)state.Invoke(value,null)==Path.Combine(root,"Auto Export"),"Legacy ledger retained");
+ Check(((string)type.GetField("GameProcesses").GetValue(value)).Contains("RocketLeague.exe"),"Default game processes missing");
  string source=Path.Combine(root,"Recordings"),output=Path.Combine(root,"Finished");
  Directory.CreateDirectory(source);clips.SetValue(value,source);exports.SetValue(value,output);
  save.Invoke(value,null);value=load.Invoke(null,null);

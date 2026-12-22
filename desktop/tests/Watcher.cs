@@ -12,6 +12,7 @@ static void Check(bool condition,string message){if(!condition)throw new Excepti
 static void Main(string[] a){
 var studio=Assembly.LoadFrom(a[0]).GetType("Studio");
 var flags=BindingFlags.NonPublic|BindingFlags.Static;
+studio.GetField("gameProcessRunning",flags).SetValue(null,new Func<string,bool>(name=>false));
 studio.GetField("bin",flags).SetValue(null,a[1]);studio.GetField("home",flags).SetValue(null,a[2]);
 var q=studio.GetNestedType("AutoQueue",BindingFlags.NonPublic);
 object[] paths={a[3]+@"\Clips",a[3]+@"\Exports",a[3]+@"\Auto Export"};

@@ -4,6 +4,8 @@ Vertical Studio is a Windows desktop app for turning landscape Medal clips into 
 
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 
+**Auto Export waits until your games are closed.** Valorant and Rocket League are recognized by default, including minimized games. Clips remain queued while any listed game is running, then export after a short cooldown. If you reopen a game during an automatic export, its unfinished render stops and restarts from the beginning later. Settings lets you add other games' executable names from Task Manager. Manual exports remain under your control.
+
 Open **Auto Export activity** in the editor or **View activity** in the tray menu to see waiting, exporting, completed and failed clips. The view refreshes automatically and shows progress, retry times, failure details and saved-file locations. It keeps up to 200 recent historical entries plus the current queue. History starts with this update, and opening the view does not start Auto Export.
 
 [Developer and AI handoff](desktop/HANDOFF.md) · [Code map and maintenance rules](AGENTS.md) · [Website](https://heyjessegg.github.io/vertical-studio/)
@@ -70,6 +72,8 @@ From the repository root in PowerShell, run
 ```
 
 Open **Settings** in the editor to choose clips and export folders. Defaults remain `C:\Medal\Clips` and `Exports` beside the app. Settings apply to the editor, publisher and Auto Export in this installation. Quit Auto Export after its current clip before saving settings, then restart it. Existing exports stay in place. A newly selected clips folder is seeded on its first watcher start, so recordings already there are ignored. Returning to a previously used folder resumes its ledger.
+
+Settings also lists the game executable names that pause Auto Export. Defaults are `VALORANT-Win64-Shipping.exe`, `VALORANT.exe` and `RocketLeague.exe`. Add other names separated by semicolons; use Task Manager's **Details** tab, without paths or wildcards. Leave launchers out so Steam or Riot Client can stay open. All queued games wait while any listed game runs. Auto Export activity explains the waiting reason; a process-check error also keeps clips queued. Detection checks about once per second during rendering and about every 2.5 seconds while waiting, with an approximately ten-second cooldown after game activity.
 
 The build leaves the watcher disabled. To enable local automation, create or use the Medal clips folder, run `desktop\out\AutoExport.exe` and choose the startup option in the tray if wanted. Keep the app folder in its final location before enabling startup. For a working installation, copy the whole output folder to its own writable location. Rebuilding replaces bundled presets in `out`. Back up custom settings before upgrading.
 

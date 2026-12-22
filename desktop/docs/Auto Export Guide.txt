@@ -1,12 +1,13 @@
 VERTICAL STUDIO  /  AUTO EXPORT
 
 Start AutoExport.exe, then save a new clip in Medal. There is no need to open Vertical Studio or drag anything.
+Clips queue while a listed game is open, including when minimized. Auto Export starts after all listed games close and a short cooldown passes. This protects gameplay resources; it does not depend on which game produced each queued clip.
 Auto Export watches the clips folder selected in Settings, default C:\Medal\Clips, for Valorant and Rocket League MP4, MOV, MKV and WebM recordings. Keep the game name in the file or its folder. It expects 16:9 landscape videos. Other games require a saved custom preset assignment, described below.
 
 Find your videos in the configured export folder, default Exports beside AutoExport.exe, in the Valorant or Rocket League folder.
 The name shows the game, recording date, local time and layout. A number in brackets keeps clips from the same minute separate. If the Medal timestamp is unavailable, the app uses the file's last modified time.
 
-Valorant uses Square (178%). Rocket League uses Tall (222%, 4:5). To change either original preset, select it in VerticalStudio.exe, open Layout designer, then Quick preset settings; adjust and Save. The background app reads those settings for the next clip. Automatic exports always use the entire recording and the configured export folder. For a shorter highlight use the editor's trim controls manually.
+Valorant uses Square (178%). Rocket League uses Tall (222%, 4:5). To change either original preset, select it in VerticalStudio.exe, then Quick preset settings; adjust and Save. The background app reads those settings for the next clip. Automatic exports always use the entire recording and the configured export folder. For a shorter highlight use the editor's trim controls manually.
 
 Look for the Vertical Studio icon near the Windows clock. You may need to click the arrow to see it.
 Double-click the icon to open your finished videos. Right-click to open either game folder or check progress, activity history, pause and startup controls.
@@ -14,6 +15,14 @@ Pause waits for the current video to finish. Resume catches up on any new clips.
 To turn off automatic exports, uncheck Start when I sign in and click Quit after this clip. To start again, open AutoExport.exe in the same folder as VerticalStudio.exe and turn startup back on.
 
 The watcher waits for a stable file before starting and retries busy files. Clips are rendered one at a time. Keep Medal installed and leave the Auto Export folder in place. Processed.txt records which files have been handled. If you delete a finished video and want it again, export manually. No videos are posted.
+
+WAIT UNTIL GAMES CLOSE
+
+Settings lists the game executable names to wait for. Defaults are VALORANT-Win64-Shipping.exe, VALORANT.exe and RocketLeague.exe. Existing installations receive these defaults without rewriting saved settings. For other games, add the exact name shown under Task Manager > Details, separated by semicolons. Names may include .exe; do not enter paths or wildcards. Leave Steam, Riot Client and other launchers out unless you also want to wait for them to close. Quit Auto Export before saving Settings, then restart it.
+
+While any listed game runs, all automatic clips stay Waiting. After game activity stops there is an approximately ten-second cooldown. Closing the editor does not count as closing a game. If a game reopens during export, only Auto Export's own video-tool processes are stopped; the source remains intact and the unfinished job restarts from the beginning after the game closes. A deferred job is not marked completed or counted as an export failure. Finished exports are kept and are not repeated.
+
+Game detection polls about once per second during rendering and every 2.5 seconds while waiting, so interruption is not instantaneous. If Windows cannot report running games, clips remain queued with guidance. This feature recognizes configured executable names, not every possible game automatically. Manual editor and batch exports still run when you explicitly request them.
 
 To change folders, choose Quit after this clip and wait for the tray icon to close. Open Settings in Vertical Studio, save the folders, then start AutoExport.exe again. Existing videos stay in their original folders. The first start for a new clips folder ignores recordings already present. Returning to a previously used clips folder resumes its ledger. Changing only the export folder keeps duplicate protection.
 
@@ -23,7 +32,7 @@ Startup checks report unavailable clips folders, unwritable exports and missing 
 
 ACTIVITY VIEW
 
-Click Auto Export activity in the editor, or View activity in the tray menu. The window refreshes automatically. Waiting means the file is settling or queued behind another clip. Exporting shows progress. Completed includes the saved-file location. Failed includes the error, attempt count and next automatic retry time. Select a row for details, then Show export to find a completed file. Open text log keeps the older detailed log available.
+Click Auto Export activity in the editor, or View activity in the tray menu. The window refreshes automatically. Waiting means the file is settling, queued behind another clip, or waiting for a game to close. The header and selected row explain which process is keeping exports waiting or whether the cooldown is active. Exporting shows progress. Completed includes the saved-file location. Failed includes the error, attempt count and next automatic retry time. Select a row for details, then Show export to find a completed file. Open text log keeps the older detailed log available.
 
 Pause takes effect after the current clip. The activity header shows the last reported watcher state and update time. A warning appears after 30 seconds without an update, which can mean the watcher stopped or is busy. Opening or closing this view does not start or stop Auto Export.
 

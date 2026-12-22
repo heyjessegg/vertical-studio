@@ -9,7 +9,7 @@ try {
     foreach ($folder in 'Clips\Valorant','Clips\Rocket League','Exports','Auto Export') {
         New-Item -ItemType Directory -Force (Join-Path $run $folder) | Out-Null
     }
-    foreach ($test in 'Watcher','Publishing','Recovery','Settings','Reference','Activity','VisualRegression') {
+    foreach ($test in 'Watcher','GameGate','Publishing','Recovery','Settings','Reference','Activity','VisualRegression') {
         & $cc /nologo /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$run\$test.exe" "tests\$test.cs"
         if ($LASTEXITCODE) {throw "Compile failed for $test"}
     }
@@ -27,6 +27,8 @@ try {
     . .\tests\layouts.ps1
     & "$run\Watcher.exe" "$PSScriptRoot\out\AutoExport.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Watcher test failed'}
+    & "$run\GameGate.exe" "$PSScriptRoot\out\AutoExport.exe" $run "$run\fixture.mp4"
+    if ($LASTEXITCODE) {throw 'Game-aware Auto Export checks failed'}
     foreach ($game in 'Valorant','Rocket League') {
         $video = Get-ChildItem "$run\Exports\$game" -Filter *.mp4
         $format = & "$bin\ffprobe.exe" -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 $video.FullName

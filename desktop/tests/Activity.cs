@@ -31,6 +31,7 @@ class ActivityQA {
  save(DateTime.UtcNow.AddMinutes(-2));refresh();Check(summary.Text.Contains("No recent update"),"Stopped/stale warning missing");
  File.WriteAllText(path,"invalid JSON");refresh();Check(summary.Text.StartsWith("Cannot refresh")&&grid.Rows.Count==4,"Read failure lost last known rows");
  save(DateTime.UtcNow);refresh();Check(summary.Text.StartsWith("Paused"),"Read failure did not recover");
+ File.WriteAllText(path,new JavaScriptSerializer().Serialize(new{Status="Waiting for game to close: SyntheticGame.exe",Updated=DateTime.UtcNow,Items=new[]{new{Key="game-wait",Source="clip.mp4",Status="Waiting",Output="",Error="Waiting for game to close: SyntheticGame.exe",Progress=0,Attempts=0,Updated=DateTime.UtcNow,Retry=default(DateTime)}}}));refresh();grid.Rows[0].Selected=true;Check(summary.Text.Contains("Waiting for game")&&details.Text.Contains("SyntheticGame.exe")&&(string)grid.Rows[0].Cells[1].Value=="Waiting","Game-wait explanation missing");
  File.WriteAllText(path,new JavaScriptSerializer().Serialize(new{Status="Watching",Updated=DateTime.UtcNow,Items=Enumerable.Repeat(items[2],100).ToArray()}));
  refresh();grid.FirstDisplayedScrollingRowIndex=50;refresh();Check(grid.FirstDisplayedScrollingRowIndex==50,"Refresh reset history scrolling");
  Check(!File.Exists(Path.Combine(root,"Processed.txt")),"Viewer changed queue ledger");
