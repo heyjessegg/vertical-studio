@@ -148,3 +148,9 @@ This is per clip, never Auto Export or a multi-clip bulk action. One platform fa
 The owner requested that closing the desktop window minimize to the system tray, with full exit available from the tray or Task Manager. This supersedes the earlier X/Exit app behavior: the main editor X and Alt+F4 now hide the existing window, stop preview playback and retain the clip, trim and unsaved layout in memory while Auto Export continues. Removed the desktop Exit app button; Exit Vertical Studio remains in the tray. Reopening the shortcut or double-clicking the tray icon restores the same session.
 
 Explicit tray exit and updater --shutdown still perform the existing unsaved-work/busy-publication checks and wait for the current automatic export. The hide behavior applies only to user closing of the hosted main editor; secondary dialogs retain their close behavior. Forced termination in Task Manager remains an operating-system action, not a save/quit workflow.
+
+## Startup preference and YouTube defaults · 2026-12-23
+
+The owner explicitly opted into Windows sign-in startup, hidden in the tray with Auto Export running. The existing Startup shortcut targets the configured installation with --background; keep it enabled across deployments. This is a local preference, not automatic startup installation for other users. Games still pause automatic rendering. Windows startup occurs after sign-in, not before login.
+
+At the owner's request, YouTube Edit and Share now defaults to Public and Not made for kids on opening and each clip selection. The creator can override either before the explicit review. This supersedes the earlier private/unspecified audience defaults; existing posts are unchanged and scheduling still requires choosing Private. Both individual and combined publication use the same controls.

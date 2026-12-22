@@ -1,4 +1,4 @@
-﻿VERTICAL STUDIO   /   PUBLISH CLIPS
+VERTICAL STUDIO   /   PUBLISH CLIPS
 
 Start here
 Open Vertical Studio from your desktop and choose Publish clips. The window reads the finished videos in your Exports folder, including its game folders. Refresh after Auto Export finishes. Add clips also accepts other finished MP4s. Manual additions are displayed for this session. Use Add clips to bring an external file back later.
@@ -40,7 +40,7 @@ YouTube
 1. In https://console.cloud.google.com/ select or create a project, enable YouTube Data API v3, configure Google Auth Platform and add your own Google account as a test user if the app is in testing.
 2. Under Clients create an OAuth client of type Desktop app. Download its JSON file. Do not use a service account or web client.
 3. Publish clips > Accounts > YouTube > Choose client JSON. Sign in to the channel you want in your browser. The app requests upload and read-only channel access. Check the channel shown after login.
-4. Choose your title, visibility and whether the upload is made for kids. Visibility starts private. Review YouTube shows the channel and video. Choose Private to enable optional scheduled public release. Choose a future time in your Windows time zone, with ample time for uploading and processing. Confirm only when ready. Check YouTube Studio for processing, visibility, restrictions and Shorts eligibility.
+4. Choose your title, visibility and whether the upload is made for kids. Each selected clip starts with Public visibility and Not made for kids. Change either before review when needed; these defaults do not alter existing uploads. Review YouTube shows the channel and video. Choose Private to enable optional scheduled public release. Choose a future time in your Windows time zone, with ample time for uploading and processing. Confirm only when ready. Check YouTube Studio for processing, visibility, restrictions and Shorts eligibility.
 https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
 https://developers.google.com/identity/protocols/oauth2/native-app
 

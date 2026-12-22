@@ -271,3 +271,9 @@ LayoutDesigner.ConnectApp now accepts hide/toggle callbacks and stores hideToTra
 AppHost.cs verifies X with unsaved layout state, restoration of the same instance, X during synthetic busy editing, absence of the desktop exit button, and existing busy/worker shutdown protections. No real Task Manager termination or Windows sign-out is performed by the fixture.
 
 Verification: the targeted AppHost fixture and desktop/deploy.ps1 Windows build/full offline/deployment suite passed. All 15 installed program files were hash-verified; 13 audited user files were unchanged before background restart. One current recovery backup remains. Task Manager termination and Windows sign-out were not exercised.
+
+## Sign-in startup and YouTube defaults · 2026-12-23
+
+The existing per-user Startup shortcut launches the installed VerticalStudio.exe with --background. The owner opted in; builds and tests must still avoid enabling startup in development checkouts. Publishing initializes and resets privacy/audience on SelectClip to Public / Not made for kids. Explicit overrides and private scheduling remain available. PublishAll checks initial/selection defaults, the mocked YouTube request body, cancel and explicit overrides.
+
+Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment fixtures. The new default/request-body and explicit-override checks passed; the first fixture attempt placed its override check after intentionally changing the clip identity, and was corrected to run before that invalidation. All 15 installed program files matched the build and all 12 audited local files remained unchanged before background restart. The existing sign-in shortcut targets the installed executable with --background and has no disabled StartupApproved override. No reboot/sign-out or live upload was performed.

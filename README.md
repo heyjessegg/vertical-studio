@@ -27,7 +27,7 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 | --- | --- | --- |
 | Local master | 1080 × 1920, 60 fps | Editor, batch or tray watcher. Originals remain in place. |
 | Instagram Reels | 720 × 1280, 30 fps, 3 Mbps video cap | **Publish Reel now** uploads once. The app checks once a minute for up to five minutes and publishes when ready. Pending uploads can be checked later. |
-| YouTube | 1080 × 1920, 60 fps | Review title, description, audience and visibility. Private uploads can have a scheduled public release. |
+| YouTube | 1080 × 1920, 60 fps | New clip selections default to Public and Not made for kids; review and change these when needed. Private uploads can have a scheduled public release. |
 | TikTok Studio | 1080 × 1920, 60 fps | **Upload to TikTok Studio** starts sending the selected file in the app's TikTok window. The window attempts to fill the description. The creator clicks **Post** on TikTok. |
 | TikTok inbox | 1080 × 1920, 60 fps | Optional API upload sends a draft. Finish in TikTok. |
 
@@ -79,7 +79,7 @@ Open **Settings** in the editor to choose clips and export folders. Defaults rem
 
 Settings also lists the game executable names that pause Auto Export. Defaults are `VALORANT-Win64-Shipping.exe`, `VALORANT.exe` and `RocketLeague.exe`. Add other names separated by semicolons; use Task Manager's **Details** tab, without paths or wildcards. Leave launchers out so Steam or Riot Client can stay open. All queued games wait while any listed game runs. Auto Export activity explains the waiting reason; a process-check error also keeps clips queued. Detection checks about once per second during rendering and about every 2.5 seconds while waiting, with an approximately ten-second cooldown after game activity.
 
-The build does not launch the app or enable Windows startup. Normal app launch starts local automation; `--background` starts with the editor hidden. **Start when I sign in** in the tray controls startup. Keep the app folder in its final location before enabling it. Copy the whole output folder for a working installation: the single application executable still needs its WebView2 libraries and other bundled files. Rebuilding replaces bundled presets in `out`; back up custom settings before upgrading. WebView2 and FFmpeg may create runtime subprocesses, but no separate Vertical Studio helper needs launching or closing.
+The build does not launch the app or enable Windows startup. Normal app launch starts local automation; `--background` starts with the editor hidden. **Start when I sign in** in the tray controls startup. When enabled, Windows starts the installed app hidden in the tray after you sign in, with Auto Export running and still waiting for games to close. Keep the app folder in its final location before enabling it. Copy the whole output folder for a working installation: the single application executable still needs its WebView2 libraries and other bundled files. Rebuilding replaces bundled presets in `out`; back up custom settings before upgrading. WebView2 and FFmpeg may create runtime subprocesses, but no separate Vertical Studio helper needs launching or closing.
 
 For subsequent updates to an existing installation, configure its path locally using `verticalstudio.deploypath` as described in [SYNC.md](SYNC.md), then run `desktop\deploy.ps1`. It builds, tests, backs up and verifies program updates while keeping installed presets, recordings and history.
 

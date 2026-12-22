@@ -503,7 +503,7 @@ class Publish:Form{
  if(loading||grid.CurrentRow==null||busy)return;int version=++seq;
  try{
  SaveDraft();file=(string)grid.CurrentRow.Tag;key=Id(file);current=LoadPost(file);
- int first=Array.IndexOf(current.selected,true);loading=true;platform.SelectedIndex=first<0?0:first;privacy.SelectedIndex=0;audience.SelectedIndex=0;loading=false;RefreshPage();
+ int first=Array.IndexOf(current.selected,true);loading=true;platform.SelectedIndex=first<0?0:first;privacy.SelectedIndex=2;audience.SelectedIndex=1;loading=false;RefreshPage();
  if(preview.Image!=null){preview.Image.Dispose();preview.Image=null;}
  clipInfo.Text=current.game+"   /   "+Math.Round(new FileInfo(file).Length/1048576.0)+" MB";
  status.Text="Saved locally. Only a confirmed upload sends a video.";
@@ -888,6 +888,7 @@ class Publish:Form{
  B(this,"Copy title",743,367,121,()=>CopyText(title.Text));B(this,"Copy caption",871,367,129,()=>CopyText(body.Text));mark=B(this,"Mark posted",1007,367,135,Mark);
  Options(this,privacy,new[]{"Private","Unlisted","Public"},743,417,126);
  Options(this,audience,new[]{"YouTube audience","Not made for kids","Made for kids"},879,417,263);
+ privacy.SelectedIndex=2;audience.SelectedIndex=1;
  postState=L(this,"",743,453,399,47,true);how=L(this,"",743,503,399,68);
  recover=B(this,"Check saved upload",743,583,399,Recover);recover.Visible=false;
  web=B(this,"Open website",743,625,166,SecondaryAction);send=B(this,"Review",919,625,223,MainAction,true);
