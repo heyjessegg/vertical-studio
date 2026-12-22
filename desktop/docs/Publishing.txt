@@ -70,3 +70,6 @@ If a transfer times out, check the platform before retrying. Transfers are not r
 ONE APPLICATION
 
 TikTok Studio opens as a window inside Vertical Studio; there is no separate TikTokStudio.exe to launch or close for updates. Your existing local browser profile is retained. Review the account, video, audience and caption before explicitly clicking Post. Closing a TikTok window with a selected upload asks for confirmation. Exit app respects busy publishing and close prompts before stopping Auto Export and exiting.
+
+If Description shows the video filename
+The app replaces a recognized filename using native Select All and text input, then verifies the caption. If a page change prevents verification, use Copy caption, click inside Description, press Ctrl+A and paste. Review the final text before Post. Do not reopen the uploader just to change a caption, since that can send the file again.

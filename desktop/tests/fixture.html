@@ -3,11 +3,19 @@
 <div class="caption" hidden><div contenteditable="true"></div></div>
 <button onclick="window.sent++">Post</button>
 <script>
-window.sent=0;
+window.sent=0;window.nativeSelection=false;window.nativeInsert=false;
 document.querySelector("input").onchange = event => {
   const editor = document.querySelector("[contenteditable]");
   editor.parentElement.hidden = false;
   editor.innerText = event.target.files[0].name.replace(/\.mp4$/i, "");
+  // Model a controlled editor that does not retain selection changed only through DOM Range.
+  editor.onkeydown = e => {
+    if(e.ctrlKey && e.key.toLowerCase()==="a") window.nativeSelection=e.isTrusted;
+    if(e.key==="Backspace" && !window.nativeSelection){
+      const selection=window.getSelection();selection.selectAllChildren(editor);selection.collapseToEnd();
+    }
+  };
+  editor.onbeforeinput = e => {if(e.inputType==="insertText" && e.isTrusted)window.nativeInsert=true;};
   editor.onpaste = e => {
     e.preventDefault();
     editor.innerText += e.clipboardData.getData("text/plain");

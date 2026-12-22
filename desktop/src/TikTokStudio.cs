@@ -114,7 +114,7 @@ class StudioWindow:Form {
  e.dataset.vsWatching='yes';
  const stop=ev=>{if(ev.isTrusted)e.dataset.vsEdited='yes'};
  for(const name of ['pointerdown','paste','drop','cut','compositionstart'])e.addEventListener(name,stop,true);
- e.addEventListener('keydown',ev=>{if(ev.key!=='Backspace')stop(ev)},true);
+ e.addEventListener('keydown',ev=>{if(ev.key!=='Backspace'&&ev.key!=='Control'&&!(ev.ctrlKey&&ev.key.toLowerCase()==='a'))stop(ev)},true);
  }
  if(e.dataset.vsEdited)return 'manual';
  e.focus();
@@ -129,37 +129,43 @@ class StudioWindow:Form {
  delete e.dataset.vsSelect;
  return 'clear';
  }
- const r=document.createRange();r.selectNodeContents(e);sel.removeAllRanges();sel.addRange(r);
  e.dataset.vsSelect=old;
  return 'selected';
  }
- const dt=new DataTransfer();dt.setData('text/plain',text);
- const unhandled=e.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));
- if(unhandled&&norm(e.innerText)==='')document.execCommand('insertText',false,text);
+ return 'insert';
  }
  return 'sent';
  })("+json.Serialize(caption)+","+json.Serialize(Path.GetFileName(video))+",";
- int clears=0,pastes=0,matches=0,selections=0;
+ int clears=0,insertions=0,matches=0,selections=0;
  for(int i=0;i<150&&Active(id);i++){
  await Task.Delay(selections>0&&clears<selections?250:1000);if(!Active(id))return;
- string result=json.Deserialize<string>(await core.ExecuteScriptAsync(js+(pastes<2&&clears<=2?"true":"false")+")"));
+ string result=json.Deserialize<string>(await core.ExecuteScriptAsync(js+(insertions<2&&clears<=2?"true":"false")+")"));
  if(!Active(id))return;
  if(result!="ok")matches=0;
  if(result=="wait")continue;
- if(result=="selected"){if(++selections>4)break;continue;}
+ if(result=="selected"){
+ if(++selections>4)break;
+ // Native Select All updates controlled editors' selection state; a DOM Range can be lost on Backspace.
+ await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent","{\"type\":\"rawKeyDown\",\"key\":\"a\",\"code\":\"KeyA\",\"windowsVirtualKeyCode\":65,\"modifiers\":2}");
+ await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent","{\"type\":\"keyUp\",\"key\":\"a\",\"code\":\"KeyA\",\"windowsVirtualKeyCode\":65,\"modifiers\":2}");
+ continue;
+ }
+ if(result=="insert"){
+ await core.CallDevToolsProtocolMethodAsync("Input.insertText",json.Serialize(new{text=caption}));insertions++;continue;
+ }
  if(result=="clear"){
  if(++clears>2)break;
  await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent","{\"type\":\"rawKeyDown\",\"key\":\"Backspace\",\"code\":\"Backspace\",\"windowsVirtualKeyCode\":8}");
  await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent","{\"type\":\"keyUp\",\"key\":\"Backspace\",\"code\":\"Backspace\",\"windowsVirtualKeyCode\":8}");
  continue;
  }
- if(result=="sent"){pastes++;continue;}
+ if(result=="sent"){insertions++;continue;}
  if(result=="ok"){
  if(++matches<2)continue;
 
  Say("Caption matched. Review the account, video, audience and caption, then click Post on TikTok.");
 #if LOCAL_TEST
- string check=await core.ExecuteScriptAsync("document.querySelector('input').files.length===1 && window.sent===0");
+ string check=await core.ExecuteScriptAsync("document.querySelector('input').files.length===1 && window.sent===0 && window.nativeSelection && window.nativeInsert");
  Console.WriteLine("Local caption verified. One file and zero posts: "+check);Environment.ExitCode=check=="true"?0:1;Close();
 #endif
  return;}
