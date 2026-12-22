@@ -173,3 +173,7 @@ Windows build, full offline suite and deployment fixtures passed, including the 
 Replaced the five-caption cycle with 640 wording combinations each for Valorant and Rocket League, and 512 generic combinations. New suggestion remembers combinations per clip across restarts and avoids recent openings where possible. Five game/platform hashtags vary with each suggestion. Edited titles and other platforms' captions are preserved; existing drafts change only on request. Suggestions remain local and editable, without footage analysis or live trend claims.
 
 Focused caption checks, Windows build, complete offline suite and deployment fixtures passed. The actual suggestion handler and saved history were tested alongside existing publishing/recovery, playback, exports and local TikTok caption checks. Deployed 15 hash-verified files and preserved all 12 audited local files. Retained the latest recovery backup and restarted Auto Export in the tray. No live upload occurred.
+
+## Public-release requirements recorded · 2026-12-23
+
+Recorded the owner's download-and-run GitHub distribution goal and Worldwide hashtag targeting for future updates. Documented the proposed hosted AI architecture, unresolved funding/access decisions, and current packaging prerequisites. No application behavior changed and no AI uploads occurred. Documentation diff checked; no desktop build or deployment was needed.

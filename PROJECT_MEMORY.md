@@ -158,3 +158,9 @@ At the owner's request, YouTube Edit and Share now defaults to Public and Not ma
 ## Varied local captions · 2026-12-23
 
 The owner found the five-caption cycle repetitive. New suggestion now combines 40 openings per built-in game (32 generic) with 16 optional follow-ups, yielding 640/512 wording combinations before a clip repeats. Drafts retain used combinations and 12 recent openings; a session queue also varies openings across clips. Five relevant hashtags vary by game and platform. These are curated local suggestions, not live trend rankings, AI footage analysis or unlimited unique text. Existing drafts remain intact until New suggestion; only the current platform changes and edited titles are preserved. No subscription, account access or external inference service was added.
+
+## Public release goal and AI direction · 2026-12-23
+
+The owner intends to distribute Vertical Studio through GitHub and wants ordinary users to download and run it without developer tools, separate AI installations or API-key setup. Apply this requirement to future updates and release packaging. Worldwide is the requested hashtag-trend target; do not silently substitute a single country's ranking or describe limited regional evidence as a worldwide ranking.
+
+AI captions based on clip content remain requested but unimplemented. The recommended public-release architecture is a hosted service that holds provider credentials and supplies clip analysis plus sourced trend data, while the Windows editor/exporter remains usable offline. Provider choice, hosting, funding, quotas and any account requirement are unresolved, not owner-approved purchases. A shared paid API key must never ship in the executable or repository. Local AI may be an optional later mode; model downloads and hardware requirements conflict with the desired minimal setup. No real footage has been sent for AI analysis.
