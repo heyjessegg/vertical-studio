@@ -94,7 +94,7 @@ class LayoutTests {
  Check(!nums[0].Visible&&!nums[3].Visible&&!nums[7].Visible,"Detailed controls remain on front screen");
  string exports=Path.Combine(root,"Exports");int before=Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length;call("Go",new object[]{false});Check(Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length==before,"Custom reference was exported");
  Exception dialogFailure=null;using(var timer=new Timer{Interval=100}){
- timer.Tick+=(sender,args)=>{var designer=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.GetType().Name=="LayoutDesigner");if(designer==null)return;timer.Stop();try{
+ timer.Tick+=(sender,args)=>{var designer=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.GetType().Name=="LayoutDesigner");if(designer==null||!designer.Enabled)return;timer.Stop();try{
  var dt=designer.GetType();var current=(Studio.CanvasPreset)dt.GetField("model",inst).GetValue(designer);Check(current.Id==preset.Id,"Designer opened a different preset");
  using(var nameTimer=new Timer{Interval=100}){nameTimer.Tick+=(a,b)=>{var nameForm=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Save a new preset");if(nameForm==null)return;nameTimer.Stop();nameForm.Controls.OfType<TextBox>().Single().Text="Main screen copy";((Button)nameForm.AcceptButton).PerformClick();};nameTimer.Start();Check((bool)dt.GetMethod("SavePreset",inst).Invoke(designer,new object[]{true}),"Designer Save as failed");}
  designer.Close();
@@ -136,6 +136,27 @@ class LayoutTests {
  }
  Console.WriteLine("Designer built-in library, switching, fresh copy IDs, independent save and original preservation passed.");
  }
+ static async Task WaitDesigner(Form form){var watch=Stopwatch.StartNew();while(!form.Enabled){await Task.Delay(25);if(watch.Elapsed.TotalSeconds>60)throw new Exception("Designer reference timed out");}}
+ static void DesignerReferences(){
+ string samples=Path.Combine(root,"Source Clips");Directory.CreateDirectory(samples);string valorant=Path.Combine(samples,"Valorant.mp4"),rocket=Path.Combine(samples,"RocketLeague.mp4");File.Copy(input,valorant);
+ Run(engine,"-nostdin -loglevel error -f lavfi -i color=blue:s=1920x1080:r=30 -t 1 -c:v libx264 -preset ultrafast "+Q(rocket));
+ var type=typeof(Studio).GetNestedType("LayoutDesigner",BindingFlags.NonPublic);
+ using(var form=(Form)Activator.CreateInstance(type,new object[]{Studio.LayoutLibrary.FromLegacy(0,new[]{178,46,10,1320,92,592,200,490,831,314,1}),""})){
+ Func<string,object> field=name=>type.GetField(name,inst).GetValue(form);Action<string,object[]> call=(name,args)=>{if(name=="ChoosePreset")Check((string)field("saved")== (string)type.GetMethod("Snapshot",inst).Invoke(form,null),"Reference loading unexpectedly edited the layout: "+type.GetMethod("Snapshot",inst).Invoke(form,null)+" saved: "+field("saved"));type.GetMethod(name,inst).Invoke(form,args);};
+ Exception failure=null;form.Shown+=async(o,e)=>{try{
+ await WaitDesigner(form);Check((string)field("reference")==valorant&&(string)field("clip")==""&&field("frame")!=null,"Initial designer reference missing or imported");
+ var choices=(ComboBox)field("presets");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);
+ Check((string)field("reference")==rocket&&((Bitmap)field("frame")).GetPixel(10,10).B>200,"Preset selection did not replace source reference");
+ var trim=(NumericUpDown)field("trimIn");Check(!trim.Enabled,"Reference trim enabled");string exports=Path.Combine(root,"Exports");int count=Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length;call("Export",new object[]{false});Check(!((bool)field("busy"))&&Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length==count,"Reference footage exported");
+ bool previewSeen=false;using(var timer=new Timer{Interval=50}){timer.Tick+=(sender,args)=>{var viewer=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Exact export preview");if(viewer==null)return;previewSeen=true;viewer.Close();};timer.Start();call("Export",new object[]{true});await WaitDesigner(form);}Check(previewSeen&&(string)field("clip")=="","Exact reference preview failed or imported reference");
+ var custom=Studio.LayoutLibrary.Starter("Blank");custom.Name="Reference fixture";custom.Game="Rocket League";Studio.LayoutLibrary.Save(custom);call("RefreshPresets",new object[0]);choices.SelectedItem=choices.Items.Cast<object>().OfType<Studio.CanvasPreset>().First(p=>p.Id==custom.Id);call("ChoosePreset",new object[0]);await WaitDesigner(form);Check((string)field("reference")==rocket,"Custom game reference missing");
+ File.Move(rocket,rocket+".fixture");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);Check(field("frame")==null&&(string)field("reference")==""&&((Label)field("message")).Text.StartsWith("No reference"),"Missing sample retained stale frame");
+ File.WriteAllText(rocket,"invalid synthetic video");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);Check(field("frame")==null&&(string)field("reference")==""&&((Label)field("message")).Text.StartsWith("Reference preview unavailable"),"Corrupt sample did not recover safely");File.Delete(rocket);File.Move(rocket+".fixture",rocket);
+ await (Task)type.GetMethod("LoadClip",inst).Invoke(form,new object[]{input});trim.Value=.2M;((NumericUpDown)field("trimOut")).Value=.8M;var image=field("frame");choices.SelectedIndex=0;call("ChoosePreset",new object[0]);await WaitDesigner(form);Check((string)field("clip")==input&&(string)field("reference")==""&&Object.ReferenceEquals(image,field("frame"))&&trim.Value==.2M&&trim.Enabled,"Preset switch replaced imported clip or trim");
+ }catch(Exception ex){failure=ex;}finally{type.GetField("busy",inst).SetValue(form,false);type.GetField("saved",inst).SetValue(form,type.GetMethod("Snapshot",inst).Invoke(form,null));form.Close();}};Application.Run(form);if(failure!=null)throw failure;
+ }
+ Console.WriteLine("Designer references passed: startup, built-in/custom switch, missing/corrupt samples, export guard and imported trim preservation.");
+ }
  static bool Black(Color color){return color.R<12&&color.G<12&&color.B<12;}
  static bool Cyan(Color color){return color.R<100&&color.G>150&&color.B>120;}
  static void HudCrops(){
@@ -176,6 +197,7 @@ class LayoutTests {
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}
  input=Path.Combine(root,"source.mp4");Run(engine,"-nostdin -loglevel error -loop 1 -framerate 30 -i "+Q(imagePath)+" -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "+Q(input));
- var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);HudCrops();
+ if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();DesignerReferences();return;}
+ var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();
  }
 }

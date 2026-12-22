@@ -50,3 +50,5 @@ BUILT-IN PRESET LIBRARY
 Preset library inside the designer always lists Valorant and Rocket League above your saved layouts. Choose either to start an editable copy of your saved quick settings. Save creates a separate entry that also appears on the front screen. The built-in stays available and cannot be deleted. Quick preset settings edits the original for the game currently selected in the designer.
 
 Automatic kill-feed detection checks for bright text/icon detail as well as row colour, hiding empty solid-colour bars. Adjust the source crop for a different HUD scale and check Preview export.
+
+The layout designer also loads a local reference automatically on opening and when selecting a built-in or saved preset. It matches the preset game to Source Clips, labels the footage as a reference and lets you reframe elements or use Preview export without importing a recording. Reference footage cannot be exported as MP4. Opening your own clip takes over; switching presets then preserves that clip and its trim times. Missing or unreadable samples show guidance and clear the old image.

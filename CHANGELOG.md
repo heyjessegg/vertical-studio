@@ -77,3 +77,11 @@ Owner-authorized local source review found an empty red bar falsely detected as 
 Windows build, targeted layout checks and the full offline suite passed, including permanent library entries, switching, independent saves, blank-bar rejection, feed transitions, boost cropping, export geometry, watcher deduplication and mocked publishing. No provider upload occurred. Real-footage checks were sampled stills and a low-rate detector scan, not full playback; other HUD scales/themes remain unverified.
 
 Deployment follow-up: desktop/deploy.ps1 passed the Windows build, full offline suite and preservation/rollback fixtures. The configured installation received 17 hash-verified program files with backups. All eight audited local preset, settings, sample and watcher-history files were unchanged before restart. One installed Auto Export instance restarted and reported Watching for new clips. No live provider uploads occurred.
+
+## Automatic designer reference previews · 2026-12-22
+
+The layout designer now loads a local reference on opening and when selecting a built-in or saved preset, using the preset game to find a Source Clips sample. It displays the reference on the portrait and source-crop panels. Reference frames support editing and exact previews but cannot be exported as MP4 without explicitly opening a clip. Imported footage and trim survive preset changes. Missing or unreadable samples clear the old image and show guidance. Preset JSON and Auto Export behavior are unchanged.
+
+Added synthetic designer checks for startup, built-in/custom reference switching, exact preview, missing/corrupt samples, accidental-export protection and imported clip/trim preservation. Updated operator instructions, project memory and engineering handoff.
+
+Verification: the Windows build, complete offline suite and deployment preservation/rollback fixtures passed. All 17 program files were installed and hash-verified with backups. All nine audited local settings, presets, samples and history files retained their hashes before restarting one watcher. Provider tests were mocked; no live upload occurred. Installed visual inspection was not completed because the active full-screen game obscured the editor capture; synthetic UI and renderer checks passed.
