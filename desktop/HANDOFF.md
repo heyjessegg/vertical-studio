@@ -289,3 +289,7 @@ Verification: focused caption checks and desktop/deploy.ps1 Windows build, full 
 ## Public distribution planning · 2026-12-23
 
 Future release packaging should support downloading and running from GitHub without separate developer/AI setup. Current Medal video-tool discovery and WebView2 prerequisites still need a distribution audit; this goal does not mean today's build is already standalone. AI clip analysis is pending provider/hosting/funding decisions. Prefer a server-held provider credential over a key embedded in the public desktop client; plan server-enforced quotas, request limits and explicit media disclosure. Worldwide trends must retain source, time window and actual geographic coverage, with relevant-only suggestions when global trend evidence is unavailable. This is planning only; no backend or new upload path exists yet.
+
+## AI planning stopped · 2026-12-23
+
+The owner prefers no ongoing service costs and permits abandoning footage-based AI captions. The hosted-service proposal above is no longer active work. Keep the current local caption suggestions; no backend, provider credentials, AI uploads or new runtime dependencies were added. Reconsider AI only with an acceptable cost/setup approach and a new owner decision.

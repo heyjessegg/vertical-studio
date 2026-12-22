@@ -177,3 +177,7 @@ Focused caption checks, Windows build, complete offline suite and deployment fix
 ## Public-release requirements recorded · 2026-12-23
 
 Recorded the owner's download-and-run GitHub distribution goal and Worldwide hashtag targeting for future updates. Documented the proposed hosted AI architecture, unresolved funding/access decisions, and current packaging prerequisites. No application behavior changed and no AI uploads occurred. Documentation diff checked; no desktop build or deployment was needed.
+
+## Withdraw hosted AI caption plan · 2026-12-23
+
+Recorded the preference to avoid ongoing costs and stopped the proposed footage-analysis/trend service work. Existing local caption suggestions remain available. Documentation-only change: diff checks passed; no application rebuild or deployment was needed.
