@@ -51,3 +51,7 @@ The TikTok caption fixture models a controlled editor losing DOM Range selection
 PublishAll.cs covers combined per-clip publishing using mocked HTTP and a stubbed TikTok browser handoff. It verifies one review, cancellation without transfers, platform-specific captions/privacy, independent outcomes, partial failure, account and clip identity rechecks, duplicate/history skips, pending Instagram recovery, missing-account guidance and busy-close protection. The separate real local WebView2 fixture verifies its window remains enabled while the publisher is busy. No live provider upload occurs.
 
 AppHost.cs also closes the hosted editor through its normal user-close path with an unsaved preset and synthetic busy state, then checks that it is hidden rather than disposed, the worker survives and reopening retains edits. Explicit tray/updater shutdown checks remain separate.
+
+## Local highlight reels
+
+Highlights.cs uses a synthetic 12-second VOD with two feed appearances and a flat-bar negative. It checks persistent-feed deduplication, padding/merge and 90-second splitting, unchecked candidates, actual streaming scan timing, reviewed-only chronological export with audio, silent custom-layout export, cancellation before/during work, game gating, changed-source protection, and review UI trim/keep/add/remove/playback/busy-close behavior. Inspect Highlights/highlight-review.png. These fixtures do not establish accuracy on personal recordings, different HUD themes or real multikills.

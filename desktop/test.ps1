@@ -1,4 +1,4 @@
-﻿# No real account or clip folder required. Run build.ps1 first.
+# No real account or clip folder required. Run build.ps1 first.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -33,6 +33,10 @@ try {
     & "$run\VisualRegression.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$bin\ffmpeg7.exe"
     if ($LASTEXITCODE) {throw 'Visual regression checks failed'}
     . .\tests\layouts.ps1
+    & $cc /nologo /main:HighlightQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Highlights.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Highlights.cs
+    if ($LASTEXITCODE) {throw 'Highlight fixture build failed'}
+    & "$run\Highlights.exe" $run "$bin\ffmpeg7.exe"
+    if ($LASTEXITCODE) {throw 'Local highlight checks failed'}
     & "$run\Watcher.exe" "$PSScriptRoot\out\VerticalStudio.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Watcher test failed'}
     & "$run\GameGate.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"

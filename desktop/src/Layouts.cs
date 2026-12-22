@@ -585,6 +585,7 @@ partial class Studio {
  }
  public void SetupSimpleUI(){
  simpleUI=true;
+ toolbar.Controls.OfType<Button>().Single(b=>b.Text=="Create highlight reel").SetBounds(850,10,170,32);
  var primary=new[]{"Open clips","Export MP4","Open exports","Publish clips"};int[] positions={12,284,426,566};int[] widths={120,132,130,136};
  for(int i=0;i<primary.Length;i++){var b=toolbar.Controls.OfType<Button>().Single(x=>x.Text==primary[i]);b.SetBounds(positions[i],10,widths[i],32);}
  int next=12;foreach(string name in new[]{"Undo","Redo","Preview export","Settings","Auto Export games","Auto Export activity"}){var b=toolbar.Controls.OfType<Button>().Single(x=>x.Text==name);b.Location=new Point(next,52);next+=b.Width+8;}
@@ -612,6 +613,7 @@ partial class Studio {
  toolbar=new Panel{Dock=DockStyle.Top,Height=96};Controls.Add(toolbar);
  ButtonAt(toolbar,"Open clips",12,10,110,OpenClip);ButtonAt(toolbar,"Undo",132,10,72,()=>Undo(false));ButtonAt(toolbar,"Redo",212,10,72,()=>Undo(true));ButtonAt(toolbar,"Preview export",296,10,146,()=>Export(true));var export=ButtonAt(toolbar,"Export MP4",452,10,140,()=>Export(false));export.BackColor=Color.FromArgb(65,195,170);export.ForeColor=Color.Black;
  ButtonAt(toolbar,"Open exports",602,10,136,()=>{string folder=FolderSettings.Load().Exports;Directory.CreateDirectory(folder);Process.Start("explorer.exe",lastOutput!=""&&File.Exists(lastOutput)?"/select,"+Q(lastOutput):Q(folder));});ButtonAt(toolbar,"Auto Export games",748,10,190,()=>ConfigureApp(AssignGames));
+ ButtonAt(toolbar,"Create highlight reel",946,10,194,()=>ConfigureApp(()=>{using(var reel=new HighlightWindow(model.Game=="Valorant"&&(builtIn<0||Snapshot()!=saved)?LayoutLibrary.Copy(model):null))reel.ShowDialog(this);}));
  ButtonAt(toolbar,"Publish clips",12,52,138,()=>{PausePlayback();EnsureTools();using(var window=new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);});
  ButtonAt(toolbar,"Settings",160,52,110,()=>ConfigureApp(()=>{if(EditFolders(this))message.Text="Settings saved.";}));
  ButtonAt(toolbar,"Auto Export activity",280,52,190,()=>{PausePlayback();using(var window=new ActivityWindow(FolderSettings.Load().StateFolder()))window.ShowDialog(this);});
@@ -652,6 +654,135 @@ partial class Studio {
  RefreshPresets();Changed(true);UpdateTimeline();message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
  if(starting.Game=="Valorant")message.Text="Valorant kill-feed crops can hide empty rows automatically. Adjust the source crop for your HUD scale.";
  Shown+=async(o,e)=>{if(!String.IsNullOrEmpty(source))await LoadClip(source);else await ShowReference();};
+ }
+ }
+}
+
+partial class Studio {
+ public class HighlightMoment {
+ public double Start,End;public int Events;public bool Keep;
+ public HighlightMoment(){}public HighlightMoment(double start,double end,int events){Start=start;End=end;Events=events;}
+ }
+ // One streaming, low-resolution HUD sample twice a second; no frame files or cloud service.
+ public class HighlightDetector {
+ List<byte[]> previous=new List<byte[]>();double pending=-1,lastEvent=-10;int stable;
+ public readonly List<double> Events=new List<double>();
+ static byte[] Signature(byte[] frame,int row){var result=new byte[1480];for(int i=0;i<1480;i++){int k=(row*1480+i)*3;int low=Math.Min(frame[k],Math.Min(frame[k+1],frame[k+2])),high=Math.Max(frame[k],Math.Max(frame[k+1],frame[k+2]));result[i]=(byte)(low>170&&high-low<50?1:0);}return result;}
+ static bool Same(byte[] a,byte[] b){int union=0,different=0;for(int i=0;i<a.Length;i++){if(a[i]!=0||b[i]!=0)union++;if(a[i]!=b[i])different++;}return union>0&&different/(double)union<.45;}
+ public void Sample(byte[] frame,double at){
+ if(frame.Length!=22200)throw new IOException("Incomplete kill-feed sample.");var rows=new List<byte[]>();for(int r=0;r<5;r++)if(FeedRow(frame,r))rows.Add(Signature(frame,r));
+ bool changed=rows.Count>previous.Count||rows.Any(r=>!previous.Any(p=>Same(r,p)));
+ if(rows.Count==0){pending=-1;stable=0;}else if(changed){if(pending<0){pending=at;stable=1;}}else if(pending>=0){stable++;}
+ if(pending>=0&&stable>=2){if(pending-lastEvent>=2){Events.Add(pending);lastEvent=pending;}pending=-1;stable=0;}
+ previous=rows;
+ }
+ }
+ public static List<HighlightMoment> HighlightWindows(IEnumerable<double> events,double length,double before,double after){
+ if(length<=0||Double.IsNaN(length)||Double.IsInfinity(length)||before<0||after<=0)throw new IOException("Invalid highlight timing.");
+ var merged=new List<HighlightMoment>();foreach(double at in events.OrderBy(x=>x)){if(at<0||at>=length)continue;double start=Math.Max(0,at-before),end=Math.Min(length,at+after);var last=merged.LastOrDefault();if(last!=null&&start<=last.End){last.End=Math.Max(last.End,end);last.Events++;}else merged.Add(new HighlightMoment(start,end,1));}
+ var result=new List<HighlightMoment>();foreach(var item in merged)for(double start=item.Start;start<item.End;start+=90)result.Add(new HighlightMoment(start,Math.Min(item.End,start+90),item.Events));return result;
+ }
+ static string HighlightIdentity(string path){var info=new FileInfo(path);return info.Length+"|"+info.LastWriteTimeUtc.Ticks;}
+ static string HighlightGuard(System.Threading.CancellationToken token){return token.IsCancellationRequested?"Highlight task cancelled.":RunningGameReason();}
+ static List<HighlightMoment> ScanHighlights(string path,string identity,int[] settings,double before,double after,System.Threading.CancellationToken token,Action<int> progress){
+ using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))using(var guard=new AutoRenderGuard(()=>HighlightGuard(token))){
+ if(HighlightIdentity(path)!=identity)throw new IOException("The VOD changed. Open the finished recording again.");double length=BatchDuration(path);
+ if(settings[3]<0||settings[4]<0||settings[5]<=0||settings[6]<=0||settings[3]+settings[5]>1920||settings[4]+settings[6]>1080)throw new IOException("Keep the detection crop inside 1920 x 1080.");
+ var detector=new HighlightDetector();string filter="fps=2:start_time=0,scale=1920:1080:flags=fast_bilinear,crop="+settings[5]+":"+settings[6]+":"+settings[3]+":"+settings[4]+",scale=148:50:flags=area,format=rgb24";
+ using(var process=Run("ffmpeg7","-threads 2 "+Input(path,0,0)+"-filter_threads 1 -vf "+Q(filter)+" -an -f rawvideo pipe:1")){
+ try{process.PriorityClass=ProcessPriorityClass.BelowNormal;}catch{}var error=process.StandardError.ReadToEndAsync();
+ try{using(var reader=new BinaryReader(process.StandardOutput.BaseStream)){int frame=0;while(true){token.ThrowIfCancellationRequested();var pixels=reader.ReadBytes(22200);if(pixels.Length==0)break;detector.Sample(pixels,frame/2.0);frame++;if(frame%10==0)progress((int)Math.Min(99,frame*50.0/length));if(detector.Events.Count>20000)throw new IOException("Too much feed activity. Split the VOD into shorter recordings or adjust the detection crop.");}if(frame==0)throw new IOException("The recording has no readable video frames.");}
+ process.WaitForExit();token.ThrowIfCancellationRequested();if(guard.Reason!="")throw new OperationCanceledException(guard.Reason);if(process.ExitCode!=0)throw new IOException("VOD scan failed. "+error.Result);
+ }finally{if(!process.HasExited)try{process.Kill();}catch{} }
+ }
+ if(HighlightIdentity(path)!=identity)throw new IOException("The VOD changed during scanning.");progress(100);return HighlightWindows(detector.Events,length,before,after);
+ }}
+ static List<HighlightMoment> SelectedHighlights(IEnumerable<HighlightMoment> moments,double length){
+ var result=new List<HighlightMoment>();foreach(var item in moments.Where(m=>m.Keep).OrderBy(m=>m.Start)){
+ if(Double.IsNaN(item.Start)||Double.IsNaN(item.End)||Double.IsInfinity(item.Start)||Double.IsInfinity(item.End)||item.Start<0||item.End>length||item.End-item.Start<.1)throw new IOException("Each kept moment needs valid start/end times inside the VOD (at least 0.1 seconds).");
+ var last=result.LastOrDefault();if(last!=null&&item.Start<=last.End)last.End=Math.Max(last.End,item.End);else result.Add(new HighlightMoment(item.Start,item.End,item.Events));}
+ if(result.Count==0)throw new IOException("Review a moment and tick Keep before exporting.");return result;
+ }
+ static string ExportHighlights(string path,string identity,IEnumerable<HighlightMoment> moments,CanvasPreset preset,int[] legacy,string exports,System.Threading.CancellationToken token,Action<int> progress){
+ using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))using(var guard=new AutoRenderGuard(()=>HighlightGuard(token))){
+ if(HighlightIdentity(path)!=identity)throw new IOException("The VOD changed. Scan the finished recording again.");var selected=SelectedHighlights(moments,BatchDuration(path));
+ string work=Path.Combine(Path.GetTempPath(),"VerticalStudio-Reel-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
+ try{
+ double total=selected.Sum(m=>m.End-m.Start),finished=0;var parts=new List<string>();
+ foreach(var item in selected){token.ThrowIfCancellationRequested();string part=Path.Combine(work,"part-"+parts.Count+".mp4");double offset=finished;
+ Action<int> report=p=>progress((int)Math.Min(94,95*(offset+(item.End-item.Start)*p/100.0)/total));
+ if(preset==null)Render(path,0,legacy,item.Start,item.End-item.Start,part,false,false,report);else RenderLayout(path,preset,item.Start,item.End-item.Start,part,false,false,report);
+ parts.Add(part);finished+=item.End-item.Start;
+ }
+ string list=Path.Combine(work,"parts.txt"),joined=Path.Combine(work,"reel.mp4");File.WriteAllLines(list,parts.Select(p=>"file '"+Path.GetFileName(p)+"'"),new UTF8Encoding(false));
+ // All segments use the same layout and software encoder. Re-encode audio to normalize AAC joins.
+ using(var process=Run("ffmpeg7","-nostdin -loglevel error -f concat -safe 1 -i "+Q(list)+" -map 0:v:0 -map 0:a:0? -c:v copy -c:a aac -b:a 256k -movflags +faststart "+Q(joined))){var error=process.StandardError.ReadToEndAsync();process.StandardOutput.ReadToEnd();process.WaitForExit();token.ThrowIfCancellationRequested();if(guard.Reason!="")throw new OperationCanceledException(guard.Reason);if(process.ExitCode!=0)throw new IOException("Could not join the reel. "+error.Result);}
+ if(!File.Exists(joined)||new FileInfo(joined).Length==0)throw new IOException("No reel was produced.");
+ string folder=Path.Combine(exports,"Valorant");Directory.CreateDirectory(folder);string name="Valorant - Highlights - "+DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"),destination=Path.Combine(folder,name+".mp4");int suffix=2;while(File.Exists(destination))destination=Path.Combine(folder,name+" ("+(suffix++)+").mp4");
+ // Copy to a private scratch file on the destination volume before the guarded, non-overwriting move.
+ string scratch=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");try{File.Copy(joined,scratch);guard.Commit(()=>File.Move(scratch,destination));}finally{if(File.Exists(scratch))File.Delete(scratch);}progress(100);return destination;
+ }finally{Directory.Delete(work,true);}
+ }}
+ class HighlightWindow:Form {
+ readonly DataGridView grid=new DataGridView{Dock=DockStyle.Fill,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+ readonly PictureBox picture=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.Black};
+ readonly LayoutCanvas portrait=new LayoutCanvas{Dock=DockStyle.Fill,Interactive=false};
+ readonly Panel controls=new Panel{Dock=DockStyle.Top,Height=116},review=new Panel{Dock=DockStyle.Bottom,Height=116};
+ readonly Label status=new Label{Dock=DockStyle.Bottom,Height=50,Padding=new Padding(10),ForeColor=Color.Aquamarine};
+ readonly ProgressBar progress=new ProgressBar{Dock=DockStyle.Bottom,Height=6};
+ readonly NumericUpDown before=new NumericUpDown{Minimum=0,Maximum=60,Value=8},after=new NumericUpDown{Minimum=1,Maximum=60,Value=4};
+ readonly NumericUpDown start=new NumericUpDown{DecimalPlaces=2,Maximum=999999},end=new NumericUpDown{DecimalPlaces=2,Maximum=999999};
+ readonly ComboBox presets=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};
+ readonly TrackBar timeline=new TrackBar{Minimum=0,Maximum=10000,TickStyle=TickStyle.None,AutoSize=false};
+ readonly CheckBox showCrop=new CheckBox{Text="Show scan area",Checked=true};
+ readonly Label clock=new Label{AutoSize=false};readonly PreviewSoundControls sound=new PreviewSoundControls();
+ readonly Timer timer=new Timer{Interval=33},seekTimer=new Timer{Interval=200};
+ readonly NumericUpDown[] detection=new NumericUpDown[4];
+ readonly Button open,scan,cancel,play,export,add,remove,apply;readonly int[] settings;
+ string source="",identity="",output="";double duration,position;bool busy,loading,dirty,reading;int revision;Bitmap frame;LayoutPlayback playback;System.Threading.CancellationTokenSource cancellation;
+ HighlightMoment Selected{get{return grid.CurrentRow==null?null:grid.CurrentRow.Tag as HighlightMoment;}}
+ List<HighlightMoment> Moments{get{return grid.Rows.Cast<DataGridViewRow>().Select(r=>(HighlightMoment)r.Tag).ToList();}}
+ Button B(Control host,string text,int x,int y,int w,Action action){var b=new Button{Text=text,Bounds=new Rectangle(x,y,w,30),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White};host.Controls.Add(b);b.Click+=(o,e)=>{try{action();}catch(Exception ex){status.Text=ex.Message;}};return b;}
+ void L(Control host,string text,int x,int y,int w){host.Controls.Add(new Label{Text=text,Bounds=new Rectangle(x,y,w,24)});}
+ void N(Control host,NumericUpDown n,int x,int y,int w){n.SetBounds(x,y,w,28);host.Controls.Add(n);}
+ public HighlightWindow(CanvasPreset current){
+ Text="Create highlight reel / Valorant";ClientSize=new Size(1120,780);MinimumSize=new Size(1040,720);StartPosition=FormStartPosition.CenterParent;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(18,23,32);ForeColor=Color.WhiteSmoke;Icon=StudioIcon(SystemInformation.IconSize);settings=Read(0);
+ Controls.Add(status);Controls.Add(progress);Controls.Add(review);Controls.Add(controls);
+ var split=new SplitContainer{Width=ClientSize.Width,Dock=DockStyle.Fill,SplitterDistance=350,FixedPanel=FixedPanel.Panel1};Controls.Add(split);split.BringToFront();split.Panel1.Controls.Add(grid);
+ var tabs=new TabControl{Dock=DockStyle.Fill};var original=new TabPage("VOD preview");original.Controls.Add(picture);var layout=new TabPage("Reel layout (preview)");layout.Controls.Add(portrait);tabs.TabPages.AddRange(new[]{original,layout});split.Panel2.Controls.Add(tabs);
+ grid.BackgroundColor=BackColor;grid.DefaultCellStyle.BackColor=Color.FromArgb(35,43,56);grid.DefaultCellStyle.ForeColor=ForeColor;grid.Columns.Add(new DataGridViewCheckBoxColumn{Name="Keep",HeaderText="Keep",FillWeight=55});grid.Columns.Add("Start","Start (s)");grid.Columns.Add("End","End (s)");grid.Columns.Add("Events","Cues");for(int i=1;i<4;i++)grid.Columns[i].ReadOnly=true;
+ grid.CurrentCellDirtyStateChanged+=(o,e)=>{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};grid.CellValueChanged+=(o,e)=>{if(!loading&&e.RowIndex>=0&&e.ColumnIndex==0){((HighlightMoment)grid.Rows[e.RowIndex].Tag).Keep=Convert.ToBoolean(grid.Rows[e.RowIndex].Cells[0].Value);dirty=true;Summary();}};grid.SelectionChanged+=(o,e)=>SelectMoment();
+ open=B(controls,"Open Valorant VOD",10,8,174,()=>Open());scan=B(controls,"Scan again",194,8,110,()=>Scan());cancel=B(controls,"Cancel task",314,8,110,()=>{if(cancellation!=null)cancellation.Cancel();});cancel.Enabled=false;
+ L(controls,"Before (s)",440,12,82);N(controls,before,522,8,62);L(controls,"After (s)",595,12,75);N(controls,after,670,8,62);L(controls,"Output preset",750,12,100);presets.SetBounds(852,8,170,28);controls.Controls.Add(presets);presets.Items.Add("Valorant (built-in)");if(current!=null){current.Name="Current layout (copy)";presets.Items.Add(current);}foreach(var p in LayoutLibrary.List().Where(p=>p.Game=="Valorant"))presets.Items.Add(p);presets.SelectedIndex=current==null?0:1;presets.SelectedIndexChanged+=(o,e)=>UpdateLayout();
+ L(controls,"Kill-feed crop (1920 x 1080):",10,48,240);string[] names={"Left","Top","Width","Height"};for(int i=0;i<4;i++){L(controls,names[i],255+i*155,48,62);detection[i]=new NumericUpDown{Maximum=i%2==0?1920:1080,Value=settings[i+3]};N(controls,detection[i],318+i*155,44,82);detection[i].ValueChanged+=(o,e)=>picture.Invalidate();}
+ showCrop.SetBounds(875,44,145,30);controls.Controls.Add(showCrop);showCrop.CheckedChanged+=(o,e)=>picture.Invalidate();picture.Paint+=(o,e)=>{if(frame==null||!showCrop.Checked)return;float scale=Math.Min(picture.ClientSize.Width/1920f,picture.ClientSize.Height/1080f),x=(picture.ClientSize.Width-1920*scale)/2,y=(picture.ClientSize.Height-1080*scale)/2;using(var pen=new Pen(Color.Orange,2))e.Graphics.DrawRectangle(pen,x+(float)detection[0].Value*scale,y+(float)detection[1].Value*scale,(float)detection[2].Value*scale,(float)detection[3].Value*scale);};
+ L(controls,"Potential feed activity, not confirmed personal kills. Review each moment and tick Keep. Everything stays on this PC.",10,85,1090);
+ L(review,"Start (s)",10,9,70);N(review,start,84,6,94);L(review,"End (s)",190,9,64);N(review,end,255,6,94);apply=B(review,"Apply times",361,6,110,ApplyTimes);add=B(review,"Add moment",483,6,120,AddMoment);remove=B(review,"Remove",615,6,90,RemoveMoment);export=B(review,"Export kept moments",718,6,190,()=>Export());B(review,"Show reel",920,6,90,()=>{if(output!=""&&File.Exists(output))Process.Start("explorer.exe","/select,"+Q(output));});
+ play=B(review,"Play",10,45,90,TogglePlay);sound.SetBounds(110,45,350,36);review.Controls.Add(sound);sound.Apply=(v,m)=>{if(playback!=null)playback.SetVolume(v,m);};timeline.SetBounds(470,46,540,30);timeline.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;review.Controls.Add(timeline);clock.SetBounds(10,84,1050,26);review.Controls.Add(clock);
+ timeline.Scroll+=(o,e)=>{if(loading||busy)return;Stop();position=timeline.Value/10000.0*duration;UpdateClock();seekTimer.Stop();seekTimer.Start();};seekTimer.Tick+=(o,e)=>{seekTimer.Stop();ShowFrame();};timer.Tick+=(o,e)=>Tick();
+ FormClosing+=(o,e)=>{if(busy){e.Cancel=true;status.Text="Cancel the current task and wait before closing.";return;}if(dirty&&MessageBox.Show(this,"Discard this review? Your VOD and exported files stay unchanged.","Unsaved highlight review",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes){e.Cancel=true;return;}Stop();};FormClosed+=(o,e)=>{Stop();timer.Dispose();seekTimer.Dispose();if(frame!=null)frame.Dispose();};UpdateLayout();SetBusy(false);status.Text="Open a finished Valorant VOD to find potential highlights. Scans run only while configured games are closed.";
+ }
+ void UpdateLayout(){portrait.Model=presets.SelectedItem as CanvasPreset??LayoutLibrary.FromLegacy(0,Read(0));portrait.Invalidate();}
+ void SetBusy(bool value){busy=value;controls.Enabled=true;foreach(Control c in controls.Controls)c.Enabled=!value;cancel.Enabled=value;review.Enabled=grid.Enabled=!value;scan.Enabled=!value&&source!="";export.Enabled=!value&&source!="";play.Enabled=!value&&source!="";}
+ void Stop(){revision++;seekTimer.Stop();timer.Stop();if(playback!=null){playback.Dispose();playback=null;}play.Text="Play";}
+ void Adopt(Bitmap image){var old=frame;frame=image;picture.Image=frame;portrait.Frame=frame;portrait.Invalidate();if(old!=null)old.Dispose();}
+ void UpdateClock(){loading=true;timeline.Value=duration>0?Math.Min(10000,Math.Max(0,(int)(position*10000/duration))):0;loading=false;clock.Text=TimeSpan.FromSeconds(position).ToString(@"hh\:mm\:ss")+" / "+TimeSpan.FromSeconds(duration).ToString(@"hh\:mm\:ss")+"  |  Timeline covers the whole VOD. Play stops at the selected moment's end.";}
+ async void ShowFrame(){if(source==""||busy||reading||playback!=null)return;reading=true;int version=revision;double at=position;try{var image=await ReadPreviewBitmap(source,Math.Min(at,Math.Max(0,duration-.05)));if(IsDisposed||version!=revision||playback!=null||busy)image.Dispose();else Adopt(image);}catch(Exception ex){if(!IsDisposed)status.Text=ex.Message;}finally{reading=false;if(!IsDisposed&&version!=revision&&!busy&&playback==null){seekTimer.Stop();seekTimer.Start();}}}
+ void SelectMoment(){if(loading||busy||Selected==null)return;Stop();start.Value=(decimal)Selected.Start;end.Value=(decimal)Selected.End;position=Selected.Start;UpdateClock();ShowFrame();}
+ void TogglePlay(){if(busy||source=="")return;if(playback!=null){Stop();return;}try{if(Selected!=null&&(position<Selected.Start||position>=Selected.End-.05))position=Selected.Start;else if(position>=duration-.05)position=0;revision++;seekTimer.Stop();playback=new LayoutPlayback(source,position);play.Text="Pause";timer.Start();}catch(Exception ex){status.Text=ex.Message;}}
+ void Tick(){if(playback==null)return;double at;bool done;string error;var image=playback.Take(out at,out done,out error);if(image!=null){position=Math.Min(duration,at);Adopt(image);UpdateClock();}if(done||(Selected!=null&&position>=Selected.End)){Stop();if(error!="")status.Text=error;}}
+ void Summary(){var kept=Moments.Where(m=>m.Keep).ToList();status.Text=grid.Rows.Count+" potential moments / "+kept.Count+" kept. Review and adjust before export. Overlapping kept ranges are joined once.";}
+ void Row(HighlightMoment item){int n=grid.Rows.Add(item.Keep,item.Start.ToString("0.00"),item.End.ToString("0.00"),item.Events);grid.Rows[n].Tag=item;}
+ void ApplyTimes(){if(Selected==null)return;double a=(double)start.Value,b=(double)end.Value;if(a<0||b>duration||b-a<.1)throw new IOException("Choose start/end inside the VOD, at least 0.1 seconds apart.");Selected.Start=a;Selected.End=b;grid.CurrentRow.Cells[1].Value=a.ToString("0.00");grid.CurrentRow.Cells[2].Value=b.ToString("0.00");dirty=true;SelectMoment();}
+ void AddMoment(){if(source=="")return;Stop();var item=new HighlightMoment(Math.Max(0,position-(double)before.Value),Math.Min(duration,position+(double)after.Value),0);loading=true;Row(item);grid.CurrentCell=grid.Rows[grid.Rows.Count-1].Cells[0];loading=false;dirty=true;SelectMoment();Summary();}
+ void RemoveMoment(){if(Selected==null)return;Stop();grid.Rows.Remove(grid.CurrentRow);dirty=true;Summary();}
+ bool Discard(){return !dirty||MessageBox.Show(this,"Replace the current review? Exported files and the VOD are preserved.","Highlight review",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes;}
+ async void Open(){if(busy||!Discard())return;using(var picker=new OpenFileDialog{Filter="Video recordings|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips}){if(picker.ShowDialog(this)!=DialogResult.OK)return;Stop();SetBusy(true);try{string path=picker.FileName;double length=await Task.Run(()=>BatchDuration(path));source=path;identity=HighlightIdentity(path);duration=length;position=0;Adopt(null);loading=true;grid.Rows.Clear();loading=false;dirty=false;Text="Create highlight reel / "+Path.GetFileName(path);UpdateClock();}catch(Exception ex){status.Text=ex.Message;return;}finally{SetBusy(false);}Scan();}}
+ async void Scan(){if(busy||source==""||!Discard())return;Stop();for(int i=0;i<4;i++)settings[i+3]=(int)detection[i].Value;double lead=(double)before.Value,tail=(double)after.Value;SetBusy(true);cancellation=new System.Threading.CancellationTokenSource();progress.Value=0;status.Text="Scanning kill-feed activity locally... Cancel leaves the existing review intact.";var report=new Progress<int>(p=>{if(!IsDisposed)progress.Value=Math.Max(0,Math.Min(100,p));});
+ try{var results=await Task.Run(()=>ScanHighlights(source,identity,settings,lead,tail,cancellation.Token,p=>((IProgress<int>)report).Report(p)));loading=true;grid.Rows.Clear();foreach(var item in results)Row(item);loading=false;dirty=results.Count>0;status.Text=results.Count==0?"No feed activity found. Check the detection crop, scan again or add moments manually.":results.Count+" potential moments found. Nothing is kept until you tick Keep.";}catch(Exception ex){status.Text=cancellation.IsCancellationRequested?"Scan cancelled. Existing review retained.":ex.Message;}finally{cancellation.Dispose();cancellation=null;SetBusy(false);SelectMoment();if(grid.Rows.Count==0)ShowFrame();}
+ }
+ async void Export(){if(busy||source=="")return;try{ApplyTimes();SelectedHighlights(Moments,duration);}catch(Exception ex){status.Text=ex.Message;return;}Stop();var moments=Moments.Select(m=>new HighlightMoment(m.Start,m.End,m.Events){Keep=m.Keep}).ToList();var preset=presets.SelectedItem as CanvasPreset;if(preset!=null)preset=LayoutLibrary.Copy(preset);int[] builtIn=Read(0);string exports=FolderSettings.Load().Exports;SetBusy(true);cancellation=new System.Threading.CancellationTokenSource();progress.Value=0;status.Text="Exporting kept moments locally. Cancel stops and removes unfinished output.";var report=new Progress<int>(p=>{if(!IsDisposed)progress.Value=Math.Max(0,Math.Min(100,p));});
+ try{output=await Task.Run(()=>ExportHighlights(source,identity,moments,preset,builtIn,exports,cancellation.Token,p=>((IProgress<int>)report).Report(p)));dirty=false;status.Text="Saved "+Path.GetFileName(output)+". Use Show reel to find it. Nothing was published.";}catch(Exception ex){status.Text=cancellation.IsCancellationRequested?"Export cancelled. No unfinished reel was saved.":ex.Message;}finally{cancellation.Dispose();cancellation=null;SetBusy(false);}
  }
  }
 }

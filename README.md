@@ -99,3 +99,13 @@ For subsequent updates to an existing installation, configure its path locally u
 The repository contains application source and build inputs. Supply your own provider registrations and credentials through **Accounts**. Media, account files, developer secrets, logs and compiled applications are excluded. This repository has no software license file. Ask the owner before redistributing the code.
 
 The offline suite includes [targeted visual and recovery checks](desktop/tests/README.md). Generated footage tests crop placement, changing Valorant kill-feed rows, silent sources and frame-rate conversion. Mocked recovery tests verify status checks, account matching and explicit publication without sending real clips.
+
+## Create a Valorant highlight reel
+
+Choose **Create highlight reel**, then **Open Valorant VOD**. The app scans a finished 16:9 recording locally for changes in the kill feed. Default windows include eight seconds before a cue and four seconds after; change these and use **Scan again**. Overlapping windows merge, and long activity is split into candidates of at most 90 seconds. There are no AI services, subscriptions or uploads.
+
+Candidates are potential feed activity, not confirmed kills by you. None are selected for export automatically. Select a row, Play to review it with audio, adjust Start/End and choose Apply times, then tick **Keep**. Use the full-VOD timeline and Add moment for events the detector missed, or Remove to discard a candidate. The orange scan area can be adjusted for HUD placement. Choose a built-in or saved Valorant output preset and use the Reel layout tab to check the approximate framing.
+
+**Export kept moments** creates one chronological 1080 x 1920, 60 fps reel in your Valorant export folder. Overlapping kept ranges appear once, and source audio is retained when present. Nothing publishes automatically. Cancel stops scanning/export and removes unfinished reel files. Existing exports and the VOD are preserved.
+
+The review is kept for this window only; closing an unexported review asks before discarding it. Auto Export finishes its current clip and pauses while the highlight window is open, then resumes its prior state. Scanning/export stops if a configured game runs. Detection samples twice a second and can miss quick events or mistake other players' activity for your highlights. Adjust the crop for different HUD layouts. Processing long VODs takes local CPU time and temporary disk space; this is a review-first draft tool, not an automatic best-play judge.

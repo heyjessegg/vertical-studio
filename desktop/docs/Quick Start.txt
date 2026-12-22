@@ -65,3 +65,7 @@ PREVIEW AUDIO
 Play/Pause, a seek timeline, Mute/Unmute and the preview volume slider sit below the canvas. Volume starts at 50% for this app session. It does not change Windows system volume or export loudness. Starting playback is always explicit. Pausing, seeking, switching presets, opening publishing, Settings or Auto Export tools, exporting or closing stops the active preview audio.
 
 Audio follows the first audio track in the clip. Clips without audio play silently. If audio cannot be opened, video continues with a status message. Moving playback uses the approximate editing compositor; Preview export checks the exact appearance.
+
+VALORANT HIGHLIGHT REELS
+Choose Create highlight reel, then Open Valorant VOD (finished 16:9 footage). The local scan proposes kill-feed activity with adjustable before/after time. Select each candidate to play it, adjust Start/End with Apply times, then tick Keep. Nothing is kept automatically. Add moment lets you mark missed action from the full-VOD timeline. Export kept moments combines selected ranges into one vertical reel in the Valorant export folder. The Reel layout tab previews the chosen Valorant preset; Show scan area marks the adjustable detection crop. No cloud service or ongoing fee is involved.
+The feed may show other players' kills; review is required. Cancel stops work without saving an unfinished reel. Closing discards the session after a warning. Auto Export pauses while this tool is open and resumes afterward; scans/exports stop if a configured game runs.

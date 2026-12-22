@@ -181,3 +181,11 @@ Recorded the owner's download-and-run GitHub distribution goal and Worldwide has
 ## Withdraw hosted AI caption plan · 2026-12-23
 
 Recorded the preference to avoid ongoing costs and stopped the proposed footage-analysis/trend service work. Existing local caption suggestions remain available. Documentation-only change: diff checks passed; no application rebuild or deployment was needed.
+
+## Local Valorant highlight reel review · 2026-12-23
+
+Added Create highlight reel to the editor. Open a finished Valorant VOD to scan kill-feed activity locally, review candidate moments with audio, adjust trim times, add/remove moments and explicitly tick Keep. Adjustable padding and detection crop help different footage. Built-in/saved Valorant layouts and a portrait preview are available. Export combines only kept ranges into one chronological 1080p60 reel; overlaps appear once. No AI service, account or ongoing fee is involved.
+
+Candidates are heuristic feed activity, not confirmed personal kills. The review is session-only with discard warnings. Auto Export pauses while the tool is open and resumes afterward; configured games block or interrupt scan/render work. Cancellation cleans unfinished reel files; originals and existing exports remain intact.
+
+Focused synthetic highlight checks, Windows build, complete offline suite and deployment fixtures passed. Reviewed the synthetic UI screenshot. Deployed 15 hash-verified program files and preserved all 12 audited local files before restarting Auto Export in the tray. Retained the latest recovery backup and updated guides/project memory. Personal VOD detection accuracy remains unverified; no live provider upload occurred.

@@ -168,3 +168,9 @@ AI captions based on clip content remain requested but unimplemented. The recomm
 ## AI caption plan withdrawn · 2026-12-23
 
 The owner prefers no ongoing costs and authorized abandoning footage-based AI captions if unavailable under that constraint. Combined with the download-and-run requirement, stop the proposed hosted AI/trend service work and retain the existing local editable suggestions. This supersedes the pending AI implementation direction above; it is not a claim that local video AI is impossible. No suitable no-service-cost, minimal-setup implementation has been established for this app. Do not introduce paid hosting, API usage or model installation without a new owner decision. Keep avoiding ongoing service costs in future design choices. Worldwide remains the targeting preference if a future trend feature is reconsidered.
+
+## Local Valorant highlight reels · 2026-12-23
+
+The owner requested one-button candidate discovery from VODs followed by review before exporting, entirely local with no ongoing costs. Create highlight reel opens a separate review tool without changing the main editor's clip/layout. A twice-per-second kill-feed scan proposes windows with configurable lead-in/follow-up, merges overlaps and splits long activity into at most 90-second candidates. It detects feed activity, not player identity or best plays; every candidate starts unchecked. Playback, trim edits, manual additions/removal and Keep selection precede one chronological vertical reel export.
+
+Use existing local video tools and built-in/saved Valorant layouts. No AI model, hosted service, account access or social publication was added. Auto Export pauses through the existing coordinated configuration path while the tool is open, preserving its previous pause state. Scanning/rendering stops when configured games run. Review sessions are not persisted; closing unsaved review asks before discarding. Existing VODs/presets/exports remain unchanged.
