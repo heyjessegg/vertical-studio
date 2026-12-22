@@ -288,6 +288,31 @@ partial class Studio {
  }
 
  class BuiltInLayout {public int Game;public override string ToString(){return Game==0?"Valorant - Square (178%) [built-in]":"Rocket League - Tall (222%) [built-in]";}}
+ class LayoutPlayback:IDisposable {
+ readonly object gate=new object();
+ Process process;Bitmap pending;double pendingTime;bool stopped,finished;string error="";
+ public readonly Task Completion;
+ public LayoutPlayback(string source,double start){
+ process=Run("ffmpeg7","-nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+" -re -i "+Q(source)+" -an -vf fps=30,scale=960:540 -pix_fmt bgr24 -f rawvideo pipe:1");
+ Completion=Task.Run(()=>Decode(start));
+ }
+ void Decode(double start){
+ var current=process;var errors=current.StandardError.ReadToEndAsync();
+ try{
+ byte[] pixels=new byte[960*540*3];int index=0;
+ while(true){int used=0;while(used<pixels.Length){int count=current.StandardOutput.BaseStream.Read(pixels,used,pixels.Length-used);if(count==0)break;used+=count;}if(used==0)break;if(used!=pixels.Length)throw new IOException("Incomplete preview frame.");
+ var image=new Bitmap(960,540,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+ var data=image.LockBits(new Rectangle(0,0,960,540),System.Drawing.Imaging.ImageLockMode.WriteOnly,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+ try{System.Runtime.InteropServices.Marshal.Copy(pixels,0,data.Scan0,pixels.Length);}finally{image.UnlockBits(data);}
+ lock(gate){if(stopped){image.Dispose();break;}if(pending!=null)pending.Dispose();pending=image;pendingTime=start+index/30.0;}index++;
+ }
+ current.WaitForExit();string detail=errors.Result;if(current.ExitCode!=0)throw new IOException("Cannot play this clip. "+detail);
+ }catch(Exception ex){lock(gate){if(!stopped)error=ex.Message;}}
+ finally{lock(gate){finished=true;process=null;}current.Dispose();}
+ }
+ public Bitmap Take(out double time,out bool done,out string failure){lock(gate){var image=pending;pending=null;time=pendingTime;done=finished;failure=error;return image;}}
+ public void Dispose(){lock(gate){stopped=true;if(pending!=null){pending.Dispose();pending=null;}if(process!=null)try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}}
+ }
  class LayoutDesigner:Form {
  int builtIn=-1;
  Button quickSettingsButton;
@@ -299,6 +324,12 @@ partial class Studio {
  double clipLength;
  bool loading,busy;
  Bitmap frame;
+ LayoutPlayback playback;
+ readonly Timer playbackTimer=new Timer{Interval=33};
+ readonly TrackBar timeline=new TrackBar{Minimum=0,Maximum=10000,TickStyle=TickStyle.None,AutoSize=false,Height=30};
+ readonly Label playbackTime=new Label{Text="0:00 / 0:00",TextAlign=ContentAlignment.MiddleRight};
+ Button playButton;
+ bool scrubbing;
  readonly List<string> undo=new List<string>(),redo=new List<string>();
  readonly LayoutCanvas canvas=new LayoutCanvas(),crop=new LayoutCanvas{Source=true};
  readonly ListBox elements=new ListBox();
@@ -329,7 +360,7 @@ partial class Studio {
  void ChoosePreset(){
  object selected=presets.SelectedItem;if(selected==null||loading||busy)return;
  try{
- if(!LeaveLayout()){RefreshPresets();return;}
+ if(!LeaveLayout()){RefreshPresets();return;}PausePlayback();
  var original=selected as BuiltInLayout;
  if(original!=null){model=LayoutLibrary.FromLegacy(original.Game,Read(original.Game));builtIn=original.Game;}
  else{model=LayoutLibrary.Load(((CanvasPreset)selected).Id);builtIn=-1;}
@@ -354,7 +385,7 @@ partial class Studio {
  var value=LayoutLibrary.Copy(model);if(copy){string name=AskName("Save a new preset",model.Name+" copy");if(name==null)return false;value.Id=Guid.NewGuid().ToString("N");value.Name=name;}
  try{LayoutLibrary.Save(value);model=value;builtIn=-1;saved=Snapshot();RefreshPresets();Changed(true);message.Text="Preset saved locally. Use Auto Export games to assign it to a game.";return true;}catch(Exception ex){MessageBox.Show(this,ex.Message,"Cannot save preset");return false;}
  }
- void NewLayout(CanvasPreset next){if(!LeaveLayout())return;builtIn=-1;model=LayoutLibrary.Copy(next);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";saved=Snapshot();undo.Clear();redo.Clear();RefreshPresets();Changed(true);message.Text="New layout. Name it, choose a game, and save when ready.";UpdateReference();}
+ void NewLayout(CanvasPreset next){if(!LeaveLayout())return;PausePlayback();builtIn=-1;model=LayoutLibrary.Copy(next);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";saved=Snapshot();undo.Clear();redo.Clear();RefreshPresets();Changed(true);message.Text="New layout. Name it, choose a game, and save when ready.";UpdateReference();}
  void Undo(bool forward){var from=forward?redo:undo;var to=forward?undo:redo;if(from.Count==0)return;to.Add(Snapshot());model=new JavaScriptSerializer().Deserialize<CanvasPreset>(from.Last());from.RemoveAt(from.Count-1);if(!model.Elements.Any(e=>e.Id==selectedId))selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";RefreshPresets();Changed(true);}
  void Add(string kind){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");var layer=new LayoutElement{Kind=kind,Name=kind=="Video"?"New crop":kind};if(kind=="Text"){layer.X=80;layer.Y=120;layer.Width=920;layer.Height=180;}if(kind=="Image"){using(var picker=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp",Title="Add a local image"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;layer.Asset=LayoutLibrary.ImportImage(picker.FileName);}layer.X=60;layer.Y=60;layer.Width=300;layer.Height=300;}Checkpoint();model.Elements.Add(layer);selectedId=layer.Id;Changed(true);}
  void CropMenu(){var menu=new ContextMenuStrip();menu.Items.Add("Free crop",null,(o,e)=>{try{Add("Video");}catch(Exception ex){MessageBox.Show(this,ex.Message,"Crop preset");}});menu.Items.Add(new ToolStripSeparator());foreach(string name in new[]{"Valorant automatic kill feed","Rocket League boost meter"}){string value=name;menu.Items.Add(value,null,(o,e)=>{try{AddCropPreset(value);}catch(Exception ex){MessageBox.Show(this,ex.Message,"Crop preset");}});}menu.Show(Cursor.Position);}
@@ -362,10 +393,25 @@ partial class Studio {
  void DeleteElement(){if(Selected==null)return;if(Selected.Locked){message.Text="Unlock this element before deleting it.";return;}Checkpoint();model.Elements.Remove(Selected);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";Changed(true);}
  void Duplicate(){if(Selected==null)return;if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");Checkpoint();var copy=LayoutLibrary.Copy(Selected);copy.Id=Guid.NewGuid().ToString("N");copy.Name=(copy.Name.Length>52?copy.Name.Substring(0,52):copy.Name)+" copy";copy.Locked=false;model.Elements.Add(copy);selectedId=copy.Id;Changed(true);}
  void Reorder(int direction){if(Selected==null)return;int index=model.Elements.IndexOf(Selected),next=index+direction;if(next<0||next>=model.Elements.Count)return;Checkpoint();var value=Selected;model.Elements.RemoveAt(index);model.Elements.Insert(next,value);Changed(true);}
+ static string ClockText(double seconds){var span=TimeSpan.FromSeconds(Math.Max(0,seconds));return ((int)span.TotalMinutes).ToString()+":"+span.Seconds.ToString("00");}
+ void UpdateTimeline(){double at=(double)seek.Value;timeline.Enabled=playButton.Enabled=PreviewSource!=""&&clipLength>0;timeline.Value=clipLength>0?Math.Max(0,Math.Min(10000,(int)Math.Round(at/clipLength*10000))):0;playbackTime.Text=ClockText(at)+" / "+ClockText(clipLength);}
+ void PausePlayback(){playbackTimer.Stop();if(playback!=null){playback.Dispose();playback=null;}if(playButton!=null)playButton.Text="Play";}
+ void TogglePlayback(){
+ if(busy)return;if(playback!=null){PausePlayback();message.Text="Paused. Drag the timeline to seek, or edit the layout.";return;}
+ if(PreviewSource==""||clipLength<=0){message.Text="Choose a preset reference or open a clip to play.";return;}
+ double at=(double)seek.Value;if(at>=Math.Max(0,clipLength-.05)){seek.Value=0;at=0;}
+ try{playback=new LayoutPlayback(PreviewSource,at);playButton.Text="Pause";playbackTimer.Start();message.Text="Playing silent editing preview. Blur and feed edges are approximate; Preview export checks the exact result.";}catch(Exception ex){PausePlayback();message.Text="Playback unavailable. "+ex.Message;}
+ }
+ void PlaybackTick(){
+ if(playback==null)return;double at;bool done;string error;var image=playback.Take(out at,out done,out error);
+ if(image!=null){if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;seek.Value=(decimal)Math.Min(Math.Max(0,clipLength-.001),at);UpdateTimeline();canvas.Invalidate();crop.Invalidate();}
+ if(done){PausePlayback();message.Text=error!=""?error:"End of preview. Press Play to replay.";if(error==""){seek.Value=(decimal)Math.Min(clipLength,(double)seek.Maximum);UpdateTimeline();}}
+ }
+ void SeekTimeline(){if(busy)return;PausePlayback();seek.Value=(decimal)(timeline.Value/10000.0*Math.Max(0,clipLength-.05));UpdateTimeline();if(!scrubbing)RefreshFrame();}
  void ClearFrame(){if(frame!=null)frame.Dispose();frame=null;canvas.Frame=crop.Frame=null;canvas.Invalidate();crop.Invalidate();}
  async void UpdateReference(){await ShowReference();}
  async Task ShowReference(){
- if(busy||clip!="")return;busy=true;Enabled=false;reference="";clipLength=0;ClearFrame();trimIn.Enabled=trimOut.Enabled=false;fileLabel.Text="Preset reference / "+model.Game;
+ if(busy||clip!="")return;PausePlayback();busy=true;Enabled=false;reference="";clipLength=0;ClearFrame();trimIn.Enabled=trimOut.Enabled=false;fileLabel.Text="Preset reference / "+model.Game;
  try{
  string sample=CustomReferenceClip(model.Game);
  if(sample==null){message.Text="No reference clip for this preset. Open a clip to preview it.";return;}
@@ -373,21 +419,21 @@ partial class Studio {
  double length=await Task.Run(()=>BatchDuration(sample));reference=sample;clipLength=length;seek.Value=(decimal)Math.Min(length*.5,21);await ReadFrame();
  message.Text="Preset reference. Edit the layout or preview the result. Open a clip before exporting MP4.";
  }catch(Exception ex){reference="";clipLength=0;ClearFrame();message.Text="Reference preview unavailable. "+ex.Message;}
- finally{busy=false;Enabled=true;}
+ finally{busy=false;Enabled=true;UpdateTimeline();}
  }
  async void OpenClip(){using(var picker=new OpenFileDialog{Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips,Title="Open a 16:9 recording from any game"})if(picker.ShowDialog(this)==DialogResult.OK)await LoadClip(picker.FileName);}
  async Task LoadClip(string path){
- if(busy)return;busy=true;Enabled=false;try{double length=await Task.Run(()=>BatchDuration(path));clip=path;reference="";clipLength=length;ClearFrame();trimIn.Enabled=trimOut.Enabled=true;seek.Value=(decimal)Math.Min(1,length/2);trimIn.Value=trimOut.Value=0;fileLabel.Text=Path.GetFileName(path);await ReadFrame();message.Text="Drag elements on the portrait. Drag crop handles on the source. Preview export checks the exact result.";}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;}
+ if(busy)return;PausePlayback();busy=true;Enabled=false;try{double length=await Task.Run(()=>BatchDuration(path));clip=path;reference="";clipLength=length;ClearFrame();trimIn.Enabled=trimOut.Enabled=true;seek.Value=(decimal)Math.Min(1,length/2);trimIn.Value=trimOut.Value=0;fileLabel.Text=Path.GetFileName(path);await ReadFrame();message.Text="Drag elements on the portrait. Drag crop handles on the source. Preview export checks the exact result.";}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;UpdateTimeline();}
  }
  async Task ReadFrame(){
  if(PreviewSource=="")return;double at=Math.Min((double)seek.Value,Math.Max(0,clipLength-.05));string path=PreviewSource;
  var image=await Task.Run(()=>{string temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png");try{using(var process=Run("ffmpeg7","-nostdin -loglevel error -ss "+at.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(path)+" -vf scale=960:540 -frames:v 1 "+Q(temp))){var err=process.StandardError.ReadToEndAsync();process.StandardOutput.ReadToEnd();process.WaitForExit();if(process.ExitCode!=0||!File.Exists(temp))throw new IOException("Cannot preview this frame. "+err.Result);}using(var loaded=Image.FromFile(temp))return new Bitmap(loaded);}finally{if(File.Exists(temp))File.Delete(temp);}});
  if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;canvas.Invalidate();crop.Invalidate();
  }
- async void RefreshFrame(){if(busy)return;if(PreviewSource==""){await ShowReference();return;}busy=true;Enabled=false;try{await ReadFrame();}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;}}
+ async void RefreshFrame(){if(busy)return;PausePlayback();if(PreviewSource==""){await ShowReference();return;}busy=true;Enabled=false;try{await ReadFrame();}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;UpdateTimeline();}}
  async void Export(bool still){
  if(busy)return;if((!still&&clip=="")||PreviewSource==""){message.Text="Open a clip first. Reference footage is for preview only.";return;}
- string output=null;busy=true;Enabled=false;try{
+ PausePlayback();string output=null;busy=true;Enabled=false;try{
  var copy=LayoutLibrary.Copy(model);copy.Validate();double start=still?Math.Min((double)seek.Value,Math.Max(0,clipLength-.05)):(double)trimIn.Value,end=still?clipLength:trimOut.Value==0?clipLength:(double)trimOut.Value;if(start>=end||end>clipLength)throw new IOException("Choose In and Out times inside this recording.");
  output=still?Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png"):LayoutLibrary.Output(FolderSettings.Load().Exports,clip,copy,copy.Game);
  progress.Value=0;message.Text=still?"Rendering an exact preview...":"Exporting 1080p60...";string source=PreviewSource;bool useGpu=gpu.Checked;
@@ -417,7 +463,10 @@ partial class Studio {
  var toolbar=new Panel{Dock=DockStyle.Top,Height=54};Controls.Add(toolbar);
  ButtonAt(toolbar,"Open clip",12,10,110,OpenClip);ButtonAt(toolbar,"Undo",132,10,72,()=>Undo(false));ButtonAt(toolbar,"Redo",212,10,72,()=>Undo(true));ButtonAt(toolbar,"Preview export",296,10,146,()=>Export(true));var export=ButtonAt(toolbar,"Export MP4",452,10,140,()=>Export(false));export.BackColor=Color.FromArgb(65,195,170);export.ForeColor=Color.Black;
  ButtonAt(toolbar,"Open exports",602,10,136,()=>{string folder=FolderSettings.Load().Exports;Directory.CreateDirectory(folder);Process.Start("explorer.exe",lastOutput!=""&&File.Exists(lastOutput)?"/select,"+Q(lastOutput):Q(folder));});ButtonAt(toolbar,"Auto Export games",748,10,190,AssignGames);
- var footer=new Panel{Dock=DockStyle.Bottom,Height=76};Place(footer,fileLabel,12,4,600,22);LabelAt(footer,"Frame",12,35,52);Place(footer,seek,65,34,83);ButtonAt(footer,"Refresh frame",158,32,135,RefreshFrame);LabelAt(footer,"In (s)",310,35,52);Place(footer,trimIn,365,34,83);LabelAt(footer,"Out (0 = end)",464,35,108);Place(footer,trimOut,578,34,83);Place(footer,gpu,690,34,230);fileLabel.Text="Open a 16:9 recording from any game. Layouts stay local.";
+ var footer=new Panel{Dock=DockStyle.Bottom,Height=118,Width=ClientSize.Width};Place(footer,fileLabel,12,4,600,22);LabelAt(footer,"Frame",12,35,52);Place(footer,seek,65,34,83);ButtonAt(footer,"Refresh frame",158,32,135,RefreshFrame);LabelAt(footer,"In (s)",310,35,52);Place(footer,trimIn,365,34,83);LabelAt(footer,"Out (0 = end)",464,35,108);Place(footer,trimOut,578,34,83);Place(footer,gpu,690,34,230);fileLabel.Text="Open a 16:9 recording from any game. Layouts stay local.";
+ playButton=ButtonAt(footer,"Play",12,76,90,TogglePlayback);Place(footer,timeline,112,76,880,30);timeline.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;Place(footer,playbackTime,1000,76,224,30);playbackTime.Anchor=AnchorStyles.Right|AnchorStyles.Top;
+ timeline.MouseDown+=(o,e)=>{if(busy)return;PausePlayback();scrubbing=true;};timeline.Scroll+=(o,e)=>SeekTimeline();timeline.MouseUp+=(o,e)=>{scrubbing=false;SeekTimeline();};
+ playbackTimer.Tick+=(o,e)=>PlaybackTick();seek.Enter+=(o,e)=>PausePlayback();seek.ValueChanged+=(o,e)=>UpdateTimeline();
  Controls.Add(footer);Controls.Add(message);Controls.Add(progress);
  var workspace=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1};workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,280));workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,416));
  var library=new Panel{Dock=DockStyle.Fill,AutoScroll=true};var inspector=new Panel{Dock=DockStyle.Fill,AutoScroll=true};workspace.Controls.Add(library,0,0);workspace.Controls.Add(canvas,1,0);workspace.Controls.Add(inspector,2,0);canvas.Dock=DockStyle.Fill;Controls.Add(workspace);workspace.BringToFront();
@@ -427,7 +476,7 @@ partial class Studio {
  ButtonAt(library,"Delete preset",130,254,114,()=>{if(builtIn>=0){message.Text="Built-in presets stay available. Save a named copy to create or delete your own version.";return;}if(MessageBox.Show(this,"Delete this saved preset? Your clips and exports stay in place.","Delete preset",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;LayoutLibrary.Delete(model.Id);saved=Snapshot();NewLayout(LayoutLibrary.Starter("Blurred gameplay"));});
  LabelAt(library,"ELEMENTS / TOP LAYER FIRST",12,306,232);Place(library,elements,12,336,232,174);
  ButtonAt(library,"Add crop...",12,520,108,CropMenu);ButtonAt(library,"Add text",130,520,114,()=>Add("Text"));ButtonAt(library,"Add image",12,560,108,()=>Add("Image"));ButtonAt(library,"Duplicate",130,560,114,Duplicate);ButtonAt(library,"Move up",12,600,108,()=>Reorder(1));ButtonAt(library,"Move down",130,600,114,()=>Reorder(-1));ButtonAt(library,"Delete element",12,640,232,DeleteElement);
- if(quickSettings!=null)quickSettingsButton=ButtonAt(library,"Quick preset settings",12,686,232,()=>{if(builtIn<0||!LeaveLayout())return;int game=builtIn;var updated=quickSettings(game);if(updated!=null){saved=Snapshot();NewLayout(updated);builtIn=game;RefreshPresets();}});
+ if(quickSettings!=null)quickSettingsButton=ButtonAt(library,"Quick preset settings",12,686,232,()=>{if(builtIn<0||!LeaveLayout())return;PausePlayback();int game=builtIn;var updated=quickSettings(game);if(updated!=null){saved=Snapshot();NewLayout(updated);builtIn=game;RefreshPresets();}});
  LabelAt(inspector,"ELEMENT / DRAG HANDLES TO RESIZE",12,12,370);Place(inspector,elementName,12,42,364);Place(inspector,visible,12,82,120);Place(inspector,locked,150,82,200);Place(inspector,fit,12,116,364);
  LabelAt(inspector,"SOURCE CROP / DRAG TO REFRAME",12,186,364);Place(inspector,crop,12,214,364,205);ButtonAt(inspector,"Reset source crop",12,426,364,()=>{if(Selected==null||Selected.Kind!="Video"||Selected.Locked)return;Edit(()=>{Selected.CropX=Selected.CropY=0;Selected.CropWidth=1920;Selected.CropHeight=1080;});});
  LabelAt(inspector,"POSITION AND SIZE",12,472,364);string[] names={"Left","Top","Width","Height"};for(int i=0;i<4;i++){int index=i,x=12+(i%2)*185,y=504+(i/2)*44;LabelAt(inspector,names[i],x,y,65);dimensions[i]=new NumericUpDown{Maximum=i%2==0?1080:1920,Minimum=i<2?0:16};Place(inspector,dimensions[i],x+66,y,106);dimensions[i].ValueChanged+=(o,e)=>{if(loading)return;Edit(()=>{var layer=Selected;int value=(int)dimensions[index].Value;if(index==0)layer.X=Math.Min(1080-layer.Width,value);if(index==1)layer.Y=Math.Min(1920-layer.Height,value);if(index==2)layer.Width=Math.Min(1080-layer.X,value);if(index==3)layer.Height=Math.Min(1920-layer.Y,value);});Inspect();};}
@@ -442,8 +491,8 @@ partial class Studio {
  foreach(var view in new[]{canvas,crop}){view.SelectElement=Select;view.BeginEdit=Checkpoint;view.Edited=()=>{Changed(false);Inspect();};}
  canvas.KeyDown+=(o,e)=>{if(e.KeyCode==Keys.Delete){DeleteElement();e.Handled=true;}else if(Selected!=null&&!Selected.Locked&&new[]{Keys.Left,Keys.Right,Keys.Up,Keys.Down}.Contains(e.KeyCode)){int step=e.Shift?10:1;Edit(()=>{Selected.X=Math.Max(0,Math.Min(1080-Selected.Width,Selected.X+(e.KeyCode==Keys.Left?-step:e.KeyCode==Keys.Right?step:0)));Selected.Y=Math.Max(0,Math.Min(1920-Selected.Height,Selected.Y+(e.KeyCode==Keys.Up?-step:e.KeyCode==Keys.Down?step:0)));});Inspect();e.Handled=true;}};
  KeyDown+=(o,e)=>{if(e.Control&&e.KeyCode==Keys.S){SavePreset(e.Shift);e.SuppressKeyPress=true;}else if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)&&!(ActiveControl is TextBox)){Undo(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;}};
- FormClosing+=(o,e)=>{if(busy){e.Cancel=true;return;}e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{if(frame!=null)frame.Dispose();};
- RefreshPresets();Changed(true);message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
+ FormClosing+=(o,e)=>{if(busy){e.Cancel=true;return;}PausePlayback();e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{PausePlayback();playbackTimer.Dispose();if(frame!=null)frame.Dispose();};
+ RefreshPresets();Changed(true);UpdateTimeline();message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
  if(starting.Game=="Valorant")message.Text="Valorant kill-feed crops can hide empty rows automatically. Adjust the source crop for your HUD scale.";
  Shown+=async(o,e)=>{if(!String.IsNullOrEmpty(source))await LoadClip(source);else await ShowReference();};
  }

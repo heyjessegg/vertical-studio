@@ -87,3 +87,13 @@ Added synthetic designer checks for startup, built-in/custom reference switching
 Verification: the Windows build, complete offline suite and deployment preservation/rollback fixtures passed. All 17 program files were installed and hash-verified with backups. All nine audited local settings, presets, samples and history files retained their hashes before restarting one watcher. Provider tests were mocked; no live upload occurred. Installed visual inspection was not completed because the active full-screen game obscured the editor capture; synthetic UI and renderer checks passed.
 
 Follow-up installed visual verification completed: the designer loaded the Rocket League reference on opening, switched automatically to Valorant, and loaded the saved custom Rocket League boost layout with the full meter visible. Portrait and source-crop panels showed the corresponding local samples, labelled as references with trim controls disabled. No clip was explicitly imported, no preset was modified and no export or upload was performed. This documentation-only follow-up did not require another build or deployment.
+
+## Designer playback and timeline · 2026-12-22
+
+Added Play/Pause, a seekable timeline and elapsed/total time to the layout designer. Silent 30 fps previews update both the portrait and source panel, including automatic kill-feed visibility and boost crops. Elements remain editable while playing. Scrubbing pauses and reads the selected frame; Play at the end restarts. Reference previews remain protected from MP4 export, and export trim is unchanged.
+
+Playback retains only the latest decoded frame and stops its owned FFmpeg decoder on pause, source/preset changes, exact preview/export and close. Errors return the UI to a paused state. Editing blur and feed edges remain approximate; exact previews and export rendering are unchanged. Audio preview and keyframes are not included.
+
+Added synthetic checks for frame/time advancement, changing feed rows, pause stability, seeking, end/replay, reference safety, decoder failure and cleanup. Updated the operator guide, README, project memory and engineering handoff.
+
+Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures. All 17 program files were hash-verified with backups; nine audited local settings, presets, samples and history files were unchanged before restarting one watcher. Installed local checks confirmed moving Rocket League boost and Valorant kill-feed references, pause and timeline seeking. No preset was changed and no live export/upload occurred during those UI checks. Provider tests remained mocked; alternate DPI and audio playback were not tested.

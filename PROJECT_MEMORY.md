@@ -96,3 +96,7 @@ Private Valorant footage revealed an empty solid red bar being treated as a kill
 ## Designer reference footage · 2026-12-22
 
 The owner requested automatic sample previews in the designer, matching the main screen. Opening the designer without imported footage and choosing a preset now loads a local sample by game name. Reference footage remains separate from the imported clip, is clearly labelled and cannot become an MP4 export implicitly. Exact preview stills are allowed. Importing footage takes precedence and subsequent preset selection preserves it and its trim. Missing or unreadable references clear stale images. Samples and clip selection are never saved into preset JSON.
+
+## Designer playback and timeline · 2026-12-22
+
+The owner requested moving previews to inspect kill feeds and boost meters throughout clips. This supersedes the earlier playback deferral: the designer now offers Play/Pause, a seek timeline and elapsed/total time for references and imported clips. Preview is silent at 30 fps, using the existing editing compositor and per-frame feed detection; exact blur and feathering remain available through Preview export. Audio preview and keyframes remain deferred. Playback spans the whole source and does not change export trim or preset persistence. Scrubbing pauses; end-of-clip Play restarts. Source/preset changes and closing stop the owned decoder. Only the latest decoded frame is retained, allowing frame drops instead of unbounded memory growth on a busy PC.

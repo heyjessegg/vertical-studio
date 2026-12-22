@@ -1,4 +1,4 @@
-﻿VERTICAL STUDIO   /   QUICK START
+VERTICAL STUDIO   /   QUICK START
 
 Start AutoExport.exe once before saving new Medal clips. The editor and watcher share settings saved beside their executables.
 
@@ -33,7 +33,7 @@ Open a 16:9 clip from any game. Add crop... offers a free crop or a reusable HUD
 
 Ctrl+S saves; Ctrl+Shift+S saves a new copy; Ctrl+Z/Y undo/redo layout changes outside text entry. With the portrait focused, arrow keys nudge one pixel, Shift+arrow ten and Delete removes an unlocked element. Numeric positioning is also available.
 
-Frame and Refresh frame select the editing still. Preview export renders the exact result; interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. There is no moving playback or keyframe timeline. New Valorant copies retain automatic kill-feed detection when enabled in the original preset.
+Frame and Refresh frame select the editing still. Preview export renders the exact result; interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. Play / Pause and the timeline provide silent moving previews; keyframes are not supported. New Valorant copies retain automatic kill-feed detection when enabled in the original preset.
 
 Save the preset before assigning it under Auto Export games. Keep the local Layouts folder beside the app: it contains presets, copied overlay images and game assignments, but no source recording or trim selection. Updates preserve it. Saved layouts also appear in the main dropdown when you return from the designer. Importing a clip keeps a selected custom layout; custom batches apply it to all selected files. Built-in batches still detect each game.
 
@@ -52,3 +52,9 @@ Preset library inside the designer always lists Valorant and Rocket League above
 Automatic kill-feed detection checks for bright text/icon detail as well as row colour, hiding empty solid-colour bars. Adjust the source crop for a different HUD scale and check Preview export.
 
 The layout designer also loads a local reference automatically on opening and when selecting a built-in or saved preset. It matches the preset game to Source Clips, labels the footage as a reference and lets you reframe elements or use Preview export without importing a recording. Reference footage cannot be exported as MP4. Opening your own clip takes over; switching presets then preserves that clip and its trim times. Missing or unreadable samples show guidance and clear the old image.
+
+PLAYBACK / TIMELINE
+
+Use Play / Pause below the frame controls to watch a silent 30 fps editing preview. The portrait and source crop update together, including automatic kill-feed rows and boost crops. Drag the timeline to choose a time; releasing it shows that frame and leaves playback paused. The time display shows your position and clip duration. Frame and Refresh frame still let you choose an exact time. At the end, Play restarts from the beginning.
+
+Playback covers the source clip; In/Out still control the exported range. You can adjust elements while watching. Switching presets, loading a clip, rendering an exact preview/export or closing the designer stops playback. References can play but remain preview-only. Preview export checks exact blur and feed-edge rendering; playback has no audio and may skip displayed frames on a busy PC.

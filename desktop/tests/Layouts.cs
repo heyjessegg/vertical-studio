@@ -123,7 +123,7 @@ class LayoutTests {
  using(var form=(Form)Activator.CreateInstance(type,new object[]{Studio.LayoutLibrary.Starter("Blank"),""})){
  Exception failure=null;form.Shown+=(o,e)=>{try{
  var choices=(ComboBox)type.GetField("presets",inst).GetValue(form);Func<Studio.CanvasPreset> current=()=> (Studio.CanvasPreset)type.GetField("model",inst).GetValue(form);
- Action<int> select=game=>{choices.SelectedIndex=game;type.GetMethod("ChoosePreset",inst).Invoke(form,null);};
+ Action<int> select=game=>{Check((string)type.GetField("saved",inst).GetValue(form)==(string)type.GetMethod("Snapshot",inst).Invoke(form,null),"Built-in fixture unexpectedly has unsaved edits: "+type.GetMethod("Snapshot",inst).Invoke(form,null)+" saved: "+type.GetField("saved",inst).GetValue(form));choices.SelectedIndex=game;type.GetMethod("ChoosePreset",inst).Invoke(form,null);};
  Check(choices.Items[0].ToString().StartsWith("Valorant")&&choices.Items[1].ToString().StartsWith("Rocket League"),"Built-ins missing from designer library");
  select(0);Check(current().Game=="Valorant"&&current().Elements.Last().AutoFeed,"Valorant library copy lost automatic feed");string first=current().Id;
  select(1);Check(current().Game=="Rocket League"&&current().Elements.Count==2&&current().Elements[1].Height==1350,"Rocket League library copy changed geometry");
@@ -132,7 +132,7 @@ class LayoutTests {
  Check(choices.Items[0].ToString().StartsWith("Valorant")&&choices.Items[1].ToString().StartsWith("Rocket League")&&choices.SelectedItem is Studio.CanvasPreset,"Saving removed built-ins or selected the wrong entry");
  Check(!Directory.Exists(Path.Combine(root,"Valorant"))&&!Directory.Exists(Path.Combine(root,"Rocket League")),"Designer save modified original preset files");
  select(1);Check(current().Elements.Count==2,"Saved edits contaminated built-in template");
- }catch(Exception ex){failure=ex;}finally{form.Close();}};Application.Run(form);if(failure!=null)throw failure;
+ }catch(Exception ex){failure=ex;}finally{type.GetField("saved",inst).SetValue(form,type.GetMethod("Snapshot",inst).Invoke(form,null));form.Close();}};Application.Run(form);if(failure!=null)throw failure;
  }
  Console.WriteLine("Designer built-in library, switching, fresh copy IDs, independent save and original preservation passed.");
  }
@@ -145,6 +145,7 @@ class LayoutTests {
  Func<string,object> field=name=>type.GetField(name,inst).GetValue(form);Action<string,object[]> call=(name,args)=>{if(name=="ChoosePreset")Check((string)field("saved")== (string)type.GetMethod("Snapshot",inst).Invoke(form,null),"Reference loading unexpectedly edited the layout: "+type.GetMethod("Snapshot",inst).Invoke(form,null)+" saved: "+field("saved"));type.GetMethod(name,inst).Invoke(form,args);};
  Exception failure=null;form.Shown+=async(o,e)=>{try{
  await WaitDesigner(form);Check((string)field("reference")==valorant&&(string)field("clip")==""&&field("frame")!=null,"Initial designer reference missing or imported");
+ var referenceSeek=(NumericUpDown)field("seek");referenceSeek.Value=0;call("TogglePlayback",new object[0]);await WaitUntil(()=>referenceSeek.Value>.15M,"Reference playback did not advance");call("PausePlayback",new object[0]);Check((string)field("clip")=="","Playing a reference imported it");
  var choices=(ComboBox)field("presets");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);
  Check((string)field("reference")==rocket&&((Bitmap)field("frame")).GetPixel(10,10).B>200,"Preset selection did not replace source reference");
  var trim=(NumericUpDown)field("trimIn");Check(!trim.Enabled,"Reference trim enabled");string exports=Path.Combine(root,"Exports");int count=Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length;call("Export",new object[]{false});Check(!((bool)field("busy"))&&Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length==count,"Reference footage exported");
@@ -193,11 +194,32 @@ class LayoutTests {
  }finally{input=original;}
  Console.WriteLine("Crop presets passed: empty/two/five rows, independent moved/resized feeds, exact/editing preview, toggle, persistence and boost source crop.");
  }
+ static async Task WaitUntil(Func<bool> ready,string failure){var watch=Stopwatch.StartNew();while(!ready()){await Task.Delay(25);if(watch.Elapsed.TotalSeconds>15)throw new Exception(failure);}}
+ static void Playback(){
+ string source=Path.Combine(root,"CropPresets","source.mp4");var type=typeof(Studio).GetNestedType("LayoutDesigner",BindingFlags.NonPublic);
+ var preset=Studio.LayoutLibrary.FromLegacy(0,new[]{178,46,10,1320,92,592,200,490,831,314,1});
+ using(var form=(Form)Activator.CreateInstance(type,new object[]{preset,""})){
+ Func<string,object> field=name=>type.GetField(name,inst).GetValue(form);Action<string,object[]> call=(name,args)=>type.GetMethod(name,inst).Invoke(form,args);Func<object,Task> completion=player=>(Task)player.GetType().GetField("Completion").GetValue(player);
+ Exception failure=null;form.Shown+=async(o,e)=>{try{
+ await WaitDesigner(form);await (Task)type.GetMethod("LoadClip",inst).Invoke(form,new object[]{source});var seek=(NumericUpDown)field("seek");var timeline=(TrackBar)field("timeline");seek.Value=0;
+ Check(timeline.Right<=timeline.Parent.ClientSize.Width&&((Label)field("playbackTime")).Right<=timeline.Parent.ClientSize.Width,"Timeline outside footer");
+ call("TogglePlayback",new object[0]);var first=field("playback");await WaitUntil(()=>seek.Value>1.2M,"Playback time did not advance");call("TogglePlayback",new object[0]);decimal paused=seek.Value;await Task.Delay(200);Check(field("playback")==null&&seek.Value==paused,"Pause did not hold the displayed frame");await WaitUntil(()=>completion(first).IsCompleted,"Paused decoder did not stop");
+ var bitmap=(Bitmap)field("frame");int rows=(int)typeof(Studio.LayoutCanvas).GetMethod("PreviewFeedRows",stat).Invoke(null,new object[]{bitmap,new RectangleF(660,46,296,100)});Check(rows==2,"Moving preview did not update automatic kill feed");
+ timeline.Value=8500;call("SeekTimeline",new object[0]);await WaitDesigner(form);Check(seek.Value>2.4M&&seek.Value<2.6M,"Timeline seek chose wrong time");bitmap=(Bitmap)field("frame");rows=(int)typeof(Studio.LayoutCanvas).GetMethod("PreviewFeedRows",stat).Invoke(null,new object[]{bitmap,new RectangleF(660,46,296,100)});Check(rows==5,"Scrubbed frame did not show later feed state");
+ call("TogglePlayback",new object[0]);await WaitUntil(()=>field("playback")==null,"Playback did not stop at clip end");Check(seek.Value>=2.9M,"End position incorrect");call("TogglePlayback",new object[0]);Check(seek.Value==0,"Replay did not restart at beginning");
+ var active=field("playback");var choices=(ComboBox)field("presets");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);Check(field("playback")==null&&(string)field("clip")==source,"Preset switch did not stop decoder/preserve imported clip");await WaitUntil(()=>completion(active).IsCompleted,"Switched decoder did not exit");
+ call("TogglePlayback",new object[0]);active=field("playback");form.Close();Check(completion(active).Wait(5000),"Closing designer left decoder running");
+ }catch(Exception ex){failure=ex;}finally{call("PausePlayback",new object[0]);type.GetField("busy",inst).SetValue(form,false);type.GetField("saved",inst).SetValue(form,type.GetMethod("Snapshot",inst).Invoke(form,null));if(!form.IsDisposed)form.Close();}};Application.Run(form);if(failure!=null)throw failure;
+ }
+  string broken=Path.Combine(root,"broken-preview.mp4");File.WriteAllText(broken,"invalid synthetic video");var playerType=typeof(Studio).GetNestedType("LayoutPlayback",BindingFlags.NonPublic);
+ using(var failed=(IDisposable)Activator.CreateInstance(playerType,new object[]{broken,0.0})){var complete=(Task)playerType.GetField("Completion").GetValue(failed);Check(complete.Wait(5000),"Failed decoder did not finish");object[] values={0.0,false,""};var image=(Bitmap)playerType.GetMethod("Take").Invoke(failed,values);if(image!=null)image.Dispose();Check((bool)values[1]&&!String.IsNullOrEmpty((string)values[2]),"Decode error was not reported");}
+ Console.WriteLine("Playback passed: advancing frames/feed, pause, timeline seek, end/replay, preset switch and decoder cleanup.");
+ }
  [STAThread] static void Main(string[] args){
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}
  input=Path.Combine(root,"source.mp4");Run(engine,"-nostdin -loglevel error -loop 1 -framerate 30 -i "+Q(imagePath)+" -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "+Q(input));
- if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();DesignerReferences();return;}
- var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();
+ if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();if(args[2]=="playback"){HudCrops();Playback();}else DesignerReferences();return;}
+ var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();Playback();
  }
 }
