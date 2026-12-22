@@ -20,8 +20,8 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 
 1. Start Vertical Studio. Its internal Auto Export records existing clips on first use and watches for new ones in the configured clips folder (default `C:\Medal\Clips`). Use **Hide to tray** while playing, or launch with `--background` to start directly in the tray.
 2. To edit manually, open Vertical Studio. Drop one file to preview, trim and adjust the layout. Drop several to export full clips using game names in their paths. Exports get readable names, separate game folders and numbered suffixes on collisions.
-3. Open **Publish clips**. Select a row, tick destinations and review one platform at a time. Suggested titles and hashtags come from local templates. They are editable and do not transcribe speech or analyze the play.
-4. Check the video, recipient account, audience and caption. Each destination has its own final action.
+3. Open **Publish clips**. Select a row and tick destinations. Use **Publish selected platforms** for one combined review, or review a platform individually. Suggested titles and hashtags come from local templates. They are editable and do not transcribe speech or analyze the play.
+4. Check the video, recipient account, audience and caption. The combined action starts ready destinations after one confirmation. YouTube uses your chosen visibility, Instagram publishes when ready, and TikTok Studio still requires its final **Post** click.
 
 | Destination | Prepared video | What sends or publishes it |
 | --- | --- | --- |
@@ -30,6 +30,8 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 | YouTube | 1080 × 1920, 60 fps | Review title, description, audience and visibility. Private uploads can have a scheduled public release. |
 | TikTok Studio | 1080 × 1920, 60 fps | **Upload to TikTok Studio** starts sending the selected file in the app's TikTok window. The window attempts to fill the description. The creator clicks **Post** on TikTok. |
 | TikTok inbox | 1080 × 1920, 60 fps | Optional API upload sends a draft. Finish in TikTok. |
+
+**Publish selected platforms** acts on the current clip only. It requires connected YouTube/Instagram accounts, explains missing setup, and skips destinations with prior actions or saved uploads to prevent duplicates. Each platform keeps its own result; a failure does not resend successful destinations. Existing recovery and individual publishing actions remain available.
 
 These are upload targets. Platforms can transcode after submission. Conversion to 60 fps repeats frames from slower sources.
 

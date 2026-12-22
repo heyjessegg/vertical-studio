@@ -307,7 +307,7 @@ static class Social {
  var receipt=await Send("POST",uploadAddress,"",content,r=>{r.Headers.ExpectContinue=false;r.Headers.Authorization=new AuthenticationHeaderValue("OAuth",token);r.Headers.Add("offset","0");r.Headers.Add("file_size",size.ToString());});
  if(receipt.ContainsKey("success")&&!String.Equals(Get(receipt,"success"),"true",StringComparison.OrdinalIgnoreCase))throw new Exception("Instagram declined the file upload.");
  }catch(UnconfirmedReelUpload){unconfirmed=true;}
- // Only an explicit Publish Reel now action can reach publication.
+ // Publication requires an explicit individual or combined review confirmation.
  const int checks=5;
  const int intervalMs=60000;
  int readFailures=0;
@@ -369,7 +369,7 @@ class Publish:Form{
  ComboBox platform=new ComboBox(),privacy=new ComboBox(),audience=new ComboBox();
  TextBox body=new TextBox(),title=new TextBox();
  Label status,clipInfo,summary,titleLabel,postState,how;
- Button send,web,mark,recover;
+ Button send,web,mark,recover,publishAll;
  readonly System.Windows.Forms.Timer recoveryTimer=new System.Windows.Forms.Timer(){Interval=1000};
  public class RecoveryState {
  public string Name,Action,Guide;
@@ -463,8 +463,8 @@ class Publish:Form{
  void SaveDraft(){if(loading||current==null)return;current.text[page]=body.Text;current.title=title.Text;Persist(current,key);}
  void Note(int i,string msg){string line=DateTime.Now.ToString("dd MMM yyyy HH:mm")+"   "+platforms[i]+"   "+msg;current.history.Add(line);if(grid.CurrentRow!=null){var cell=grid.CurrentRow.Cells[i+1];cell.ToolTipText=msg;cell.Style.BackColor=Color.FromArgb(29,85,81);}current.status[i]=msg;SaveDraft();if(grid.CurrentRow!=null)DescribeRow(grid.CurrentRow,current);ShowState();}
  void ShowState(){
- if(current==null){ShowRecovery();return;}
- int n=current.selected.Count(v=>v);summary.Text=n==0?"Tick a destination next to your clip.":n+" selected   /   "+String.Join(", ",platforms.Where((v,i)=>current.selected[i]));
+ if(current==null){if(publishAll!=null)publishAll.Enabled=false;ShowRecovery();return;}
+ int n=current.selected.Count(v=>v);if(publishAll!=null){publishAll.Enabled=n>0&&!busy;publishAll.Text="Publish selected platforms ("+n+")";}summary.Text=n==0?"Tick a destination next to your clip.":n+" selected   /   "+String.Join(", ",platforms.Where((v,i)=>current.selected[i]));
  titleLabel.Text="YouTube title    "+title.Text.Length+"/100";
  postState.Text=current.status[page]??"No upload recorded";
  bool yt=page==0,enabled=current.selected[page];
@@ -707,6 +707,84 @@ class Publish:Form{
  }catch(Exception ex){if(ex is Social.AccessBlocked&&!String.IsNullOrEmpty(current.pendingId))Note(1,"Meta blocked access during status check. Saved upload retained.");MessageBox.Show(this,ex.Message+"\nCheck Instagram before retrying.","Instagram");}
  finally{busy=false;Enabled=true;ShowState();}
  }
+ class PublishTarget {
+ public int Platform;public string Caption,Title,Privacy,User="",Token="",Blocked="",Result="";public bool Kids;
+ }
+ static string CombinedBlock(PostDraft draft,int n){
+ if(n==1&&!String.IsNullOrEmpty(draft.pendingId))return "An Instagram upload is saved. Use Check saved upload; do not resend.";
+ if(!String.IsNullOrEmpty(draft.status[n])||draft.history.Any(h=>h.Contains("   "+platforms[n]+"   ")))return "An earlier action is recorded. Check History / recovery before another upload.";
+ return "";
+ }
+ async Task<List<PublishTarget>> PrepareSelected(){
+ CheckClip();SaveDraft();var targets=new List<PublishTarget>();
+ for(int n=0;n<3;n++){
+ if(!current.selected[n])continue;
+ var t=new PublishTarget{Platform=n,Caption=(current.text[n]??"").Trim(),Title=current.title.Trim(),Privacy=privacy.Text.ToLowerInvariant(),Kids=audience.SelectedIndex==2,Blocked=CombinedBlock(current,n)};targets.Add(t);
+ if(t.Blocked!="")continue;
+ if(n==0&&(t.Title.Length<1||t.Title.Length>100||t.Title.IndexOfAny(new[]{'<','>'})>=0||Encoding.UTF8.GetByteCount(t.Caption)>5000)){t.Blocked="Check the YouTube title (1–100 characters) and description (under 5,000 bytes).";continue;}
+ if(n==0&&audience.SelectedIndex==0){t.Blocked="Choose the YouTube audience in the publisher first.";continue;}
+ if(n==1&&t.Caption.Length>2200){t.Blocked="Shorten the Instagram caption to 2,200 characters.";continue;}
+ if(n==2){t.User="Account signed into TikTok Studio — check it before Post";continue;}
+ if(!Social.Configured(n)){t.Blocked="Connect "+platforms[n]+" in Accounts first. The individual browser workflow remains available.";continue;}
+ try{t.Token=await Social.Token(n);t.User=await Social.Identity(n,t.Token);if(t.User!=Social.SavedUser(n))throw new IOException("Account changed. Reconnect before uploading.");}catch(Exception ex){t.Blocked="Account check failed: "+ex.Message;}
+ }
+ return targets;
+ }
+ bool ReviewSelected(List<PublishTarget> targets){
+ using(var dialog=new Form()){Style(dialog);dialog.Text="Review selected platforms";dialog.ClientSize=new Size(760,650);
+ L(dialog,Path.GetFileName(file),20,14,720,30,true);
+ L(dialog,"One clip. Only the ready destinations below will run after confirmation.",20,48,720,32);
+ var details=new TextBox{ReadOnly=true};Field(dialog,details,20,90,720,420);
+ details.Text=String.Join("\r\n\r\n--------------------\r\n\r\n",targets.Select(t=>platforms[t.Platform]+" / "+(t.Blocked!=""?"SKIPPED — "+t.Blocked:t.User+"\r\n"+FormatFor(t.Platform)+"\r\n"+(t.Platform==0?"Upload now: "+t.Privacy+" / "+(t.Kids?"Made for kids":"Not made for kids")+"\r\nTitle: "+t.Title:t.Platform==1?"Publish Reel when processing finishes, using this account's visibility.":"Upload to TikTok Studio. You must click Post there; this does not publish automatically.")+"\r\n\r\nCaption:\r\n"+t.Caption)));
+ L(dialog,"Uploads run independently. A failure does not undo another platform's result.\nExisting uploads are skipped to prevent duplicates. Scheduling remains in the individual YouTube review.",20,520,720,68);
+ var cancel=B(dialog,"Cancel",20,600,180,()=>dialog.DialogResult=DialogResult.Cancel);dialog.CancelButton=cancel;dialog.ActiveControl=cancel;
+ int ready=targets.Count(t=>t.Blocked=="");var go=B(dialog,"Confirm "+ready+" uploads / publications",270,600,470,()=>dialog.DialogResult=DialogResult.OK,true);go.Enabled=ready>0;
+ return dialog.ShowDialog(this)==DialogResult.OK;
+ }}
+ async Task<string> PrepareStudioVideo(string originalPath,string identity){
+ using(var original=new FileStream(originalPath,FileMode.Open,FileAccess.Read,FileShare.Read)){
+ if(Id(originalPath)!=identity)throw new IOException("Clip changed. Review it again.");
+ if(!await Task.Run(()=>NeedsCopy(ff,original.Name,2)))return originalPath;
+ string folder=Path.Combine(Path.GetTempPath(),"VerticalStudio-Web");Directory.CreateDirectory(folder);string cacheKey=originalPath+"|"+identity+"|"+FormatFor(2),selected;
+ if(webCopies.TryGetValue(cacheKey,out selected)&&File.Exists(selected))return selected;
+ selected=Path.Combine(folder,"TikTok - "+FormatFor(2)+" - "+Guid.NewGuid().ToString("N")+".mp4");await Task.Run(()=>PrepareCopy(ff,original.Name,selected,2));webCopies[cacheKey]=selected;return selected;
+ }}
+ async Task RunSelected(PublishTarget t,string originalPath,string identity){
+ int n=t.Platform;bool attempted=false;string temp=null;
+ try{
+ if(Id(originalPath)!=identity)throw new IOException("Clip changed. Review it again.");
+ if(CombinedBlock(current,n)!="")throw new IOException("This destination now has a recorded action. Check recovery.");
+ if(n==2){
+ string selected=await PrepareStudioVideo(originalPath,identity);CheckClip();attempted=true;Note(n,"Transfer started. Check TikTok Studio before retrying.");StartStudio(selected,t.Caption);Note(n,"Opened TikTok Studio. Finish and verify on TikTok.");t.Result="Finish in TikTok Studio";return;
+ }
+ // Recheck the reviewed identity immediately before sending, without accepting a changed account.
+ t.Token=await Social.Token(n);string user=await Social.Identity(n,t.Token);if(user!=t.User||user!=Social.SavedUser(n))throw new IOException("Account changed after review. Reconnect and review again.");
+ using(var original=new FileStream(originalPath,FileMode.Open,FileAccess.Read,FileShare.Read)){
+ if(Id(originalPath)!=identity)throw new IOException("Clip changed. Review it again.");
+ if(await Task.Run(()=>NeedsCopy(ff,original.Name,n))){temp=Path.Combine(Path.GetTempPath(),"VerticalStudio-"+Guid.NewGuid().ToString("N")+".mp4");await Task.Run(()=>PrepareCopy(ff,original.Name,temp,n));}
+ using(var stream=temp!=null?File.OpenRead(temp):original){
+ string info=FormatFor(n)+" / "+(stream.Length/1000000.0).ToString("0.0")+" MB";
+ Note(n,info+" / Transfer started. Check the account before retrying.");attempted=true;
+ try{string result=await Social.Transfer(n,t.Token,stream,t.Title,t.Caption,t.Privacy,t.Kids,null,msg=>status.Text=platforms[n]+" / "+msg);Note(n,result);t.Result=RecoveryFor(current,n).Name;}
+ catch(Social.WaitingReel pending){current.pendingId=pending.Container;current.pendingCaption=t.Caption;current.pendingUser=t.User;current.pendingQuality=info;current.pendingTest=false;current.nextCheckUtc=DateTime.UtcNow.AddMinutes(1).Ticks;Note(n,pending.Blocked?"Meta blocked access during processing. Upload ID saved. Check again after access is restored.":"Not published. Use Check Instagram upload later. No need to resend.");t.Result="Saved upload — check recovery";}
+ }
+ }
+ }catch(Exception ex){t.Result=attempted?"Outcome unknown — check platform":"Not sent — "+ex.Message;Note(n,attempted?"Result uncertain. Check "+platforms[n]+" before retrying.":"Preparation failed. No upload started. "+ex.Message);}
+ finally{if(temp!=null)try{File.Delete(temp);}catch{}}
+ }
+ async void PublishSelected(){await PublishSelectedAsync();}
+ async Task PublishSelectedAsync(){
+ if(busy||current==null||!current.selected.Any(x=>x))return;busy=true;Enabled=false;
+ try{
+ status.Text="Checking selected destinations. No video sent yet.";var targets=await PrepareSelected();Enabled=true;
+ if(!ReviewSelected(targets)){status.Text="Review cancelled. No video sent.";return;}
+ Enabled=false;CheckClip();string originalPath=file,identity=key;
+ var ready=targets.Where(t=>t.Blocked=="").ToArray();
+ await Task.WhenAll(ready.Select(t=>RunSelected(t,originalPath,identity)));
+ status.Text=String.Join(" / ",targets.Select(t=>platforms[t.Platform]+": "+(t.Blocked!=""?"Skipped":t.Result)));
+ }catch(Exception ex){status.Text="Could not finish selected platforms: "+ex.Message;MessageBox.Show(this,status.Text,"Publish selected platforms");}
+ finally{busy=false;Enabled=true;ShowState();}
+ }
  async void Direct(){
  if(busy||current==null||!current.selected[page])return;
  if(!Social.Configured(page)){Accounts();return;}
@@ -796,7 +874,7 @@ class Publish:Form{
  grid.CellClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&e.ColumnIndex<=3)platform.SelectedIndex=e.ColumnIndex-1;};
  grid.CellContentClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex==4&&!busy&&current!=null){int next=RecoveryPage(current);if(next>=0){platform.SelectedIndex=next;ShowState();status.Text="Review the recovery guidance on the right. No request has been sent.";}}};
  summary=L(this,"",18,551,437,30,true);
- L(this,"Tick each destination, then review one platform at a time. Your choices are saved on this PC.",18,582,432,60);
+ L(this,"Tick destinations for this clip. Review one platform, or use the combined button below.",18,582,550,38);publishAll=B(this,"Publish selected platforms",18,625,550,()=>PublishSelected(),true);publishAll.Enabled=false;
  L(this,"2    REVIEW",474,66,247,26,true);preview.SetBounds(474,102,249,443);preview.BackColor=Color.Black;preview.SizeMode=PictureBoxSizeMode.Zoom;Controls.Add(preview);
  clipInfo=L(this,"",474,551,249,30);
  B(this,"Play clip",474,591,119,()=>{CheckClip();Process.Start(file);});B(this,"Show file",603,591,120,()=>{CheckClip();Process.Start("explorer.exe","/select,"+Q(file));});

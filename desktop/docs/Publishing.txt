@@ -73,3 +73,11 @@ TikTok Studio opens as a window inside Vertical Studio; there is no separate Tik
 
 If Description shows the video filename
 The app replaces a recognized filename using native Select All and text input, then verifies the caption. If a page change prevents verification, use Copy caption, click inside Description, press Ctrl+A and paste. Review the final text before Post. Do not reopen the uploader just to change a caption, since that can send the file again.
+
+PUBLISH SELECTED PLATFORMS
+
+Choose one clip and tick YouTube, Instagram and/or TikTok, then click Publish selected platforms below the library. Edit each platform's caption first. For YouTube, choose its title, visibility and audience. The combined review shows the ready accounts, captions and actions; Cancel sends no video. Confirm starts the ready destinations independently.
+
+YouTube uploads with the chosen visibility; Private stays private. Instagram publishes a Reel once processing finishes. These two require connected Accounts. TikTok opens Studio with your caption; check its signed-in account, audience and text, then click Post there yourself. For YouTube scheduling or unconnected-account browser workflows, use the individual platform actions.
+
+Already recorded actions and saved/uncertain uploads are skipped to avoid duplicates. Missing setup is explained in the review. Each destination keeps its own result in the clip list and History. A failure does not undo a successful destination or resend it. Use View recovery for saved Instagram processing and uncertain outcomes; do not upload the same clip again just because another destination failed. Keep the app open until the direct tasks finish.

@@ -23,6 +23,7 @@ try {
     & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
     . .\tests\recovery-ui.ps1
+    . .\tests\publish-all.ps1
     & "$run\Reference.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Preset reference checks failed'}
     & "$run\VisualRegression.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$bin\ffmpeg7.exe"

@@ -136,3 +136,9 @@ The owner also authorized removing obsolete program copies from the configured i
 ## TikTok caption selection correction · 2026-12-22
 
 The owner reported Description retaining the filename with its final character missing. The old DOM Range selection could be lost by a controlled editor before native Backspace. Caption replacement now uses native Ctrl+A, verifies the full selected text, clears it and inserts plain text through the browser input API. Recognized-default-only replacement, bounded retries, human-edit protection, caption verification and explicit Post remain. A local fixture models selection loss and requires native selection/insertion; it is not proof of the current live TikTok page.
+
+## Publish selected destinations together · 2026-12-23
+
+The owner requested one button to publish the current clip across its selected platforms, and chose to retain TikTok Studio with the final Post click. Publish selected platforms reviews ready accounts, platform captions, YouTube title/privacy/audience and explicit outcomes together. After one confirmation, independent tasks upload to YouTube, publish an Instagram Reel when ready, and open TikTok Studio with its caption. Direct YouTube/Instagram accounts must be connected. Missing setup, prior actions and saved uploads are explained as skipped; the individual publishing/recovery flows remain available.
+
+This is per clip, never Auto Export or a multi-clip bulk action. One platform failing does not retry or roll back the others. Existing/uncertain outcomes are never silently resent by the combined button. Account and clip identity are rechecked; pending Instagram uploads retain their recovery records. A TikTok browser handoff is Finish on platform, never automatically Published. YouTube visibility is preserved and scheduling remains in its individual review.

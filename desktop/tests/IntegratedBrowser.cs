@@ -9,8 +9,9 @@ class IntegratedBrowserQA {
  using(var publisher=new Publish(root,args[1]))using(var timeout=new Timer{Interval=45000}){
  publisher.Opacity=0;publisher.ShowInTaskbar=false;bool opened=false;
  publisher.Shown+=(o,e)=>{
+ publisher.Enabled=false;
  typeof(Publish).GetMethod("StartStudio",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(publisher,new object[]{args[0],"Example caption #sample"});
- var browser=Application.OpenForms.Cast<Form>().Single(f=>f.GetType().Name=="StudioWindow");opened=browser.GetType().Assembly==typeof(Publish).Assembly&&browser.Owner==publisher;
+ var browser=Application.OpenForms.Cast<Form>().Single(f=>f.GetType().Name=="StudioWindow");opened=browser.GetType().Assembly==typeof(Publish).Assembly&&browser.Owner==publisher&&browser.Enabled;
  browser.FormClosed+=(s,a)=>publisher.BeginInvoke(new Action(()=>publisher.Close()));
  };
  timeout.Tick+=(o,e)=>{Environment.ExitCode=3;foreach(Form form in Application.OpenForms.Cast<Form>().Reverse().ToArray())form.Close();};timeout.Start();Application.Run(publisher);if(!opened)throw new Exception("TikTok did not open inside the publisher application");
