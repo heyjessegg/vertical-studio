@@ -358,7 +358,46 @@ public class PostDraft {
  public string[] text=new string[3],status=new string[3];
  public string title="",game="";
  public int variant;
+ public string suggestedTitle="";
+ public List<int> captionIdeas=new List<int>();
+ public List<string> captionHooks=new List<string>();
  public List<string> history=new List<string>();
+}
+static class CaptionSuggestions {
+ static readonly Random random=new Random();
+ static readonly Queue<string> recent=new Queue<string>();
+ static readonly string[] common={
+ "This one made the clip folder.","A little something from today's session.","Keeping this one for the replay.","One more from the highlight folder.",
+ "The reason I keep the record button ready.","A few seconds from my side of the lobby.","Today's contribution to the group chat.","Another moment from the grind.",
+ "My POV, your verdict.","Leaving this one here.","A quick break from the queue.","Fresh from the clip folder.",
+ "This is what my session looked like.","Adding this to the collection.","The replay is ready.","One clip before the next game.",
+ "A small piece of today's gameplay.","Straight from the session.","The game from my point of view.","Another page in the highlight reel.",
+ "Posting this before I queue again.","A moment worth sharing.","Back in the game, back in the clips.","The clip folder keeps growing.",
+ "From my screen to yours.","Today's gaming check-in.","A quick look at the latest session.","Saving a little of the session for later.",
+ "Between one queue and the next.","Here's what I've been playing.","A replay from the latest games.","Passing this one to the timeline."
+ };
+ static readonly string[] valorant={"A slice of the Valorant session.","One round, my perspective.","Back on the Valorant grind.","A few seconds on the server.","Another entry in the Valorant folder.","From the buy phase to the replay folder.","Checking in from the Valorant lobby.","My side of the round."};
+ static readonly string[] rocket={"A little time on the Rocket League pitch.","Another replay from the arena.","Back behind the wheel.","A few seconds of car football.","From the pitch to the clip folder.","Rocket League from my driver's seat.","Another session in the arena.","Checking in from the Rocket League lobby."};
+ static readonly string[] endings={"","What's your take?","What would you try differently?","Which part would you replay?","How does this compare to your games?","What caught your eye?","Your perspective is welcome.","What would your next move be?","Anything you'd change here?","How would you approach this?","What would you tell a teammate here?","What are you working on in your own games?","What's your read on this moment?","Got a tip for the next session?","What do you notice on a second watch?","Would you save this clip?"};
+ public static void Next(PostDraft d,int platform){
+ if(platform<0||platform>2)throw new ArgumentOutOfRangeException("platform");
+ if(d.captionIdeas==null)d.captionIdeas=new List<int>();if(d.captionHooks==null)d.captionHooks=new List<string>();
+ string[] hooks=common.Concat(d.game=="Valorant"?valorant:d.game=="Rocket League"?rocket:new string[0]).ToArray();
+ int count=hooks.Length*endings.Length;var used=new HashSet<int>(d.captionIdeas);
+ var available=Enumerable.Range(0,count).Where(i=>!used.Contains(i)).ToArray();
+ if(available.Length==0){d.captionIdeas.Clear();available=Enumerable.Range(0,count).ToArray();}
+ var fresh=available.Where(i=>!d.captionHooks.Contains(hooks[i/endings.Length])&&!recent.Contains(hooks[i/endings.Length])).ToArray();
+ if(fresh.Length==0)fresh=available.Where(i=>d.captionHooks.Count==0||hooks[i/endings.Length]!=d.captionHooks.Last()).ToArray();
+ int pick=(fresh.Length>0?fresh:available)[random.Next(fresh.Length>0?fresh.Length:available.Length)];
+ string hook=hooks[pick/endings.Length],ending=endings[pick%endings.Length];
+ d.captionIdeas.Add(pick);d.captionHooks.Add(hook);while(d.captionHooks.Count>12)d.captionHooks.RemoveAt(0);
+ recent.Enqueue(hook);while(recent.Count>20)recent.Dequeue();
+ string[] tags=d.game=="Valorant"?new[]{"#ValorantClips","#ValorantHighlights","#ValorantGameplay","#PCGaming","#GamingClips"}:d.game=="Rocket League"?new[]{"#RocketLeagueClips","#RLClips","#RocketLeagueHighlights","#RocketLeagueGameplay","#GamingClips"}:new[]{"#GameClips","#GamingClips","#Gameplay","#GamingCommunity","#VideoGames"};
+ int first=random.Next(tags.Length),second=(first+1+random.Next(tags.Length-1))%tags.Length;
+ string anchor=d.game=="Valorant"?"#Valorant":d.game=="Rocket League"?"#RocketLeague":"#Gaming";
+ d.text[platform]=hook+(ending.Length>0?" "+ending:"")+"\r\n\r\n"+anchor+" "+tags[first]+" "+tags[second]+" #heyjesse "+(platform==0?"#Shorts":platform==1?"#GamingReels":"#GamingTikTok");
+ if(platform==0&&(String.IsNullOrEmpty(d.title)||d.title==d.suggestedTitle)){d.title=d.game+" | "+hook;d.suggestedTitle=d.title;}
+ }
 }
 class Publish:Form{
  static Color ink=Color.FromArgb(19,24,34),surface=Color.FromArgb(30,38,51),accent=Color.FromArgb(108,238,208);
@@ -449,14 +488,10 @@ class Publish:Form{
  if(File.Exists(fp))return new JavaScriptSerializer().Deserialize<PostDraft>(File.ReadAllText(fp));
  var d=new PostDraft();string test=path.ToLowerInvariant().Replace(" ","");
  d.game=test.Contains("rocketleague")?"Rocket League":test.Contains("valorant")?"Valorant":"Gaming";
- d.variant=(int)(new FileInfo(path).Length%5);
- d.title=d.game+" | "+Hook(d);for(int i=0;i<3;i++)d.text[i]=Suggest(d,i);return d;}
+ for(int i=0;i<3;i++)CaptionSuggestions.Next(d,i);return d;}
  static string Hook(PostDraft d){
  string[] hooks=d.game=="Valorant"?new[]{"What would you do on this peek?","Would you swing or hold here?","Rate this play out of 10","How would you play this round?","Watch the crosshair 👀"}:d.game=="Rocket League"?new[]{"Would you go for this ball?","Rate my car control out of 10","Where would you take this touch?","What’s your next move here?","Ball cam on or off for this play?"}:new[]{"How would you play this?","Rate this clip out of 10","What would you do here?","Watch this one back 👀","Your move. What happens next?"};
  return hooks[d.variant%hooks.Length];}
- static string Suggest(PostDraft d,int n){
- string game=d.game=="Rocket League"?"#RocketLeague #RLClips":d.game=="Valorant"?"#Valorant #ValorantClips":"#Gaming #GameClips";
- return Hook(d)+"\r\n\r\n"+game+" #heyjesse"+(n==0?" #Shorts":n==1?" #GamingReels":" #GamingTikTok");}
  static void Persist(PostDraft d,string id){
  Directory.CreateDirectory(db);string path=DraftFile(id),tmp=path+"."+Guid.NewGuid()+".tmp";
  File.WriteAllText(tmp,Social.Json(d));if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
@@ -569,7 +604,9 @@ class Publish:Form{
  CheckClip();if(!current.selected[page])return;
  if(Confirm("Did you already post "+Path.GetFileName(file)+" to "+platforms[page]+"?\nThis updates your local history only."))Note(page,"Marked posted by you");}
  void NextCaption(){
- if(current==null)return;bool suggestedTitle=title.Text==current.game+" | "+Hook(current);current.variant=(current.variant+1)%5;body.Text=Suggest(current,page);if(page==0&&suggestedTitle)title.Text=current.game+" | "+Hook(current);SaveDraft();ShowState();}
+ if(current==null||busy)return;SaveDraft();
+ if(String.IsNullOrEmpty(current.suggestedTitle)&&title.Text==current.game+" | "+Hook(current))current.suggestedTitle=title.Text;
+ CaptionSuggestions.Next(current,page);loading=true;body.Text=current.text[page];title.Text=current.title;loading=false;SaveDraft();ShowState();}
  void History(){
  if(current==null)return;MessageBox.Show(this,current.history.Count==0?"No posts recorded for this clip.":String.Join("\n",current.history.AsEnumerable().Reverse()),"History for "+Path.GetFileName(file));}
 

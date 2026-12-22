@@ -24,6 +24,10 @@ try {
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
     . .\tests\recovery-ui.ps1
     . .\tests\publish-all.ps1
+    & $cc /nologo /main:CaptionQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Captions.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Captions.cs
+    if ($LASTEXITCODE) {throw 'Caption fixture build failed'}
+    & "$run\Captions.exe"
+    if ($LASTEXITCODE) {throw 'Caption checks failed'}
     & "$run\Reference.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Preset reference checks failed'}
     & "$run\VisualRegression.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$bin\ffmpeg7.exe"

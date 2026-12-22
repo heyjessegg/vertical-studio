@@ -25,7 +25,7 @@ Vertical Studio uses 720 x 1280 at 30 fps with a 3 Mbps video bitrate cap for In
 Direct uploads use temporary copies when needed. Open website selects the prepared file in Explorer. The app keeps converted browser copies in the Windows temporary folder and clears copies older than a day when preparing another browser copy. Your original exports stay unchanged.
 
 Suggested captions
-Each platform has its own text. New suggestion cycles through local game-specific prompts and hashtags. You can type over them. The suggestions use game and platform names, not speech or a visual analysis of your gameplay. Add your own details about the play. No subtitles or watermarks are added. Text edits and selections save on this PC. The title applies only to YouTube.
+Each platform has its own text. New suggestion combines a larger pool of caption openings and optional follow-up lines, with varied game-specific hashtags. Valorant and Rocket League each have 640 wording combinations (512 for other games). Combinations do not repeat for that clip until its pool is exhausted, even after restarting. Recent openings are avoided when alternatives remain. Only the current platform caption changes; custom YouTube titles are preserved. Hashtags are curated suggestions, not live trend rankings. You can type over them. The suggestions use game and platform names, not speech or a visual analysis of your gameplay. Add your own details about the play. No subtitles or watermarks are added. Text edits and selections save on this PC. The title applies only to YouTube.
 
 Free browser workflow for YouTube and Instagram
 1. Tick the platform and select it in the menu above the caption.
