@@ -7,11 +7,11 @@ Rocket League - Tall (222%) goes to Exports\Rocket League
 
 Right-click the Vertical Studio icon by the clock to open either folder. Double-click for both folders.
 
-To edit manually, launch VerticalStudio.exe. Drop one clip to preview and trim. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. Refresh preview after adjustments. The dropdown includes built-in and saved custom presets. Edit or Layout designer opens detailed editing. For built-in controls, open Quick preset settings inside the designer; Save updates the original preset, Reset defaults restores its defaults and Cancel discards changes. Reload on the front screen rereads saved settings.
+To edit manually, launch VerticalStudio.exe. Preset selection, layout editing, playback, trim and export now share one window. Choose from Preset library on the left, arrange elements on the central portrait and adjust their source crop/properties on the right. Drop one clip to edit. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. For original built-in controls, choose Quick preset settings; Save updates the original preset, Reset defaults restores its defaults and Cancel discards changes.
 
-Before you open a clip, the portrait preview shows the selected preset using a local sample from Source Clips beside the app. RocketLeague.mp4 and Valorant.mp4 are supported, as are video filenames or subfolders containing the game name. Selecting another preset refreshes its reference. Refresh preview applies layout adjustments to the reference. Open your own clip to edit or export it. Reference clips stay local and are never selected for export automatically. If a sample is missing, the status explains that you can open a clip instead.
+Before you open a clip, the portrait preview shows the selected preset using a local sample from Source Clips beside the app. RocketLeague.mp4 and Valorant.mp4 are supported, as are video filenames or subfolders containing the game name. Selecting another preset refreshes its reference. Layout adjustments appear directly on the portrait. Open your own clip to edit or export it. Reference clips stay local and are never selected for export automatically. If a sample is missing, the status explains that you can open a clip instead.
 
-Drop two or more clips together to start a full-length batch. A selected custom layout applies to every clip. With a built-in selected, the game name must appear in the filename or folder; unknown games are skipped. Settings selects the clips folder and the parent directory for editor and automatic exports. Your two game folders are created inside it. Re-exporting creates a numbered copy.
+Drop two or more clips together, or select several with Open clips, to start a full-length batch. An edited or saved custom layout applies to every clip. With an unedited built-in selected, the game name must appear in the filename or folder; unknown games are skipped. The queue shows completed/failed clips. Stop after current clip finishes the active render; Back to editing returns to the same source, trim and layout. Settings selects the clips folder and the parent directory for editor and automatic exports. Game folders are created inside it. Re-exporting creates a numbered copy.
 
 Your original recordings are unchanged. The automatic watcher remembers processed clips. Moving or deleting an export does not trigger another render. See Auto Export Guide.txt for startup and pause controls.
 
@@ -25,17 +25,17 @@ On first watcher start with a new clips folder, recordings already there are ign
 
 If video tools are missing, open or repair Medal, then retry. Both ffmpeg7.exe and ffprobe.exe must be together beside the app or in a Medal recorder folder. Settings works even when these tools are missing. If saved settings cannot be read, the editor opens Settings for recovery. You can also run VerticalStudio.exe --settings. Cancel leaves saved settings untouched.
 
-LAYOUT DESIGNER / CUSTOM PRESETS
+LAYOUT EDITING / CUSTOM PRESETS
 
-Open Layout designer from the editor. New offers Blank, Blurred gameplay, Facecam + gameplay or a copy of your quick preset. Give the preset a name and game, then Save. Save as makes an independent version. Deleting a preset leaves videos alone; remove its Auto Export assignment first.
+The layout designer is now the main editor. New offers Blank, Blurred gameplay, Facecam + gameplay or a copy of your quick preset. Give the preset a name and game, then Save. Save as makes an independent version. Deleting a preset leaves videos alone; remove its Auto Export assignment first. Publish clips, Settings and Auto Export activity remain toolbar actions. Existing --designer shortcuts open this same combined workspace.
 
 Open a 16:9 clip from any game. Add crop... offers a free crop or a reusable HUD crop. Add text and Add image create overlays. Select it in the list or portrait, drag to move, and drag handles to resize. For video elements, use the source panel to reframe the crop independently. Fit whole crop adds black bars. Lock position protects movement, resizing and deletion. Move up/down changes stacking. Visible hides without deleting. Duplicate and Delete element are undoable. Scroll the side panels for lower controls.
 
 Ctrl+S saves; Ctrl+Shift+S saves a new copy; Ctrl+Z/Y undo/redo layout changes outside text entry. With the portrait focused, arrow keys nudge one pixel, Shift+arrow ten and Delete removes an unlocked element. Numeric positioning is also available.
 
-Frame and Refresh frame select the editing still. Preview export renders the exact result; interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. Play / Pause and the timeline provide moving previews with audio; keyframes are not supported. New Valorant copies retain automatic kill-feed detection when enabled in the original preset.
+Frame and Refresh frame select the editing still. Preview export renders the exact result in the same portrait area; click the image, edit an element or press Play to return to editing. Interactive blur is approximate. Export MP4 uses In/Out (zero Out means end) and the configured export folder, under the preset game name. Up to 12 elements share one source recording. Play / Pause and the timeline provide moving previews with audio; keyframes are not supported. New Valorant copies retain automatic kill-feed detection when enabled in the original preset.
 
-Save the preset before assigning it under Auto Export games. Keep the local Layouts folder beside the app: it contains presets, copied overlay images and game assignments, but no source recording or trim selection. Updates preserve it. Saved layouts also appear in the main dropdown when you return from the designer. Importing a clip keeps a selected custom layout; custom batches apply it to all selected files. Built-in batches still detect each game.
+Save the preset before assigning it under Auto Export games. Keep the local Layouts folder beside the app: it contains presets, copied overlay images and game assignments, but no source recording or trim selection. Updates preserve it. Saving selects the entry immediately in the same Preset library. Importing a clip keeps the selected layout. Edited/custom batches apply that layout to all selected files; unedited built-in batches detect each game.
 
 CROP PRESETS
 
@@ -47,7 +47,7 @@ Older saved fixed HUD crops are preserved. Enable automatic detection on the exi
 
 BUILT-IN PRESET LIBRARY
 
-Preset library inside the designer always lists Valorant and Rocket League above your saved layouts. Choose either to start an editable copy of your saved quick settings. Save creates a separate entry that also appears on the front screen. The built-in stays available and cannot be deleted. Quick preset settings edits the original for the game currently selected in the designer.
+Preset library always lists Valorant and Rocket League above your saved layouts. Choose either to start an editable copy of your saved quick settings. Save creates and selects a separate entry. The built-in stays available and cannot be deleted. Quick preset settings edits the original for the selected game. Unedited built-ins keep the original exact renderer; edited layouts export your current arrangement, even before saving a copy.
 
 Automatic kill-feed detection checks for bright text/icon detail as well as row colour, hiding empty solid-colour bars. Adjust the source crop for a different HUD scale and check Preview export.
 
@@ -59,8 +59,8 @@ Use Play / Pause below the frame controls to watch a 30 fps editing preview with
 
 Playback covers the source clip; In/Out still control the exported range. You can adjust elements while watching. Switching presets, loading a clip, rendering an exact preview/export or closing the designer stops playback. References can play but remain preview-only. Preview export checks exact blur and feed-edge rendering; playback may skip displayed frames on a busy PC.
 
-PREVIEW AUDIO / MAIN-SCREEN PLAYBACK
+PREVIEW AUDIO
 
-Play/Pause and a seek timeline are also available on the main screen, under the selected preset details. Mute/Unmute and the preview volume slider work on both screens. Volume starts at 50% and follows you between the main editor and designer during this app session. It does not change Windows system volume or export loudness. Starting playback is always explicit. Pausing, seeking, switching presets, opening the designer, exporting or closing stops the active preview audio.
+Play/Pause, a seek timeline, Mute/Unmute and the preview volume slider sit below the canvas. Volume starts at 50% for this app session. It does not change Windows system volume or export loudness. Starting playback is always explicit. Pausing, seeking, switching presets, opening publishing, Settings or Auto Export tools, exporting or closing stops the active preview audio.
 
-Audio follows the first audio track in the clip. Clips without audio play silently. If audio cannot be opened, video continues with a status message. Main-screen playback uses the same approximate editing compositor as the designer; Refresh preview or Preview export checks the exact appearance.
+Audio follows the first audio track in the clip. Clips without audio play silently. If audio cannot be opened, video continues with a status message. Moving playback uses the approximate editing compositor; Preview export checks the exact appearance.

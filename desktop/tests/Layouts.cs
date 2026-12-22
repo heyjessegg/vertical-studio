@@ -149,7 +149,7 @@ class LayoutTests {
  var choices=(ComboBox)field("presets");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);
  Check((string)field("reference")==rocket&&((Bitmap)field("frame")).GetPixel(10,10).B>200,"Preset selection did not replace source reference");
  var trim=(NumericUpDown)field("trimIn");Check(!trim.Enabled,"Reference trim enabled");string exports=Path.Combine(root,"Exports");int count=Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length;call("Export",new object[]{false});Check(!((bool)field("busy"))&&Directory.GetFiles(exports,"*.mp4",SearchOption.AllDirectories).Length==count,"Reference footage exported");
- bool previewSeen=false;using(var timer=new Timer{Interval=50}){timer.Tick+=(sender,args)=>{var viewer=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Exact export preview");if(viewer==null)return;previewSeen=true;viewer.Close();};timer.Start();call("Export",new object[]{true});await WaitDesigner(form);}Check(previewSeen&&(string)field("clip")=="","Exact reference preview failed or imported reference");
+ call("Export",new object[]{true});await WaitDesigner(form);var exact=(PictureBox)field("exactPreview");Check(exact.Visible&&exact.Image!=null&&Application.OpenForms.Count==1&&(string)field("clip")=="","Inline exact reference preview failed or opened another window");
  var custom=Studio.LayoutLibrary.Starter("Blank");custom.Name="Reference fixture";custom.Game="Rocket League";Studio.LayoutLibrary.Save(custom);call("RefreshPresets",new object[0]);choices.SelectedItem=choices.Items.Cast<object>().OfType<Studio.CanvasPreset>().First(p=>p.Id==custom.Id);call("ChoosePreset",new object[0]);await WaitDesigner(form);Check((string)field("reference")==rocket,"Custom game reference missing");
  File.Move(rocket,rocket+".fixture");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);Check(field("frame")==null&&(string)field("reference")==""&&((Label)field("message")).Text.StartsWith("No reference"),"Missing sample retained stale frame");
  File.WriteAllText(rocket,"invalid synthetic video");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);Check(field("frame")==null&&(string)field("reference")==""&&((Label)field("message")).Text.StartsWith("Reference preview unavailable"),"Corrupt sample did not recover safely");File.Delete(rocket);File.Move(rocket+".fixture",rocket);
@@ -241,12 +241,44 @@ class LayoutTests {
  }
  Console.WriteLine("Main playback passed: reference/imported play, pause, seek, mute/volume, preset switch, trim/export guard and close cleanup.");
  }
+ static void UnifiedWorkspace(){
+ var factory=typeof(Studio).GetMethod("CreateWorkspace",stat);
+ using(var form=(Form)factory.Invoke(null,null)){
+ var type=form.GetType();Func<string,object> field=name=>type.GetField(name,inst).GetValue(form);Func<string,object[],object> call=(name,values)=>type.GetMethod(name,inst).Invoke(form,values);Exception failure=null;
+ form.Shown+=async(o,e)=>{try{
+ await WaitDesigner(form);Check(Application.OpenForms.Count==1&&form.Text.StartsWith("Vertical Studio / Editor"),"Startup did not open one editor workspace");
+ Check(((ComboBox)field("presets")).SelectedIndex==1&&((Control)field("quickSettingsButton")).Visible,"Default built-in or quick settings missing");
+ var toolbar=(Panel)field("toolbar");foreach(string name in new[]{"Open clips","Publish clips","Settings","Auto Export activity","Export MP4"})Check(toolbar.Controls.OfType<Button>().Any(b=>b.Text==name&&b.Visible),"Workspace action missing: "+name);
+ form.Size=form.MinimumSize;Application.DoEvents();Check(((Control)field("canvas")).Width>250,"Minimum window hides portrait");Check(toolbar.Controls.OfType<Button>().All(b=>toolbar.ClientRectangle.Contains(b.Bounds)),"Minimum window clips toolbar actions");form.ClientSize=new Size(1240,860);
+ string selected=(string)call("Snapshot",new object[0]);await (Task)call("ImportClips",new object[]{new[]{input}});Check((string)field("clip")==input&&(string)call("Snapshot",new object[0])==selected,"Import replaced layout");
+ ((CheckBox)field("gpu")).Checked=false;var trim=(NumericUpDown)field("trimIn");var end=(NumericUpDown)field("trimOut");trim.Value=.2M;end.Value=.8M;
+ var gameName=(TextBox)field("gameName");string gameBefore=gameName.Text;gameName.Text="..";await (Task)call("ImportClips",new object[]{new[]{input,input}});Check(!((bool)field("busy"))&&((Label)field("message")).Text.StartsWith("Cannot start import"),"Invalid batch layout escaped error recovery");call("Undo",new object[]{false});Check(gameName.Text==gameBefore,"Invalid batch changed layout recovery");
+ // Invalid imports preserve the valid source, frame and trim rather than leaving partial state.
+ var frame=field("frame");await (Task)call("LoadClip",new object[]{Path.Combine(root,"missing-video.mp4")});Check((string)field("clip")==input&&Object.ReferenceEquals(frame,field("frame"))&&trim.Value==.2M&&end.Value==.8M,"Invalid import changed editor state");
+ call("AddCropPreset",new object[]{"Rocket League boost meter"});((TextBox)field("presetName")).Text="Unified workspace fixture";Check((bool)call("SavePreset",new object[]{false}),"Workspace save failed");
+ var model=(Studio.CanvasPreset)field("model");Check(((ComboBox)field("presets")).SelectedItem is Studio.CanvasPreset&&Studio.LayoutLibrary.Load(model.Id).Elements.Any(x=>x.Name.Contains("boost")),"Saved preset not selected in shared library");
+ call("Export",new object[]{true});await WaitDesigner(form);Check(((PictureBox)field("exactPreview")).Visible&&Application.OpenForms.Count==1,"Exact preview opened separate window");
+ call("AddCropPreset",new object[]{"Rocket League boost meter"});Check(!((PictureBox)field("exactPreview")).Visible,"Editing left stale exact preview visible");call("Undo",new object[]{false});
+ call("Export",new object[]{false});await WaitDesigner(form);string output=(string)field("lastOutput");Check(File.Exists(output),"Unified export missing");string probe=Path.Combine(Path.GetDirectoryName(engine),"ffprobe.exe");double duration=Double.Parse(Run(probe,"-v error -show_entries format=duration -of csv=p=0 "+Q(output)),System.Globalization.CultureInfo.InvariantCulture);Check(Math.Abs(duration-.6)<.06,"Unified export ignored trim");
+ // A custom batch uses the selected layout even for files with no known game name.
+ await (Task)call("ImportClips",new object[]{new[]{input,input}});var jobs=(ListBox)field("batchJobs");Check(jobs.Items.Cast<string>().All(x=>x.StartsWith("Completed")),"Custom batch failed on unknown game");Check((string)field("clip")==input&&trim.Value==.2M&&end.Value==.8M,"Batch changed editing source/trim");((Button)field("batchStop")).PerformClick();
+ var choices=(ComboBox)field("presets");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);
+ string rocket=Path.Combine(root,"RocketLeague-batch.mp4");File.Copy(input,rocket,true);
+ await (Task)call("ImportClips",new object[]{new[]{rocket,input}});Check(jobs.Items[0].ToString().StartsWith("Completed")&&jobs.Items[1].ToString().Contains("Unknown game"),"Built-in batch lost game detection");((Button)field("batchStop")).PerformClick();
+ Task pending=(Task)call("ImportClips",new object[]{new[]{rocket,rocket}});((Button)field("batchStop")).PerformClick();await pending;Check(jobs.Items[0].ToString().StartsWith("Completed")&&jobs.Items[1].ToString().StartsWith("Not started"),"Stop after current clip did not preserve current export");((Button)field("batchStop")).PerformClick();
+ using(var screenshot=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(screenshot,new Rectangle(Point.Empty,form.Size));screenshot.Save(Path.Combine(root,"unified-workspace.png"));}
+ Check(Application.OpenForms.Count==1&&trim.Value==.2M&&end.Value==.8M,"Unified workflow opened a second editor or changed trim");
+ }catch(Exception ex){failure=ex;}finally{type.GetField("busy",inst).SetValue(form,false);type.GetField("saved",inst).SetValue(form,call("Snapshot",new object[0]));form.Close();}};
+ Application.Run(form);if(failure!=null)throw failure;
+ }
+ Console.WriteLine("Unified workspace passed: single-window startup, controls, sizing, import recovery, save, inline exact preview, trimmed export, batch routing/cancellation and preserved editing state.");
+ }
  [STAThread] static void Main(string[] args){
  typeof(Studio).GetField("previewMuted",stat).SetValue(null,true);
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}
  input=Path.Combine(root,"source.mp4");Run(engine,"-nostdin -loglevel error -loop 1 -framerate 30 -i "+Q(imagePath)+" -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "+Q(input));
- if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();if(args[2]=="playback"){HudCrops();Playback();AudioPlayback();MainPlayback();}else DesignerReferences();return;}
- var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();Playback();AudioPlayback();MainPlayback();
+ if(args.Length>2){Directory.CreateDirectory(Path.Combine(root,"Exports"));Application.EnableVisualStyles();if(args[2]=="workspace"){DesignerReferences();UnifiedWorkspace();}else if(args[2]=="playback"){HudCrops();Playback();AudioPlayback();MainPlayback();}else DesignerReferences();return;}
+ var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);DesignerReferences();HudCrops();Playback();AudioPlayback();MainPlayback();UnifiedWorkspace();
  }
 }

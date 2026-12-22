@@ -107,3 +107,13 @@ Both screens use a shared audio-clock-driven preview engine with bounded PCM/vid
 Added muted synthetic audio/video timing, seek-offset, volume and cleanup checks, plus main-screen playback, sound-control, trim/export guard and close tests. Updated operator guides, README, project memory and handoff.
 
 Verification: desktop/deploy.ps1 passed the Windows build, full offline suite and deployment preservation/rollback fixtures. All 17 installed program files were hash-verified with backups, and nine audited local settings, presets, reference clips and history files were unchanged. One installed Auto Export process was restarted and reported Watching for new clips. Audio timing/output-handle tests used muted synthetic fixtures; provider tests were mocked. Audible output and hands-on installed UI checks are left to the owner under their current verification preference.
+
+## One workspace for editing, playback and export · 2026-12-22
+
+Vertical Studio now opens directly into one editor with the preset library, draggable portrait elements, source crop/properties, playback/audio, timeline, trim and export controls. Publish clips, Settings and Auto Export tools are available from the toolbar. Existing --designer shortcuts open the same workspace. Exact still previews appear inside the portrait instead of opening another window.
+
+Saved presets are selected immediately. Original built-ins retain their renderer and output naming; edited layouts export the current arrangement. Multi-file imports retain full-clip batch export with progress, per-file failures and stop-after-current-clip, preserving the current editing source and trim. Failed single imports preserve the previous valid editing state. Presets, recordings, account state and Auto Export rules are unchanged.
+
+Added synthetic integration coverage for startup, controls, sizing, import recovery, saving, inline previews, trimmed exports, batch routing/cancellation and editing-state preservation. Updated README, operator instructions, project memory and handoff.
+
+Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures on the final source. All 17 installed program files were hash-verified with backups; all nine audited local settings, preset, reference and watcher-state files were unchanged before restarting one installed Auto Export instance. Its fresh activity status reported Watching for new clips. Synthetic combined-editor screenshots were inspected; provider tests remained mocked and audio fixtures muted. Installed-app usability, audible output and alternate DPI remain owner/manual checks.

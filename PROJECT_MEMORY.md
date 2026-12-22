@@ -108,3 +108,9 @@ The owner requested audible previews with mute/volume in the designer and moving
 ## Owner verification preference · 2026-12-22
 
 The owner will check updates in the app personally from now on. Continue automated build/tests, documentation, GitHub sync and the authorized deployment workflow, but do not launch the installed app or play recordings for manual verification unless asked again. Deployment still requires the editor closed and Auto Export to quit after its current clip; a statement about checking updates is not confirmation that the watcher has stopped.
+
+## Unified editing workspace · 2026-12-22
+
+The owner requested one screen for layout editing, clip preview and export. Normal launch and the existing --designer shortcut now open the same workspace directly, initially selecting Rocket League. The left library, central editable portrait, right source crop/properties, and bottom playback/audio/trim controls share one source and layout. This supersedes the earlier separate quick-editor/designer arrangement. Settings, publishing and Auto Export tools remain explicit toolbar actions; their secondary dialogs retain their existing roles.
+
+Exact still previews appear over the portrait and return to editing on a click, an edit or Play. Unedited built-ins keep original exact rendering and output naming; edits render the current custom arrangement even before saving. Save selects the new entry immediately; original built-ins remain independent. Multiple imports retain full-clip batches: unedited built-ins detect each game, while edited/custom layouts apply one snapshot to every file. Stop after current clip preserves the current job. Batch completion does not replace the editing clip, layout or trim. No preset migration, account changes or watcher routing changes are required. The owner continues to handle installed-app usability and audible-output checks personally.

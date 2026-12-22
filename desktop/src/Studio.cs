@@ -589,11 +589,10 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  [STAThread] static int Main(string[] args){
  try{
  if(args.Length==1&&args[0]=="--settings"){Application.EnableVisualStyles();EditFolders(null);return 0;}
- if(args.Length==1&&args[0]=="--designer"){Application.EnableVisualStyles();Application.Run(new LayoutDesigner(LayoutLibrary.Starter("Blurred gameplay"),""));return 0;}
  if(args.Length>=5)EnsureTools();
  if(args.Length>=5){int n=int.Parse(args[0]);if(n==4)n=0;else if(n==6)n=1;else if(n!=0&&n!=1)throw new ArgumentException("Choose Valorant or Rocket League.");int[] a=Read(n);if(args.Length>5)a[0]=int.Parse(args[5]);Console.WriteLine(Render(args[1],n,a,double.Parse(args[2],CultureInfo.InvariantCulture),double.Parse(args[3],CultureInfo.InvariantCulture),args[4],args[4].EndsWith(".png"),args.Length<7,x=>{}));return 0;}
  Application.EnableVisualStyles();if(args.Length==1&&args[0]=="--publish"){EnsureTools();Application.Run(new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")));return 0;}try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}
  try{EnsureTools();}catch(Exception ex){MessageBox.Show(ex.Message,"Video setup");}
- Application.Run(new Studio());return 0;
+ Application.Run(CreateWorkspace());return 0;
  }catch(Exception ex){if(args.Length>=5)Console.Error.WriteLine(ex);else MessageBox.Show(ex.Message);return 1;}}
 }
