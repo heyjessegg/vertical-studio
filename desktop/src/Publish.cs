@@ -525,11 +525,9 @@ class Publish:Form{
  void MainAction(){if(page==2)Browser();else Direct();}
  void SecondaryAction(){if(page==2)Direct();else Browser();}
  void StartStudio(string selected,string caption){
- string app=Path.Combine(Social.Home,"StudioBrowser","TikTokStudio.exe");
- using(var p=Process.Start(new ProcessStartInfo(app){UseShellExecute=false,RedirectStandardInput=true,CreateNoWindow=true})){
- using(var input=p.StandardInput){
- input.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(Social.Json(new{video=selected,caption=caption}))));
- }}
+ if(!File.Exists(selected)||!String.Equals(Path.GetExtension(selected),".mp4",StringComparison.OrdinalIgnoreCase))throw new IOException("Choose an existing MP4.");
+ var type=System.Reflection.Assembly.GetExecutingAssembly().GetType("StudioWindow",true);
+ var window=(Form)Activator.CreateInstance(type,new object[]{selected,caption});window.Show(this);
  }
  async void Browser(){
  if(busy)return;try{

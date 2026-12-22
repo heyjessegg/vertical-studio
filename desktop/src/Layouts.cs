@@ -398,6 +398,14 @@ partial class Studio {
  public void Dispose(){lock(gate){stopped=true;if(audio!=null)audio.Dispose();if(pending!=null){pending.Dispose();pending=null;}if(process!=null)try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}}
  }
  class LayoutDesigner:Form {
+ public bool AppClosing;
+ public bool IsWorking{get{return busy;}}
+ Button appPause;readonly Label appState=new Label{AutoEllipsis=true};
+ public void StopPreview(){PausePlayback();}
+ public bool CanExitApp(){if(busy)return false;PausePlayback();return LeaveLayout();}
+ public void AppStatus(string state,string action){appState.Text=state;if(appPause!=null)appPause.Text=action;}
+ public void ConnectApp(Action hide,Action exit,Action toggle){var hint=toolbar.Controls.Cast<Control>().FirstOrDefault(c=>c is Label&&c.Left==490);if(hint!=null)hint.Visible=false;appPause=ButtonAt(toolbar,"Pause Auto Export",490,52,180,toggle);ButtonAt(toolbar,"Hide to tray",680,52,140,hide);ButtonAt(toolbar,"Exit app",830,52,108,exit);Place(footer,appState,380,111,820,32);appState.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;}
+ async void ConfigureApp(Action action){PausePlayback();if(currentApp==null)action();else await currentApp.Configure(this,action);}
  readonly PictureBox exactPreview=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.Black,Visible=false};
  readonly Panel batchPanel=new Panel{Dock=DockStyle.Fill,Visible=false};
  readonly ListBox batchJobs=new ListBox{Dock=DockStyle.Fill,HorizontalScrollbar=true};
@@ -555,7 +563,7 @@ partial class Studio {
  PausePlayback();
  using(var dialog=new Form{Text="Auto Export / Game presets",ClientSize=new Size(650,430),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor}){
  var rules=LayoutLibrary.Rules();var list=new ListBox();Place(dialog,list,16,75,618,190);var game=new TextBox();Place(dialog,game,16,280,220);var choices=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};Place(dialog,choices,246,280,388);foreach(var preset in LayoutLibrary.List())choices.Items.Add(preset);if(choices.Items.Count>0)choices.SelectedIndex=0;
- LabelAt(dialog,"One preset per game. Existing built-in layouts stay active unless overridden.",16,12,620);LabelAt(dialog,"Quit Auto Export before saving assignments, then restart it.",16,38,620);
+ LabelAt(dialog,"One preset per game. Existing built-in layouts stay active unless overridden.",16,12,620);LabelAt(dialog,currentApp==null?"Quit Auto Export before saving assignments, then restart it.":"Auto Export restarts automatically after you close this window.",16,38,620);
  Action refresh=()=>{list.Items.Clear();foreach(var rule in rules)list.Items.Add(rule.Game+"  /  "+LayoutLibrary.Load(rule.PresetId).Name);};refresh();
  ButtonAt(dialog,"Assign / replace",16,320,180,()=>{if(choices.SelectedItem==null)throw new IOException("Save a preset first.");string name=game.Text.Trim();LayoutLibrary.CheckGame(name);rules.RemoveAll(r=>LayoutLibrary.Key(r.Game)==LayoutLibrary.Key(name));rules.Add(new GameRule{Game=name,PresetId=((CanvasPreset)choices.SelectedItem).Id});refresh();});
  ButtonAt(dialog,"Remove selected",210,320,180,()=>{if(list.SelectedIndex>=0){rules.RemoveAt(list.SelectedIndex);refresh();}});
@@ -572,9 +580,9 @@ partial class Studio {
  Text="Vertical Studio / Editor";ClientSize=new Size(1240,860);MinimumSize=new Size(1040,700);BackColor=Color.FromArgb(18,23,32);ForeColor=Color.WhiteSmoke;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterScreen;Icon=StudioIcon(SystemInformation.IconSize);KeyPreview=true;
  toolbar=new Panel{Dock=DockStyle.Top,Height=96};Controls.Add(toolbar);
  ButtonAt(toolbar,"Open clips",12,10,110,OpenClip);ButtonAt(toolbar,"Undo",132,10,72,()=>Undo(false));ButtonAt(toolbar,"Redo",212,10,72,()=>Undo(true));ButtonAt(toolbar,"Preview export",296,10,146,()=>Export(true));var export=ButtonAt(toolbar,"Export MP4",452,10,140,()=>Export(false));export.BackColor=Color.FromArgb(65,195,170);export.ForeColor=Color.Black;
- ButtonAt(toolbar,"Open exports",602,10,136,()=>{string folder=FolderSettings.Load().Exports;Directory.CreateDirectory(folder);Process.Start("explorer.exe",lastOutput!=""&&File.Exists(lastOutput)?"/select,"+Q(lastOutput):Q(folder));});ButtonAt(toolbar,"Auto Export games",748,10,190,AssignGames);
+ ButtonAt(toolbar,"Open exports",602,10,136,()=>{string folder=FolderSettings.Load().Exports;Directory.CreateDirectory(folder);Process.Start("explorer.exe",lastOutput!=""&&File.Exists(lastOutput)?"/select,"+Q(lastOutput):Q(folder));});ButtonAt(toolbar,"Auto Export games",748,10,190,()=>ConfigureApp(AssignGames));
  ButtonAt(toolbar,"Publish clips",12,52,138,()=>{PausePlayback();EnsureTools();using(var window=new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);});
- ButtonAt(toolbar,"Settings",160,52,110,()=>{PausePlayback();if(EditFolders(this))message.Text="Folders saved. Restart Auto Export to use them.";});
+ ButtonAt(toolbar,"Settings",160,52,110,()=>ConfigureApp(()=>{if(EditFolders(this))message.Text="Settings saved.";}));
  ButtonAt(toolbar,"Auto Export activity",280,52,190,()=>{PausePlayback();using(var window=new ActivityWindow(FolderSettings.Load().StateFolder()))window.ShowDialog(this);});
  LabelAt(toolbar,"Drop one clip to edit / several to export in full",490,57,500);
  footer=new Panel{Dock=DockStyle.Bottom,Height=154,Width=ClientSize.Width};Place(footer,fileLabel,12,4,600,22);LabelAt(footer,"Frame",12,35,52);Place(footer,seek,65,34,83);ButtonAt(footer,"Refresh frame",158,32,135,RefreshFrame);LabelAt(footer,"In (s)",310,35,52);Place(footer,trimIn,365,34,83);LabelAt(footer,"Out (0 = end)",464,35,108);Place(footer,trimOut,578,34,83);Place(footer,gpu,690,34,230);fileLabel.Text="Open a 16:9 recording from any game. Layouts stay local.";
@@ -609,7 +617,7 @@ partial class Studio {
  canvas.KeyDown+=(o,e)=>{if(e.KeyCode==Keys.Delete){DeleteElement();e.Handled=true;}else if(Selected!=null&&!Selected.Locked&&new[]{Keys.Left,Keys.Right,Keys.Up,Keys.Down}.Contains(e.KeyCode)){int step=e.Shift?10:1;Edit(()=>{Selected.X=Math.Max(0,Math.Min(1080-Selected.Width,Selected.X+(e.KeyCode==Keys.Left?-step:e.KeyCode==Keys.Right?step:0)));Selected.Y=Math.Max(0,Math.Min(1920-Selected.Height,Selected.Y+(e.KeyCode==Keys.Up?-step:e.KeyCode==Keys.Down?step:0)));});Inspect();e.Handled=true;}};
  KeyDown+=(o,e)=>{if(busy){e.SuppressKeyPress=true;return;}if(e.Control&&e.KeyCode==Keys.S){SavePreset(e.Shift);e.SuppressKeyPress=true;}else if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)&&!(ActiveControl is TextBox)){Undo(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;}};
  AllowDrop=true;DragEnter+=(o,e)=>{if(!busy&&e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};DragDrop+=async(o,e)=>{try{await ImportClips((string[])e.Data.GetData(DataFormats.FileDrop));}catch(Exception ex){message.Text=ex.Message;}};
- FormClosing+=(o,e)=>{if(busy){e.Cancel=true;return;}PausePlayback();e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{PausePlayback();HideExactPreview();playbackTimer.Dispose();if(frame!=null)frame.Dispose();};
+ FormClosing+=(o,e)=>{if(busy){e.Cancel=true;return;}PausePlayback();if(!AppClosing)e.Cancel=!LeaveLayout();};FormClosed+=(o,e)=>{PausePlayback();HideExactPreview();playbackTimer.Dispose();if(frame!=null)frame.Dispose();};
  RefreshPresets();Changed(true);UpdateTimeline();message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
  if(starting.Game=="Valorant")message.Text="Valorant kill-feed crops can hide empty rows automatically. Adjust the source crop for your HUD scale.";
  Shown+=async(o,e)=>{if(!String.IsNullOrEmpty(source))await LoadClip(source);else await ShowReference();};

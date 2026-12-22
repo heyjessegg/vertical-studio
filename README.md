@@ -2,11 +2,13 @@
 
 Vertical Studio is a Windows desktop app for turning landscape Medal clips into portrait videos and sharing selected highlights. One editor combines preset selection, visual layout editing, playback, trimming and export. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
 
+Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto Export starts inside the app; TikTok Studio opens from publishing in the same application. **Hide to tray** keeps automatic exports running. Closing the main window or choosing **Exit app** closes the application after the current automatic export, with protection for unsaved layouts and busy tools. Reopening the app activates its existing window.
+
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 
 **Auto Export waits until your games are closed.** Valorant and Rocket League are recognized by default, including minimized games. Clips remain queued while any listed game is running, then export after a short cooldown. If you reopen a game during an automatic export, its unfinished render stops and restarts from the beginning later. Settings lets you add other games' executable names from Task Manager. Manual exports remain under your control.
 
-Open **Auto Export activity** in the editor or **View activity** in the tray menu to see waiting, exporting, completed and failed clips. The view refreshes automatically and shows progress, retry times, failure details and saved-file locations. It keeps up to 200 recent historical entries plus the current queue. History starts with this update, and opening the view does not start Auto Export.
+Open **Auto Export activity** in the editor or **Auto Export activity** in the tray menu to see waiting, exporting, completed and failed clips. The view refreshes automatically and shows progress, retry times, failure details and saved-file locations. It keeps up to 200 recent historical entries plus the current queue. History starts with this update, and opening the view does not start Auto Export.
 
 [Developer and AI handoff](desktop/HANDOFF.md) · [Code map and maintenance rules](AGENTS.md) · [Website](https://heyjessegg.github.io/vertical-studio/)
 
@@ -16,7 +18,7 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 
 ## From a game to a post
 
-1. Start Auto Export from the app folder. On first launch it records existing clips and watches for new ones in the configured clips folder (default `C:\Medal\Clips`). It can run in the tray while the editor is closed.
+1. Start Vertical Studio. Its internal Auto Export records existing clips on first use and watches for new ones in the configured clips folder (default `C:\Medal\Clips`). Use **Hide to tray** while playing, or launch with `--background` to start directly in the tray.
 2. To edit manually, open Vertical Studio. Drop one file to preview, trim and adjust the layout. Drop several to export full clips using game names in their paths. Exports get readable names, separate game folders and numbered suffixes on collisions.
 3. Open **Publish clips**. Select a row, tick destinations and review one platform at a time. Suggested titles and hashtags come from local templates. They are editable and do not transcribe speech or analyze the play.
 4. Check the video, recipient account, audience and caption. Each destination has its own final action.
@@ -26,7 +28,7 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 | Local master | 1080 × 1920, 60 fps | Editor, batch or tray watcher. Originals remain in place. |
 | Instagram Reels | 720 × 1280, 30 fps, 3 Mbps video cap | **Publish Reel now** uploads once. The app checks once a minute for up to five minutes and publishes when ready. Pending uploads can be checked later. |
 | YouTube | 1080 × 1920, 60 fps | Review title, description, audience and visibility. Private uploads can have a scheduled public release. |
-| TikTok Studio | 1080 × 1920, 60 fps | **Upload to TikTok Studio** starts sending the selected file in a separate browser session. The helper attempts to fill the description. The creator clicks **Post** on TikTok. |
+| TikTok Studio | 1080 × 1920, 60 fps | **Upload to TikTok Studio** starts sending the selected file in the app's TikTok window. The window attempts to fill the description. The creator clicks **Post** on TikTok. |
 | TikTok inbox | 1080 × 1920, 60 fps | Optional API upload sends a draft. Finish in TikTok. |
 
 These are upload targets. Platforms can transcode after submission. Conversion to 60 fps repeats frames from slower sources.
@@ -53,7 +55,7 @@ Open a 16:9 clip from any game. Add crop, text or image elements; drag them on t
 
 **Add crop...** in the designer offers Free crop, **Valorant automatic kill feed** and **Rocket League boost meter**. Each is an independent element that can be moved, resized, duplicated or deleted. The kill-feed option hides empty rows and keeps active rows against the bottom of its box; its checkbox can turn detection off. The boost option starts with a lower-right HUD source crop. Reframe either source for your HUD scale. These crop presets add elements without replacing the rest of the layout. Existing saved fixed HUD crops remain unchanged; replace them or enable **Hide empty Valorant kill-feed rows** to use detection. Editing preview detection and edge appearance are approximate; Preview export checks the exact result.
 
-For automatic exports, save the preset, open **Auto Export games**, enter the game name and assign it. Quit the watcher after its current clip before saving assignments, then restart it. Place recordings under a matching game folder directly inside the configured clips folder, or include the game name in files at that root. Matching ignores spaces and punctuation. Newly enabled games ignore existing recordings on their first watcher start. Overrides for Valorant and Rocket League use the existing ledger; removing an override restores their quick preset. Saving edits to an assigned preset affects the next clip.
+For automatic exports, save the preset, open **Auto Export games**, enter the game name and assign it. The app finishes the current automatic export, stops its worker for the dialog, then restarts it with the new assignments. Place recordings under a matching game folder directly inside the configured clips folder, or include the game name in files at that root. Matching ignores spaces and punctuation. Newly enabled games ignore existing recordings on their first watcher start. Overrides for Valorant and Rocket League use the existing ledger; removing an override restores their quick preset. Saving edits to an assigned preset affects the next clip.
 
 Presets, copied images and assignments live in the ignored `Layouts` folder beside the app. Back up that folder when moving installations. Presets do not store source clips or trim times. Deployment preserves this library. Custom layouts work in the editor and Auto Export. Importing a clip keeps the selected layout. Dropping or opening several clips exports them in full: an unedited built-in detects each file's game and skips unknown games; an edited or custom layout applies the current layout to every file. The queue shows completion or failure and supports **Stop after current clip**. **Back to editing** restores the same source, trim and layout.
 
@@ -71,11 +73,11 @@ From the repository root in PowerShell, run
 .\desktop\out\VerticalStudio.exe
 ```
 
-Open **Settings** in the editor to choose clips and export folders. Defaults remain `C:\Medal\Clips` and `Exports` beside the app. Settings apply to the editor, publisher and Auto Export in this installation. Quit Auto Export after its current clip before saving settings, then restart it. Existing exports stay in place. A newly selected clips folder is seeded on its first watcher start, so recordings already there are ignored. Returning to a previously used folder resumes its ledger.
+Open **Settings** in the editor to choose clips and export folders. Defaults remain `C:\Medal\Clips` and `Exports` beside the app. Settings apply to the editor, publisher and Auto Export in this installation. The app coordinates the worker's stop and restart, preserving a manual pause. Existing exports stay in place. A newly selected clips folder is seeded on its first watcher start, so recordings already there are ignored. Returning to a previously used folder resumes its ledger.
 
 Settings also lists the game executable names that pause Auto Export. Defaults are `VALORANT-Win64-Shipping.exe`, `VALORANT.exe` and `RocketLeague.exe`. Add other names separated by semicolons; use Task Manager's **Details** tab, without paths or wildcards. Leave launchers out so Steam or Riot Client can stay open. All queued games wait while any listed game runs. Auto Export activity explains the waiting reason; a process-check error also keeps clips queued. Detection checks about once per second during rendering and about every 2.5 seconds while waiting, with an approximately ten-second cooldown after game activity.
 
-The build leaves the watcher disabled. To enable local automation, create or use the Medal clips folder, run `desktop\out\AutoExport.exe` and choose the startup option in the tray if wanted. Keep the app folder in its final location before enabling startup. For a working installation, copy the whole output folder to its own writable location. Rebuilding replaces bundled presets in `out`. Back up custom settings before upgrading.
+The build does not launch the app or enable Windows startup. Normal app launch starts local automation; `--background` starts with the editor hidden. **Start when I sign in** in the tray controls startup. Keep the app folder in its final location before enabling it. Copy the whole output folder for a working installation: the single application executable still needs its WebView2 libraries and other bundled files. Rebuilding replaces bundled presets in `out`; back up custom settings before upgrading. WebView2 and FFmpeg may create runtime subprocesses, but no separate Vertical Studio helper needs launching or closing.
 
 For subsequent updates to an existing installation, configure its path locally using `verticalstudio.deploypath` as described in [SYNC.md](SYNC.md), then run `desktop\deploy.ps1`. It builds, tests, backs up and verifies program updates while keeping installed presets, recordings and history.
 

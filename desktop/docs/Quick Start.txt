@@ -1,12 +1,12 @@
 VERTICAL STUDIO   /   QUICK START
 
-Start AutoExport.exe once before saving new Medal clips. The editor and watcher share settings saved beside their executables.
+Open VerticalStudio.exe before saving new Medal clips. The editor, Auto Export and TikTok upload window now belong to one application. Auto Export starts inside the app. Hide to tray keeps it running; closing the editor or choosing Exit app finishes the current automatic export and closes the app. Reopening the shortcut restores the same editor.
 Auto Export queues clips while Valorant or Rocket League is running, then exports after the games close and a short cooldown passes. Reopening a listed game stops an unfinished automatic render and queues it to restart later. Auto Export activity shows the waiting reason. Add other games' executable names in Settings; manual exports remain available while playing.
 
 Valorant - Square (178%) goes to Exports\Valorant
 Rocket League - Tall (222%) goes to Exports\Rocket League
 
-Right-click the Vertical Studio icon by the clock to open either folder. Double-click for both folders.
+Right-click the Vertical Studio icon by the clock to open either folder. Double-click to restore the editor.
 
 To edit manually, launch VerticalStudio.exe. Preset selection, layout editing, playback, trim and export now share one window. Choose from Preset library on the left, arrange elements on the central portrait and adjust their source crop/properties on the right. Drop one clip to edit. Set In and Out in seconds, then click Export MP4. Zero Out means the end of the recording. Frame changes only the preview. For original built-in controls, choose Quick preset settings; Save updates the original preset, Reset defaults restores its defaults and Cancel discards changes.
 
@@ -16,11 +16,11 @@ Drop two or more clips together, or select several with Open clips, to start a f
 
 Your original recordings are unchanged. The automatic watcher remembers processed clips. Moving or deleting an export does not trigger another render. See Auto Export Guide.txt for startup and pause controls.
 
-Click Auto Export activity to see waiting, exporting, completed and failed clips. The same window opens from View activity in the tray menu. Select a row for failure details or its saved-file location. Failed clips retry automatically. Opening the activity window does not start the watcher. Recent history begins with this update, while the older text log remains available.
+Click Auto Export activity to see waiting, exporting, completed and failed clips. The same window opens from Auto Export activity in the tray menu. Select a row for failure details or its saved-file location. Failed clips retry automatically. Opening the activity window does not start the watcher. Recent history begins with this update, while the older text log remains available.
 
 FOLDER SETTINGS
 
-Defaults are C:\Medal\Clips and Exports beside the app. Quit Auto Export after its current clip before saving Settings, then restart it. Choose an existing readable clips folder and a writable export folder. Neither folder can contain the other. Existing exports are not moved. Publish clips opens the selected export folder.
+Defaults are C:\Medal\Clips and Exports beside the app. Settings waits for the current automatic export, stops the worker and restarts it after the dialog closes, preserving a manual pause. Choose an existing readable clips folder and a writable export folder. Neither folder can contain the other. Existing exports are not moved. Publish clips opens the selected export folder.
 
 On first watcher start with a new clips folder, recordings already there are ignored. Start the watcher before saving new highlights. Returning to a previously used folder resumes its history. Changing only the export folder does not export old clips again.
 

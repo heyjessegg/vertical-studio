@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
+    if(@(Get-ChildItem out -Filter *.exe -Recurse -File).Count -ne 1 -or !(Test-Path out\VerticalStudio.exe)){throw 'Build must contain only the unified application executable'}
     $cc = "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     $bin = (Get-ChildItem "$env:LOCALAPPDATA\Medal\recorder-*\ffmpeg7.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).Directory.FullName
     if (!$bin) {throw 'Medal recorder tools not found'}
@@ -9,7 +10,7 @@ try {
     foreach ($folder in 'Clips\Valorant','Clips\Rocket League','Exports','Auto Export') {
         New-Item -ItemType Directory -Force (Join-Path $run $folder) | Out-Null
     }
-    foreach ($test in 'Watcher','GameGate','Publishing','Recovery','Settings','Reference','Activity','VisualRegression') {
+    foreach ($test in 'Watcher','GameGate','AppHost','Publishing','Recovery','Settings','Reference','Activity','VisualRegression') {
         & $cc /nologo /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$run\$test.exe" "tests\$test.cs"
         if ($LASTEXITCODE) {throw "Compile failed for $test"}
     }
@@ -17,6 +18,8 @@ try {
     if ($LASTEXITCODE) {throw 'Settings checks failed'}
     & "$run\Activity.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
     if ($LASTEXITCODE) {throw 'Activity checks failed'}
+    & "$run\AppHost.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
+    if ($LASTEXITCODE) {throw 'Unified app lifecycle checks failed'}
     & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
     . .\tests\recovery-ui.ps1
@@ -25,9 +28,9 @@ try {
     & "$run\VisualRegression.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$bin\ffmpeg7.exe"
     if ($LASTEXITCODE) {throw 'Visual regression checks failed'}
     . .\tests\layouts.ps1
-    & "$run\Watcher.exe" "$PSScriptRoot\out\AutoExport.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
+    & "$run\Watcher.exe" "$PSScriptRoot\out\VerticalStudio.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Watcher test failed'}
-    & "$run\GameGate.exe" "$PSScriptRoot\out\AutoExport.exe" $run "$run\fixture.mp4"
+    & "$run\GameGate.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Game-aware Auto Export checks failed'}
     foreach ($game in 'Valorant','Rocket League') {
         $video = Get-ChildItem "$run\Exports\$game" -Filter *.mp4

@@ -66,3 +66,7 @@ https://developers.tiktok.com/docs/en/content-sharing-guidelines
 Privacy and troubleshooting
 Windows protects saved login data for your user account. Drafts, local history and captions are stored as plain text under %LOCALAPPDATA%\heyjesse\Vertical Studio\Posts. Disconnect removes a local login. Remove access on the provider's account page as well if desired. The background watcher only exports files locally.
 If a transfer times out, check the platform before retrying. Transfers are not resumed automatically. Keep the app open until the response appears. A platform response confirms the request, not eventual public visibility. Posting history is tied to a file's name, size and modification time. Renaming or re-exporting can give it a new history.
+
+ONE APPLICATION
+
+TikTok Studio opens as a window inside Vertical Studio; there is no separate TikTokStudio.exe to launch or close for updates. Your existing local browser profile is retained. Review the account, video, audience and caption before explicitly clicking Post. Closing a TikTok window with a selected upload asks for confirmation. Exit app respects busy publishing and close prompts before stopping Auto Export and exiting.

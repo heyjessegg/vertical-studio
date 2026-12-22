@@ -30,7 +30,7 @@ class StudioWindow:Form {
  b.ForeColor=Color.White;b.BackColor=Color.FromArgb(48,60,78);
  b.Click+=(s,e)=>{try{action();}catch{Say("Could not complete that action. Use the original file and caption in Vertical Studio.");}};panel.Controls.Add(b);
  }
- StudioWindow(string path,string text){
+ public StudioWindow(string path,string text){
  video=path;caption=text;Text="Vertical Studio   /   TikTok Studio   /   "+Path.GetFileName(path);
  Width=1350;Height=900;MinimumSize=new Size(880,570);StartPosition=FormStartPosition.CenterScreen;
  Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(19,24,34);
@@ -45,7 +45,11 @@ class StudioWindow:Form {
  System.Diagnostics.Process.Start("explorer.exe","/select,\""+video+"\"");
  System.Diagnostics.Process.Start(Upload);Say("Automatic filling stopped. Drag the selected file into the browser and paste your caption.");
  });
- open.Enabled=false;Shown+=async(s,e)=>await Start();FormClosing+=(s,e)=>{stopped=true;generation++;};
+ open.Enabled=false;Shown+=async(s,e)=>await Start();FormClosing+=(s,e)=>{
+#if !LOCAL_TEST
+ if(assigned&&!stopped&&MessageBox.Show(this,"Close TikTok Studio? An unfinished upload will stop. Check that you have finished on TikTok before closing.","Close TikTok Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){e.Cancel=true;return;}
+#endif
+ stopped=true;generation++;};FormClosed+=(s,e)=>view.Dispose();
  }
  async Task Start(){
  try{

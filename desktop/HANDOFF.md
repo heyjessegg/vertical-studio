@@ -4,7 +4,7 @@
 
 The owner wants a fast path from saving a Medal highlight to choosing which accounts receive it. Local editing must still work when social APIs are unavailable. The two games share a portrait canvas but have different crop and HUD requirements. There is no hosted application backend. The GitHub Pages site describes the app and supplies URLs for developer registrations. It does not process footage or hold provider credentials.
 
-The editor and watcher are C# WinForms executables built from the same sources using different entry points. The third executable hosts WebView2 for TikTok. The repository captures the working product, including the standalone HTML sharing utility. Earlier experimental binaries, test recordings, account state and personal shortcut files are outside the source tree.
+One C# WinForms executable contains the editor, internal Auto Export worker and WebView2 TikTok window. The repository captures the working product, including the standalone HTML sharing utility. Earlier experimental binaries, test recordings, account state and personal shortcut files are outside the source tree.
 
 ## Start a maintenance session
 
@@ -18,14 +18,14 @@ The editor and watcher are C# WinForms executables built from the same sources u
 | Entry or symbol | Responsibility |
 | --- | --- |
 | `src/Studio.cs` → `Studio.Main` | Editor, preset controls, drag and drop, preview, batch queue and rendering. `VerticalStudio.exe --publish` opens the publisher. |
-| `Studio.Watch.Main` → `Tray` → `AutoQueue` | Single-instance background worker, tray menu, local state and stable-file detection. The watcher and editor call the same render code. |
+| `Studio.Main` → `AppHost` → `AutoQueue` | Single-instance background worker, tray menu, local state and stable-file detection. The watcher and editor call the same render code. |
 | `src/Publish.cs` → `Publish` | Clip library, destination checkboxes, preview, accounts, review, history, format selection and recovery. |
 | `Social` | HTTP requests, OAuth callbacks, token storage, identity checks and provider-specific transfers. |
 | `PostDraft` | Per-clip selection, editable text, history and pending Instagram state. |
-| `src/TikTokStudio.cs` → `StudioWindow` | Dedicated browser process. Receives the local video path and caption as base64-encoded JSON over standard input. Base64 is transport encoding only. |
+| `src/TikTokStudio.cs` → `StudioWindow` | In-process owned window, constructed by Publish.StartStudio with the selected path and caption. The installed build includes this class; standalone fixture entry points are not release executables. |
 | `assets/Share Clips.html` | Standalone browser-based sharing aid. The integrated publisher is implemented in C#. |
 
-The two main executables share the application directory and icon. The editor and watcher share FindTools, preferring a complete local tool pair and then the newest complete Medal recorder folder. The existing user installation may have an older watcher binary compiled before publisher UI changes. The repository rebuilds both from the shared current source. The current watcher logic and render pipeline are shared.
+The single executable shares FindTools and rendering between the editor and worker, preferring a complete local tool pair and then the newest complete Medal recorder folder. WebView2 dependencies live beside the executable. FFmpeg and WebView2 still create their normal runtime subprocesses.
 
 ## Clip lifecycle
 
@@ -225,3 +225,15 @@ A thread-local AutoRenderGuard exists only around the watcher's synchronous per-
 GameGate.cs uses isolated settings, generated footage, a uniquely named synthetic process and injected process observations. It covers default migration without rewrite, name validation, real process-name detection, waiting across restart, cooldown, legacy/custom mid-render cancellation and cleanup, resume/deduplication, inspection errors, pause/quit and a timer interrupt that leaves an unowned process alive. Existing watcher/layout fixtures inject no running games so they do not depend on the owner's game session. Settings and activity UI fixtures cover the process list and waiting guidance. Tests do not establish real-game FPS, all possible executable names or zero-latency interruption.
 
 Verification: desktop/deploy.ps1 passed the Windows build, complete offline suite and deployment preservation/rollback fixtures. All 17 program files were installed with verified hashes and retained backups. Eleven audited local settings, presets, media and watcher-state files were unchanged before starting one installed Auto Export process; its fresh snapshot reported Watching for new clips. The synthetic Settings screenshot was inspected. Game detection/interruption used synthetic processes and generated footage; provider tests remained mocked. Actual game FPS and installed-app usability remain owner checks.
+
+## Unified application lifecycle · 2026-12-22
+
+AppHost is the ApplicationContext for Studio.Main. A named application mutex enforces one instance; named AutoReset events Activate, Publish, Settings and Shutdown marshal requests through a UI timer. --background creates the tray and worker without the editor. --shutdown requests graceful exit; busy editor/publication or rejected close prompts can prevent shutdown. Hide to tray stops preview playback and retains the editor and worker. Settings waits for StopWorker, releases the watcher mutex on its owning UI thread, opens configuration, then restarts while preserving pause. The legacy watcher mutex prevents a second worker during migration.
+
+Publish.StartStudio constructs StudioWindow in the same assembly and owns the window. The existing local WebView2 profile is reused; no profile is copied into the repository. Closing an assigned TikTok window warns about unfinished uploads. Publication remains explicit, with account review and no automatic Post click. The build ships one x64 executable plus WebView2 DLLs; renderer/browser subprocesses are expected.
+
+Deployment backs up a fixed current/retired file list, removes obsolete binaries/dependencies with rollback, and redirects only exact matching legacy shortcuts in Desktop, Startup and installation Auto Export directories. Startup is not enabled by migration. Future deployments signal recognized unified installations to shut down and wait up to 60 seconds; unresolved prompts or active work block replacement.
+
+AppHost.cs uses isolated folders and mutex names to test background startup, repeated activation, hide/reopen, configuration coordination, preserved pause, busy/close vetoes, shutdown signaling and waiting for automatic work. IntegratedBrowser.cs tests the real publisher-to-browser construction against a local HTML fixture, checks ownership and verifies one selected file and zero Post clicks. Its FormClosed cleanup is deferred to avoid recursive owner/owned-window closure; the initial test harness stack overflow was fixed and its targeted rerun passed.
+
+Verification: Windows build and complete offline suite passed. Deployment fixtures passed after normalizing their expected shortcut path. The tested deployment functions installed 15 hash-verified program files after the full-suite run; 11 audited local files remained unchanged before restart. Existing startup shortcut now targets the main executable with --background; one installed application reports Watching for new clips. The editor and account windows were left closed for the owner's acceptance checks. No live provider upload was made.

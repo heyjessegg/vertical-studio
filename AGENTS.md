@@ -7,9 +7,9 @@ Read [README.md](README.md) for the product contract and [desktop/HANDOFF.md](de
 - Keep Auto Export local. Do not connect it to the social transfer methods. Preserve per-clip review, account checks, explicit publication and duplicate protection.
 - Use synthetic fixtures and mocked HTTP for development. Sending a real file to any provider is a real upload even without publication. Confirm scope with the owner before live actions.
 - Keep local account data, cookies, OAuth files, application secrets, browser state, recordings and logs out of version control. Never log authorization headers. Do not infer approval to access accounts from credentials present on disk.
-- Run the build and tests in a development checkout. Launching normal app windows may use existing Windows account state. Avoid running a second tray watcher or changing startup settings during tests.
+- Run the build and tests in a development checkout. Normal launch now starts the internal Auto Export worker and may use existing Windows account state. Use isolated lifecycle fixtures; avoid a second watcher against real clips or changing startup settings during tests.
 - Before delivery, inspect the staged diff, document user-visible changes and report the tests actually run. Separate simulated outcomes from live results.
-- For completed app updates, check `git config --local --get verticalstudio.deploypath`. When configured by the owner, run `desktop/deploy.ps1` to build, test and update that local installation. Preserve its presets, videos and account state. The destination is machine-specific and must stay out of commits. Close the installed app and let Auto Export quit after its current clip before deployment.
+- For completed app updates, check `git config --local --get verticalstudio.deploypath`. When configured by the owner, run `desktop/deploy.ps1` to build, test and update that local installation. Preserve its presets, videos and account state. The destination is machine-specific and must stay out of commits. Exit the unified app and let its current automatic export finish before replacement. Deployment can request graceful shutdown; never force past unsaved edits or active publication. Legacy standalone processes must quit for the one-time migration. Known old program files and shortcuts are migrated with local backups.
 
 ## Continuity on every device
 

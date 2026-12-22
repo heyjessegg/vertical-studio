@@ -60,7 +60,7 @@ partial class Studio:Form {
  }
  static void EnsureTools(){bin=FindTools(home,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Medal"));}
  static bool EditFolders(IWin32Window owner){
- using(var guard=new System.Threading.Mutex(false,@"Local\heyjesseVerticalStudioAutoExport")){
+ using(var guard=new System.Threading.Mutex(false,watcherMutexName)){
  bool held=false;try{
  try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
  if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
@@ -297,55 +297,58 @@ partial class Studio:Form {
  SaveActivity("Auto Export stopped",true);
  }
  }
- class Tray:ApplicationContext{
- NotifyIcon icon=new NotifyIcon();Control dispatch=new Control();
- AutoQueue worker;Task task;
- readonly string state,exports;
- static readonly string startup=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Vertical Studio - Auto Export.lnk");
- static void Open(string path){Process.Start("explorer.exe",Q(path));}
- public Tray(){
- var handle=dispatch.Handle;
- var settings=FolderSettings.Load();state=settings.StateFolder();exports=settings.Exports;
- settings.Validate();worker=new AutoQueue(settings.Clips,exports,state);
- worker.Seed();Directory.CreateDirectory(exports);
- var menu=new ContextMenuStrip();var header=menu.Items.Add("Watching for new clips");header.Enabled=false;
- menu.Items.Add("Open Valorant videos",null,(o,e)=>Open(GameFolder(exports,0)));menu.Items.Add("Open Rocket League videos",null,(o,e)=>Open(GameFolder(exports,1)));
- menu.Items.Add("Open Vertical Studio",null,(o,e)=>Process.Start(Path.Combine(home,"VerticalStudio.exe")));
- ActivityWindow activityWindow=null;
- menu.Items.Add("View activity",null,(o,e)=>{if(activityWindow==null||activityWindow.IsDisposed){activityWindow=new ActivityWindow(state);activityWindow.Show();}else activityWindow.Activate();});
- var pause=menu.Items.Add("Pause after this clip");
- pause.Click+=(o,e)=>{worker.paused=!worker.paused;pause.Text=worker.paused?"Resume auto export":"Pause after this clip";};
- menu.Items.Add(new ToolStripSeparator());
- var start=new ToolStripMenuItem("Start when I sign in"){Checked=File.Exists(startup)};
- start.Click+=(o,e)=>{try{
- string off=Path.Combine(home,"Auto Export","Auto Export disabled.lnk");
- if(File.Exists(startup))File.Move(startup,off);else File.Move(off,startup);
- start.Checked=File.Exists(startup);
- }catch(Exception ex){MessageBox.Show(ex.Message);}};
- menu.Items.Add(start);
- menu.Items.Add("Quit after this clip",null,async(o,e)=>{worker.quit=true;menu.Enabled=false;await task;icon.Visible=false;icon.Dispose();ExitThread();});
- icon.Text="Vertical Studio - Auto Export";icon.Icon=StudioIcon(SystemInformation.SmallIconSize);icon.ContextMenuStrip=menu;
-icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(exports);icon.Visible=true;
- worker.report=(s,d)=>dispatch.BeginInvoke(new Action(()=>{
- header.Text=s;string text="Vertical Studio - "+s;icon.Text=text.Substring(0,Math.Min(text.Length,63));
- if(d.Length>0)icon.ShowBalloonTip(4000,s,d,ToolTipIcon.Info);
- }));
- task=Task.Run(()=>worker.Loop());
+ static AppHost currentApp;
+ static string watcherMutexName=@"Local\heyjesseVerticalStudioAutoExport",applicationMutexName=@"Local\heyjesseVerticalStudioApplication";
+ class AppHost:ApplicationContext {
+ readonly NotifyIcon icon=new NotifyIcon();readonly Control dispatch=new Control();readonly Timer signals=new Timer{Interval=200};
+ readonly System.Threading.EventWaitHandle activate,publish,settings,shutdown;
+ readonly ToolStripMenuItem header=new ToolStripMenuItem("Starting Vertical Studio"),pause=new ToolStripMenuItem("Pause Auto Export");
+ readonly string startup=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Vertical Studio - Auto Export.lnk");
+ LayoutDesigner editor;AutoQueue worker;Task workerTask;System.Threading.Mutex workerMutex;bool ownsWorkerMutex,quitting,configuring,closingForms;ActivityWindow activityWindow;
+ public AppHost(bool background,bool startWorker){
+ currentApp=this;var handle=dispatch.Handle;
+ activate=Signal("Activate");publish=Signal("Publish");settings=Signal("Settings");shutdown=Signal("Shutdown");
+ var menu=new ContextMenuStrip();header.Enabled=false;menu.Items.Add(header);menu.Items.Add("Open Vertical Studio",null,(o,e)=>ShowEditor());
+ menu.Items.Add("Open Valorant videos",null,(o,e)=>OpenExports(0));menu.Items.Add("Open Rocket League videos",null,(o,e)=>OpenExports(1));icon.BalloonTipClicked+=(o,e)=>OpenExports(-1);
+ menu.Items.Add("Auto Export activity",null,(o,e)=>{try{if(activityWindow==null||activityWindow.IsDisposed){activityWindow=new ActivityWindow(FolderSettings.Load().StateFolder());activityWindow.Show();}else activityWindow.Activate();}catch(Exception ex){Status(ex.Message);}});
+ pause.Click+=(o,e)=>ToggleWorker();menu.Items.Add(pause);
+ var startupItem=new ToolStripMenuItem("Start when I sign in"){Checked=File.Exists(startup)};
+ startupItem.Click+=(o,e)=>{try{if(File.Exists(startup))File.Delete(startup);else WriteStartupShortcut();startupItem.Checked=File.Exists(startup);}catch(Exception ex){MessageBox.Show(ex.Message,"Startup setting");}};menu.Items.Add(startupItem);
+ menu.Items.Add("Exit Vertical Studio",null,async(o,e)=>await Quit(false));icon.Icon=StudioIcon(SystemInformation.SmallIconSize);icon.Text="Vertical Studio";icon.ContextMenuStrip=menu;icon.DoubleClick+=(o,e)=>ShowEditor();icon.Visible=true;
+ signals.Tick+=async(o,e)=>{if(shutdown.WaitOne(0)){await Quit(false);return;}if(quitting||configuring)return;if(activate.WaitOne(0))ShowEditor();if(publish.WaitOne(0)){ShowEditor();OpenPublisher();}if(settings.WaitOne(0)){ShowEditor();if(editor.Enabled)await Configure(editor,()=>EditFolders(editor));else Status("Close the open tool before changing Settings.");}};signals.Start();
+ if(startWorker)StartWorker();else Status("Auto Export is stopped");if(!background)ShowEditor();
+ }
+ System.Threading.EventWaitHandle Signal(string name){return new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,applicationMutexName+name);}
+ void OpenExports(int game){try{string folder=FolderSettings.Load().Exports;Process.Start("explorer.exe",Q(game<0?folder:GameFolder(folder,game)));}catch(Exception ex){Status(ex.Message);}}
+ void WriteStartupShortcut(){
+ object shell=null,link=null;try{shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));link=shell.GetType().InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,shell,new object[]{startup});foreach(var entry in new[]{new[]{"TargetPath",Path.Combine(home,"VerticalStudio.exe")},new[]{"Arguments","--background"},new[]{"WorkingDirectory",home}})link.GetType().InvokeMember(entry[0],System.Reflection.BindingFlags.SetProperty,null,link,new object[]{entry[1]});link.GetType().InvokeMember("Save",System.Reflection.BindingFlags.InvokeMethod,null,link,null);}finally{if(link!=null)System.Runtime.InteropServices.Marshal.ReleaseComObject(link);if(shell!=null)System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);}
+ }
+ void Status(string text){header.Text=text;icon.Text=("Vertical Studio - "+text).Substring(0,Math.Min(63,18+text.Length));pause.Text=worker==null?"Start Auto Export":worker.paused?"Resume Auto Export":"Pause Auto Export";if(editor!=null&&!editor.IsDisposed)editor.AppStatus(text,pause.Text);}
+ public void ShowEditor(){if(quitting)return;if(editor==null||editor.IsDisposed){editor=CreateWorkspace();editor.ConnectApp(HideEditor,async()=>await Quit(false),ToggleWorker);editor.FormClosing+=(o,e)=>{if(closingForms||e.Cancel)return;e.Cancel=true;dispatch.BeginInvoke(new Action(async()=>await Quit(true)));};}editor.Show();if(editor.WindowState==FormWindowState.Minimized)editor.WindowState=FormWindowState.Normal;editor.Activate();Status(header.Text);}
+ void HideEditor(){if(editor!=null&&!editor.IsDisposed){editor.StopPreview();editor.Hide();}}
+ void OpenPublisher(){if(editor==null||!editor.Enabled)return;try{EnsureTools();editor.StopPreview();using(var window=new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(editor);}catch(Exception ex){Status(ex.Message);}}
+ void StartWorker(){
+ if(worker!=null||quitting)return;try{
+ workerMutex=new System.Threading.Mutex(false,watcherMutexName);bool held;try{held=workerMutex.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}if(!held){workerMutex.Dispose();workerMutex=null;Status("Another Auto Export is running. Close the old watcher, then choose Start Auto Export.");return;}
+ ownsWorkerMutex=true;EnsureTools();var config=FolderSettings.Load();config.Validate();worker=new AutoQueue(config.Clips,config.Exports,config.StateFolder());worker.Seed();worker.report=(s,d)=>{if(!dispatch.IsDisposed)dispatch.BeginInvoke(new Action(()=>{if(!quitting&&!configuring){Status(s);if(d.Length>0)icon.ShowBalloonTip(4000,s,d,ToolTipIcon.Info);}}));};var active=worker;workerTask=Task.Run(()=>active.Loop());Status("Watching for new clips");
+ }catch(Exception ex){worker=null;ReleaseWorkerMutex();Status("Auto Export stopped. Check Settings. "+ex.Message);}
+ }
+ void ReleaseWorkerMutex(){if(workerMutex!=null){if(ownsWorkerMutex)workerMutex.ReleaseMutex();ownsWorkerMutex=false;workerMutex.Dispose();workerMutex=null;}}
+ async Task StopWorker(){if(worker!=null){worker.quit=true;try{await workerTask;}finally{worker=null;workerTask=null;ReleaseWorkerMutex();}}}
+ void ToggleWorker(){if(quitting||configuring)return;if(worker==null)StartWorker();else{worker.paused=!worker.paused;pause.Text=worker.paused?"Resume Auto Export":"Pause Auto Export";Status(worker.paused?"Pausing after current clip":"Watching for new clips");}}
+ public async Task Configure(Form owner,Action action){
+ if(quitting||configuring)return;configuring=true;bool resume=worker!=null,wasPaused=worker!=null&&worker.paused;
+ try{owner.Enabled=false;Status("Finishing Auto Export before changing settings...");await StopWorker();owner.Enabled=true;action();}catch(Exception ex){MessageBox.Show(owner,ex.Message,"Settings");}finally{owner.Enabled=true;configuring=false;if(resume){StartWorker();if(worker!=null)worker.paused=wasPaused;}Status(worker==null?"Auto Export is stopped":wasPaused?"Paused":"Watching for new clips");}
+ }
+ public async Task<bool> Quit(bool editorApproved){
+ if(quitting||configuring)return false;if(editor!=null&&!editor.IsDisposed&&(editor.IsWorking||(!editorApproved&&!editor.CanExitApp()))){Status("Finish editing or exporting before exiting.");return false;}
+ // Each tool can veto close (busy publication, sign-in or an unfinished TikTok upload).
+ foreach(Form window in Application.OpenForms.Cast<Form>().Reverse().ToArray()){if(window==editor)continue;window.Close();if(!window.IsDisposed&&window.Visible){Status("Finish or close the open tool before exiting.");return false;}}
+ quitting=true;closingForms=true;if(editor!=null&&!editor.IsDisposed){editor.AppClosing=true;editor.Close();}
+ Status("Finishing current automatic export, then exiting...");await StopWorker();signals.Stop();icon.Visible=false;icon.Dispose();dispatch.Dispose();activate.Dispose();publish.Dispose();settings.Dispose();shutdown.Dispose();signals.Dispose();currentApp=null;ExitThread();return true;
  }
  }
- class Watch {
- [STAThread] public static int Main(string[] args){
- try{
- bool owner;
- using(var mutex=new System.Threading.Mutex(true,@"Local\heyjesseVerticalStudioAutoExport",out owner)){
- if(!owner)return 0;
- EnsureTools();
- Application.EnableVisualStyles();Application.Run(new Tray());GC.KeepAlive(mutex);
- }
- return 0;
- }catch(Exception ex){MessageBox.Show(ex.Message+"\n\nOpen Vertical Studio Settings to check folders, then start Auto Export again.","Auto Export setup");return 1;}
- }}
-
+ static bool SendAppSignal(string name){try{using(var signal=System.Threading.EventWaitHandle.OpenExisting(applicationMutexName+name))return signal.Set();}catch(System.Threading.WaitHandleCannotBeOpenedException){return false;}}
  static string[] names={"MASTER - VALORANT - SQUARE","MASTER - ROCKET LEAGUE - 4x5"};
  static string Q(string s){return "\""+s+"\"";}
  static int[] Default(int n){return n==0?new[]{178,46,10,1320,92,592,200,490,831,314,1}:new[]{222,19,7,1576,778,228,228,256,540,1420,0};}
@@ -630,11 +633,12 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
 
  [STAThread] static int Main(string[] args){
  try{
- if(args.Length==1&&args[0]=="--settings"){Application.EnableVisualStyles();EditFolders(null);return 0;}
+ if(args.Length==1&&args[0]=="--shutdown")return SendAppSignal("Shutdown")?0:1;
  if(args.Length>=5)EnsureTools();
  if(args.Length>=5){int n=int.Parse(args[0]);if(n==4)n=0;else if(n==6)n=1;else if(n!=0&&n!=1)throw new ArgumentException("Choose Valorant or Rocket League.");int[] a=Read(n);if(args.Length>5)a[0]=int.Parse(args[5]);Console.WriteLine(Render(args[1],n,a,double.Parse(args[2],CultureInfo.InvariantCulture),double.Parse(args[3],CultureInfo.InvariantCulture),args[4],args[4].EndsWith(".png"),args.Length<7,x=>{}));return 0;}
- Application.EnableVisualStyles();if(args.Length==1&&args[0]=="--publish"){EnsureTools();Application.Run(new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")));return 0;}try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}
- try{EnsureTools();}catch(Exception ex){MessageBox.Show(ex.Message,"Video setup");}
- Application.Run(CreateWorkspace());return 0;
+ bool first;using(var instance=new System.Threading.Mutex(true,applicationMutexName,out first)){
+ if(!first){if(!args.Contains("--background"))SendAppSignal(args.Contains("--settings")?"Settings":args.Contains("--publish")?"Publish":"Activate");return 0;}
+ Application.EnableVisualStyles();try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}
+ using(var app=new AppHost(args.Contains("--background"),true)){if(args.Contains("--settings"))SendAppSignal("Settings");if(args.Contains("--publish"))SendAppSignal("Publish");Application.Run(app);}GC.KeepAlive(instance);return 0;}
  }catch(Exception ex){if(args.Length>=5)Console.Error.WriteLine(ex);else MessageBox.Show(ex.Message);return 1;}}
 }
