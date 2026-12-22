@@ -25,7 +25,7 @@ The editor and watcher are C# WinForms executables built from the same sources u
 | `src/TikTokStudio.cs` → `StudioWindow` | Dedicated browser process. Receives the local video path and caption as base64-encoded JSON over standard input. Base64 is transport encoding only. |
 | `assets/Share Clips.html` | Standalone browser-based sharing aid. The integrated publisher is implemented in C#. |
 
-The two main executables share the application directory and icon. The watcher needs access to Medal's recorder folder even if the editor finds local binaries. The existing user installation may have an older watcher binary compiled before publisher UI changes. The repository rebuilds both from the shared current source. The current watcher logic and render pipeline are shared.
+The two main executables share the application directory and icon. The editor and watcher share FindTools, preferring a complete local tool pair and then the newest complete Medal recorder folder. The existing user installation may have an older watcher binary compiled before publisher UI changes. The repository rebuilds both from the shared current source. The current watcher logic and render pipeline are shared.
 
 ## Clip lifecycle
 
@@ -82,4 +82,16 @@ Tests cannot establish live account access, provider approval, public playback q
 - New game support touches detection, labels, preset defaults, export folders, editor controls, watcher discovery, rendering and fixtures. Keep existing game indexes stable.
 - A format change touches both direct upload and browser preparation. Update the review label, cache naming, pending-format guard, tests and operator guide together.
 - A new destination needs account lifecycle, explicit review, error handling, draft migration, transfer tests and corresponding public privacy disclosures.
-- Prioritize a configurable Medal folder, better errors for missing recorder tools and stronger real-footage regression coverage. Avoid silently expanding access to user data.
+- Prioritize clearer watcher activity and stronger real-footage regression coverage. Avoid silently expanding access to user data.
+
+## Folder configuration · 2026-12-22
+
+FolderSettings in Studio.cs loads ignored Folders.json beside the executables. Missing settings use the original paths. Save validates absolute paths, rejects overlapping source/export folders, checks source access and probes destination write access before atomically replacing settings. EditFolders holds the watcher mutex while editing and requires a running watcher to quit first. Settings are per installation. Restart other open editor instances after changing them.
+
+The editor export destination, Open clips dialog, publisher entry points and watcher use the selected folders. Existing files stay in place. Auto Export startup validates folders before seeding. The default clips path retains Auto Export/Processed.txt. Other sources use Auto Export/Sources plus a SHA-256 directory name derived from the normalized uppercase absolute source path. This is a local naming key. Each new source is seeded on first watcher start, ignoring existing clips. Returning sources resume their ledger, including clips added while away. Changing only the destination does not change the ledger.
+
+FindTools requires ffmpeg7.exe and ffprobe.exe in the same directory. Both entry points prefer app-local tools, then the newest complete Medal recorder directory. The editor shows an actionable missing-tool message and remains usable for settings. Render operations retry discovery. Auto Export shows setup failures visibly and exits. VerticalStudio.exe --settings opens folder recovery without requiring video tools. Malformed settings prompt recovery without silently overwriting the file on cancellation.
+
+Settings.cs tests defaults, persistence, invalid and overlapping paths, failed-save preservation, source ledger identity and seeding, missing tools, incomplete recorder fallback and local-tool preference using isolated fixtures.
+
+Verification for this update passed with desktop/build.ps1 and desktop/test.ps1 on Windows. Coverage includes both 1080p60 game exports, busy-file retry and restart deduplication, platform conversions, mocked publishing and pending recovery, and the local WebView2 caption fixture with one selected file and zero Post clicks. SettingsUI.cs uses an isolated mutex and temporary app directory to exercise Save, Cancel, malformed-settings recovery and the editor export destination. The captured Settings layout was inspected. No real provider uploads, installed watcher launch or startup changes were performed. Network-drive disconnects and alternate Windows DPI settings were not exercised.

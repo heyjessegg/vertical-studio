@@ -9,3 +9,11 @@ Published the Windows sources, layout presets, build instructions, synthetic tes
 ## Portable project memory and automatic sync
 
 Added project decisions, a cross-account starting prompt, per-clone Git automation, a staged-file privacy check and a change journal. The installed video editor and publishing behavior are unchanged.
+
+## Configurable folders and setup checks · 2026-12-22
+
+Added Settings for clips and export folders shared by the editor, publisher and Auto Export. Defaults retain the existing paths. Settings validate folder access and prevent overlapping inputs and outputs. Folder changes require Auto Export to quit first. New source folders ignore existing recordings on first watcher start, returning sources resume their history, and export-only changes preserve duplicate protection. Existing videos stay in place.
+
+Unified video-tool discovery requires FFmpeg and FFprobe together and skips incomplete Medal recorder folders. Missing tools now produce recovery guidance while editor Settings remains available. Watcher startup reports folder and tool setup errors. Updated the README, operator guides and project memory.
+
+Windows build and the full offline suite passed, including new folder persistence, validation, source-ledger, tool-discovery and Settings UI tests. Existing export, format, retry, duplicate, mocked publishing and local caption tests passed. Settings layout inspected. All social results were simulated. No live upload or installed-app update was performed. Alternate DPI settings and network-drive failures remain untested.

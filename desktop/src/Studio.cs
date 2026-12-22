@@ -10,6 +10,77 @@ using System.Text;
 class Studio:Form {
  static string home=AppDomain.CurrentDomain.BaseDirectory,bin=home;
 
+
+ class FolderSettings {
+ public string Clips=@"C:\Medal\Clips",Exports=Path.Combine(home,"Exports");
+ public static string FilePath {get{return Path.Combine(home,"Folders.json");}}
+ public static string Absolute(string path){
+ if(String.IsNullOrWhiteSpace(path)||!Path.IsPathRooted(path)||(!path.StartsWith(@"\\")&&(path.Length<3||path[1]!=':'||path[2]!='\\')))throw new IOException("Choose a full folder path, such as C:\\Medal\\Clips.");
+ return Path.GetFullPath(path).TrimEnd('\\','/')+Path.DirectorySeparatorChar;
+ }
+ public static void CheckSeparate(string clips,string exports){
+ clips=Absolute(clips);exports=Absolute(exports);
+ if(clips.StartsWith(exports,StringComparison.OrdinalIgnoreCase)||exports.StartsWith(clips,StringComparison.OrdinalIgnoreCase))throw new IOException("Choose separate clips and export folders. Neither folder can contain the other, because Auto Export could process its own videos.");
+ }
+ public static FolderSettings Load(){
+ if(!File.Exists(FilePath))return new FolderSettings();
+ try{var value=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<FolderSettings>(File.ReadAllText(FilePath));
+ if(value==null)throw new Exception("Empty settings.");value.Clips=Absolute(value.Clips);value.Exports=Absolute(value.Exports);CheckSeparate(value.Clips,value.Exports);return value;
+ }catch(Exception ex){throw new IOException("Cannot read folder settings. Open Settings to choose your folders again. "+ex.Message);}
+ }
+ public void Validate(){
+ Clips=Absolute(Clips);Exports=Absolute(Exports);CheckSeparate(Clips,Exports);
+ if(!Directory.Exists(Clips))throw new IOException("Clips folder unavailable. Connect the drive or choose an existing recordings folder.");
+ try{Directory.GetFiles(Clips);Directory.GetDirectories(Clips);}catch(Exception ex){throw new IOException("Cannot read the clips folder. Check its permissions. "+ex.Message);}
+ try{Directory.CreateDirectory(Exports);string probe=Path.Combine(Exports,Guid.NewGuid()+".tmp");using(File.Create(probe)){}File.Delete(probe);}
+ catch(Exception ex){throw new IOException("Cannot write to the export folder. Choose a writable folder or reconnect the drive. "+ex.Message);}
+ }
+ public void Save(){
+ Validate();
+ string temp=FilePath+".tmp";
+ try{File.WriteAllText(temp,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(this));if(File.Exists(FilePath))File.Replace(temp,FilePath,null);else File.Move(temp,FilePath);}
+ finally{if(File.Exists(temp))File.Delete(temp);}
+ }
+ public string StateFolder(){
+ if(String.Equals(Absolute(Clips),Absolute(@"C:\Medal\Clips"),StringComparison.OrdinalIgnoreCase))return Path.Combine(home,"Auto Export");
+ using(var hash=System.Security.Cryptography.SHA256.Create()){
+ string key=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(Absolute(Clips).ToUpperInvariant()))).Replace("-","");
+ return Path.Combine(home,"Auto Export","Sources",key);
+ }}
+ }
+ static string FindTools(string local,string medal){
+ Func<string,bool> complete=d=>File.Exists(Path.Combine(d,"ffmpeg7.exe"))&&File.Exists(Path.Combine(d,"ffprobe.exe"));
+ if(complete(local))return local;
+ if(Directory.Exists(medal)){
+ var found=Directory.GetDirectories(medal,"recorder-*").Where(complete).OrderByDescending(Directory.GetLastWriteTime).FirstOrDefault();
+ if(found!=null)return found;
+ }
+ throw new IOException("Video tools are missing. Vertical Studio needs both ffmpeg7.exe and ffprobe.exe in the same folder. Open or repair Medal, then try again. Tools are checked beside Vertical Studio and in "+medal+".");
+ }
+ static void EnsureTools(){bin=FindTools(home,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Medal"));}
+ static bool EditFolders(IWin32Window owner){
+ using(var guard=new System.Threading.Mutex(false,@"Local\heyjesseVerticalStudioAutoExport")){
+ bool held=false;try{
+ try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
+ if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
+ FolderSettings settings;try{settings=FolderSettings.Load();}catch{settings=new FolderSettings();}
+ using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,290),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)}){
+ var clips=new TextBox(){Text=settings.Clips,Left=18,Top=46,Width=480};
+ var exports=new TextBox(){Text=settings.Exports,Left=18,Top=116,Width=480};
+ dialog.Controls.Add(new Label(){Text="Clips folder",Left=18,Top=18,Width=400});
+ dialog.Controls.Add(new Label(){Text="Export folder",Left=18,Top=88,Width=400});
+ dialog.Controls.Add(clips);dialog.Controls.Add(exports);
+ foreach(var box in new[]{clips,exports}){var target=box;var browse=new Button(){Text="Browse",Left=510,Top=box.Top-2,Width=90};browse.Click+=(o,e)=>{using(var picker=new FolderBrowserDialog(){SelectedPath=target.Text})if(picker.ShowDialog(dialog)==DialogResult.OK)target.Text=picker.SelectedPath;};dialog.Controls.Add(browse);}
+ dialog.Controls.Add(new Label(){Text="Applies to this app folder's editor, publisher and Auto Export. Existing videos stay where they are. On first use of a new clips folder, Auto Export ignores existing recordings.",Left=18,Top=154,Width=580,Height=62});
+ var save=new Button(){Text="Save",Left=402,Top=240,Width=94};
+ var cancel=new Button(){Text="Cancel",Left=506,Top=240,Width=94,DialogResult=DialogResult.Cancel};
+ save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check folders");}};
+ dialog.Controls.Add(save);dialog.Controls.Add(cancel);dialog.AcceptButton=save;dialog.CancelButton=cancel;
+ return dialog.ShowDialog(owner)==DialogResult.OK;
+ }
+ }finally{if(held)guard.ReleaseMutex();}
+ }}
+
  static string[] labels={"Valorant - Square","Rocket League - Tall (4x5)"};
  static string FriendlyName(string input,int n){
  DateTime when=File.GetLastWriteTime(input),stamp;
@@ -34,7 +105,7 @@ class Studio:Form {
  void Mark(string k){File.AppendAllText(ledger,k+Environment.NewLine);done.Add(k);}
  public void Log(string msg){try{File.AppendAllText(Path.Combine(state,"Activity.txt"),DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"  "+msg+Environment.NewLine);}catch{}}
  FileInfo[] Clips(){
- if(!Directory.Exists(sourceDir))throw new IOException("Medal folder unavailable");
+ if(!Directory.Exists(sourceDir))throw new IOException("Clips folder unavailable. Reconnect the drive or open Vertical Studio Settings to choose the recordings folder.");
  var dirs=new DirectoryInfo(sourceDir).GetDirectories().Where(x=>GameLayout(x.Name)>=0&&(x.Attributes&FileAttributes.ReparsePoint)==0);
  return dirs.SelectMany(x=>x.GetFiles("*",SearchOption.AllDirectories)).Concat(new DirectoryInfo(sourceDir).GetFiles())
  .Where(x=>new[]{".mp4",".mov",".mkv",".webm"}.Contains(x.Extension.ToLowerInvariant())&&GameLayout(x.FullName)>=0)
@@ -92,13 +163,13 @@ class Studio:Form {
  class Tray:ApplicationContext{
  NotifyIcon icon=new NotifyIcon();Control dispatch=new Control();
  AutoQueue worker;Task task;
- static readonly string state=Path.Combine(home,"Auto Export");
- static readonly string exports=Path.Combine(home,"Exports");
+ readonly string state,exports;
  static readonly string startup=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Vertical Studio - Auto Export.lnk");
  static void Open(string path){Process.Start("explorer.exe",Q(path));}
  public Tray(){
  var handle=dispatch.Handle;
- worker=new AutoQueue(@"C:\Medal\Clips",exports,state);
+ var settings=FolderSettings.Load();state=settings.StateFolder();exports=settings.Exports;
+ settings.Validate();worker=new AutoQueue(settings.Clips,exports,state);
  worker.Seed();Directory.CreateDirectory(exports);
  var menu=new ContextMenuStrip();var header=menu.Items.Add("Watching for new clips");header.Enabled=false;
  menu.Items.Add("Open Valorant videos",null,(o,e)=>Open(GameFolder(exports,0)));menu.Items.Add("Open Rocket League videos",null,(o,e)=>Open(GameFolder(exports,1)));
@@ -109,7 +180,7 @@ class Studio:Form {
  menu.Items.Add(new ToolStripSeparator());
  var start=new ToolStripMenuItem("Start when I sign in"){Checked=File.Exists(startup)};
  start.Click+=(o,e)=>{try{
- string off=Path.Combine(state,"Auto Export disabled.lnk");
+ string off=Path.Combine(home,"Auto Export","Auto Export disabled.lnk");
  if(File.Exists(startup))File.Move(startup,off);else File.Move(off,startup);
  start.Checked=File.Exists(startup);
  }catch(Exception ex){MessageBox.Show(ex.Message);}};
@@ -127,15 +198,14 @@ icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(expor
  class Watch {
  [STAThread] public static int Main(string[] args){
  try{
- bin=Directory.GetDirectories(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Medal"),"recorder-*").Where(x=>File.Exists(Path.Combine(x,"ffmpeg7.exe"))&&File.Exists(Path.Combine(x,"ffprobe.exe"))).OrderByDescending(x=>Directory.GetLastWriteTime(x)).First();
-
  bool owner;
  using(var mutex=new System.Threading.Mutex(true,@"Local\heyjesseVerticalStudioAutoExport",out owner)){
  if(!owner)return 0;
+ EnsureTools();
  Application.EnableVisualStyles();Application.Run(new Tray());GC.KeepAlive(mutex);
  }
  return 0;
- }catch(Exception ex){File.AppendAllText(Path.Combine(home,"Auto Export Errors.txt"),DateTime.Now+" "+ex.Message+Environment.NewLine);return 1;}
+ }catch(Exception ex){MessageBox.Show(ex.Message+"\n\nOpen Vertical Studio Settings to check folders, then start Auto Export again.","Auto Export setup");return 1;}
  }}
 
  static string[] names={"MASTER - VALORANT - SQUARE","MASTER - ROCKET LEAGUE - 4x5"};
@@ -144,7 +214,7 @@ icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(expor
  static string Preset(int n){return Path.Combine(home,n==0?"Valorant":"Rocket League",names[n]+".txt");}
  static int[] Read(int n){return File.Exists(Preset(n))?File.ReadAllLines(Preset(n)).Select(l=>int.Parse(l.Split('=')[1])).ToArray():Default(n);}
  static Process Run(string exe,string args){
- var p=new Process();p.StartInfo=new ProcessStartInfo(Path.Combine(bin,exe+".exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};p.Start();return p;}
+ EnsureTools();var p=new Process();p.StartInfo=new ProcessStartInfo(Path.Combine(bin,exe+".exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};p.Start();return p;}
  static string Probe(string f,string what){
  using(var p=Run("ffprobe","-v error "+what+" -of csv=p=0 "+Q(f))){string a=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();if(p.ExitCode!=0)throw new Exception("Cannot open video. "+p.StandardError.ReadToEnd());return a;}}
  static string Input(string f,double start,double duration){return "-hide_banner -nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+(duration>0?" -t "+duration.ToString("0.###",CultureInfo.InvariantCulture):"")+" -i "+Q(f)+" ";}
@@ -196,7 +266,7 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  }finally{if(File.Exists(tmp))File.Delete(tmp);if(File.Exists(tmp+".cmds"))File.Delete(tmp+".cmds");}
  }
 
- string file="",folder=Path.Combine(home,"Exports");double length;
+ string file="",folder=FolderSettings.Load().Exports;double length;
  ComboBox choice=new ComboBox();PictureBox pic=new PictureBox();Panel panel=new Panel();Label status,source,info,where;ProgressBar bar=new ProgressBar();
  NumericUpDown[] nums=new NumericUpDown[13];CheckBox gpuBox=new CheckBox(),detect=new CheckBox();
  string[] keys={"Zoom %","Blur","Darkness %","Left","Top","Width","Height","HUD width","Centre X","Centre Y","Auto rows","In (sec)","Out (0 = end)"};
@@ -354,8 +424,8 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  panel.SetBounds(0,0,490,620);Controls.Add(panel);
  pic.SetBounds(500,18,360,640);pic.SizeMode=PictureBoxSizeMode.Zoom;pic.BackColor=Color.Black;Controls.Add(pic);SetupBatch();
  status=L("Drop a 16:9 Medal clip to begin.",20,650,470);Controls.Add(status);bar.SetBounds(20,632,454,7);Controls.Add(bar);
- L("Drop 1 to preview   /   2+ to export",20,12,293).ForeColor=Color.Aquamarine;B("Publish clips",324,6,150,()=>{using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
- B("Open clips",20,47,110,()=>{using(var dialog=new OpenFileDialog(){Multiselect=true,Title="One clip previews. Two or more export in full automatically.",Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=@"C:\Medal\Clips",RestoreDirectory=true})if(dialog.ShowDialog()==DialogResult.OK)ImportFiles(dialog.FileNames);},true);
+ L("Drop 1 to preview   /   2+ to export",20,12,293).ForeColor=Color.Aquamarine;B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
+ B("Open clips",20,47,110,()=>{using(var dialog=new OpenFileDialog(){Multiselect=true,Title="One clip previews. Two or more export in full automatically.",Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips,RestoreDirectory=true})if(dialog.ShowDialog()==DialogResult.OK)ImportFiles(dialog.FileNames);},true);
  source=L("or drop a video anywhere",145,40,333);info=L("16:9 Medal footage",145,63,333);
  Put(choice,20,100,305,30);choice.DropDownStyle=ComboBoxStyle.DropDownList;choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
  B("Save",335,96,65,Save);B("Reset",405,96,68,()=>ApplyValues(Default(choice.SelectedIndex)));
@@ -370,7 +440,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  L("TRIM   /   PREVIEW",20,437,440).ForeColor=Color.Aquamarine;
  Field(11,20,467,99999);Field(12,255,467,99999);keys[10]="Frame (sec)";Field(10,20,500,99999);keys[10]="Auto rows";
  B("Refresh preview",255,497,196,GoStill);
- B("Folder",20,539,99,()=>{using(var d=new FolderBrowserDialog(){SelectedPath=folder})if(d.ShowDialog()==DialogResult.OK)where.Text=folder=d.SelectedPath;});where=L(folder,132,543,342);
+ B("Settings",20,539,99,()=>{if(EditFolders(this)){where.Text=folder=FolderSettings.Load().Exports;status.Text="Folders saved. Restart Auto Export to use them.";}});where=L(folder,132,543,342);
  B("Export MP4     /     1080p60",20,583,305,()=>Go(false),true);
  B("Show files",335,583,138,()=>{Directory.CreateDirectory(folder);Process.Start("explorer.exe",Q(queue.Visible?folder:GameFolder(folder,choice.SelectedIndex)));});
  simpleHint=L("222% gives a tall 4:5 view. Lower Zoom to see more of the field.",20,267,430);simpleHint.Height=70;simpleHint.ForeColor=Color.Aquamarine;choice.DropDownWidth=370;choice.SelectedIndexChanged+=(o,e)=>{LoadLayout();status.Text="Refresh preview to see the selected layout.";};choice.SelectionChangeCommitted+=(o,e)=>{if(file!=""&&panel.Enabled&&Visible)BeginInvoke(new Action(GoStill));};choice.SelectedIndex=1;
@@ -382,8 +452,11 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
 
  [STAThread] static int Main(string[] args){
  try{
- if(!File.Exists(Path.Combine(bin,"ffmpeg7.exe")))bin=Directory.GetDirectories(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Medal"),"recorder-*").Where(x=>File.Exists(Path.Combine(x,"ffmpeg7.exe"))).OrderByDescending(x=>Directory.GetLastWriteTime(x)).First();
+ if(args.Length==1&&args[0]=="--settings"){Application.EnableVisualStyles();EditFolders(null);return 0;}
+ if(args.Length>=5)EnsureTools();
  if(args.Length>=5){int n=int.Parse(args[0]);if(n==4)n=0;else if(n==6)n=1;else if(n!=0&&n!=1)throw new ArgumentException("Choose Valorant or Rocket League.");int[] a=Read(n);if(args.Length>5)a[0]=int.Parse(args[5]);Console.WriteLine(Render(args[1],n,a,double.Parse(args[2],CultureInfo.InvariantCulture),double.Parse(args[3],CultureInfo.InvariantCulture),args[4],args[4].EndsWith(".png"),args.Length<7,x=>{}));return 0;}
- Application.EnableVisualStyles();if(args.Length==1&&args[0]=="--publish"){Application.Run(new Publish(Path.Combine(home,"Exports"),Path.Combine(bin,"ffmpeg7.exe")));return 0;}Application.Run(new Studio());return 0;
+ Application.EnableVisualStyles();if(args.Length==1&&args[0]=="--publish"){EnsureTools();Application.Run(new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")));return 0;}try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}
+ try{EnsureTools();}catch(Exception ex){MessageBox.Show(ex.Message,"Video setup");}
+ Application.Run(new Studio());return 0;
  }catch(Exception ex){if(args.Length>=5)Console.Error.WriteLine(ex);else MessageBox.Show(ex.Message);return 1;}}
 }

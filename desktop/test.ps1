@@ -9,10 +9,12 @@ try {
     foreach ($folder in 'Clips\Valorant','Clips\Rocket League','Exports','Auto Export') {
         New-Item -ItemType Directory -Force (Join-Path $run $folder) | Out-Null
     }
-    foreach ($test in 'Watcher','Publishing','Recovery') {
+    foreach ($test in 'Watcher','Publishing','Recovery','Settings') {
         & $cc /nologo /r:System.Net.Http.dll "/out:$run\$test.exe" "tests\$test.cs"
         if ($LASTEXITCODE) {throw "Compile failed for $test"}
     }
+    & "$run\Settings.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
+    if ($LASTEXITCODE) {throw 'Settings checks failed'}
     & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
     & "$run\Watcher.exe" "$PSScriptRoot\out\AutoExport.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
@@ -34,5 +36,11 @@ try {
         & "$run\$test.exe" "$run\Fast.exe" "$run\$test.bin"
         if ($LASTEXITCODE) {throw "$test failed"}
     }
+    # Isolate the UI fixture from any installed watcher mutex and account state.
+    (Get-Content src\Studio.cs -Raw).Replace('Local\heyjesseVerticalStudioAutoExport', ('Local\VerticalStudioSettingsTest-' + [guid]::NewGuid())) | Set-Content "$run\SettingsStudio.cs" -Encoding UTF8
+    & $cc /nologo /main:SettingsUI /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\SettingsUI.exe" "$run\SettingsStudio.cs" src\Publish.cs tests\SettingsUI.cs
+    if ($LASTEXITCODE) {throw 'Settings UI fixture build failed'}
+    & "$run\SettingsUI.exe" $run
+    if ($LASTEXITCODE) {throw 'Settings UI checks failed'}
     Write-Output "Offline checks passed. Artifacts in $run"
 } finally {Pop-Location}

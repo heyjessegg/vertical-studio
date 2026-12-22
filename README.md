@@ -12,7 +12,7 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 
 ## From a game to a post
 
-1. Start Auto Export from the app folder. On first launch it records existing clips and watches for new ones under `C:\Medal\Clips`. It can run in the tray while the editor is closed.
+1. Start Auto Export from the app folder. On first launch it records existing clips and watches for new ones in the configured clips folder (default `C:\Medal\Clips`). It can run in the tray while the editor is closed.
 2. To edit manually, open Vertical Studio. Drop one file to preview, trim and adjust the layout. Drop several to export full clips using game names in their paths. Exports get readable names, separate game folders and numbered suffixes on collisions.
 3. Open **Publish clips**. Select a row, tick destinations and review one platform at a time. Suggested titles and hashtags come from local templates. They are editable and do not transcribe speech or analyze the play.
 4. Check the video, recipient account, audience and caption. Each destination has its own final action.
@@ -29,7 +29,7 @@ These are upload targets. Platforms can transcode after submission. Conversion t
 
 ## Build and try it
 
-Use a writable checkout on Windows x64 with a desktop session, .NET Framework 4.8, PowerShell, Microsoft Edge WebView2 Runtime and Medal installed. The app expects Medal's `ffmpeg7.exe` and `ffprobe.exe` in a recorder folder under `%LOCALAPPDATA%\Medal`. The first build downloads the pinned WebView2 SDK from NuGet and checks its SHA-256 digest.
+Use a writable checkout on Windows x64 with a desktop session, .NET Framework 4.8, PowerShell, Microsoft Edge WebView2 Runtime and Medal installed. The app looks for both `ffmpeg7.exe` and `ffprobe.exe` together beside the app, then in the newest complete recorder folder under `%LOCALAPPDATA%\Medal`. If neither location has both tools, it explains what is missing and asks you to open or repair Medal. The editor still opens so Settings remains available. The first build downloads the pinned WebView2 SDK from NuGet and checks its SHA-256 digest.
 
 From the repository root in PowerShell, run
 
@@ -38,6 +38,8 @@ From the repository root in PowerShell, run
 .\desktop\test.ps1
 .\desktop\out\VerticalStudio.exe
 ```
+
+Open **Settings** in the editor to choose clips and export folders. Defaults remain `C:\Medal\Clips` and `Exports` beside the app. Settings apply to the editor, publisher and Auto Export in this installation. Quit Auto Export after its current clip before saving settings, then restart it. Existing exports stay in place. A newly selected clips folder is seeded on its first watcher start, so recordings already there are ignored. Returning to a previously used folder resumes its ledger.
 
 The build leaves the watcher disabled. To enable local automation, create or use the Medal clips folder, run `desktop\out\AutoExport.exe` and choose the startup option in the tray if wanted. Keep the app folder in its final location before enabling startup. For a working installation, copy the whole output folder to its own writable location. Rebuilding replaces bundled presets in `out`. Back up custom settings before upgrading.
 

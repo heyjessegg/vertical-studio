@@ -33,8 +33,18 @@ The owner makes gaming highlights on Windows using Medal. The goal is to go from
 
 The initial source handoff built successfully from a clean checkout on Windows. Local tests covered both layouts, locked-file retry, restart deduplication, platform formats, simulated publishing and recovery, and a local TikTok caption fixture. No test proved live third-party interfaces will remain stable. Treat provider login state as unknown on a new machine. The app's account files are private to the Windows user and outside Git.
 
-No next feature has been approved by this brief. Candidate improvements include configurable Medal paths, clearer missing-tool diagnostics and more real-footage regression coverage. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
+At the initial handoff, no next feature had been approved. The folder and setup update is recorded below. Remaining candidate improvements include clearer Auto Export activity and more real-footage regression coverage. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
 
 ## Continuing the work
 
 Open the repository root in the new coding session. Use [SYNC.md](SYNC.md) to enable local automation. Before finishing a change, update this file if a decision, limitation or next step changed. Update the engineering handoff for implementation changes and record new verification evidence. Keep private account details, tokens, session contents, personal files and raw conversations out of this document.
+
+## Folder settings and setup update · 2026-12-22
+
+The owner approved configurable clips and export folders and clearer setup errors. Settings are per installation in ignored Folders.json beside the app. Defaults remain C:\Medal\Clips and the app Exports folder. The editor, publisher and watcher use the selection. No existing videos move.
+
+Folder changes require the watcher to finish and quit, avoiding an in-flight job changing destinations. A new source folder is seeded at first watcher start and ignores existing recordings. Returning to a known source resumes its separate ledger. The default source retains the original ledger, and export-only changes preserve duplicate protection. Nested or identical source/export folders are rejected to avoid recursive exports.
+
+Both executables now locate a complete FFmpeg/FFprobe pair together, preferring the app folder then the newest complete Medal recorder folder. Missing tools leave editor Settings accessible. No live uploads or account access are needed for this feature.
+
+Verification passed on Windows with desktop/build.ps1 and the complete desktop/test.ps1 suite, including isolated Settings dialog save, cancel and recovery checks. Development output remains in ignored desktop/out. The installed app was not replaced.
