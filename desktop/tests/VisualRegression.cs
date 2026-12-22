@@ -20,7 +20,8 @@ class VisualRegression {
  graphics.FillRectangle(Brushes.Lime,0,0,1920,30);graphics.FillRectangle(Brushes.Yellow,0,1050,1920,30);
  graphics.FillRectangle(Brushes.Lime,430,400,40,280);graphics.FillRectangle(Brushes.Red,1450,400,40,280);
  graphics.FillRectangle(Brushes.Blue,900,500,120,80);
- for(int row=0;row<rows;row++)using(var brush=new SolidBrush(row%2==0?Color.FromArgb(230,30,30):Color.FromArgb(30,220,190)))graphics.FillRectangle(brush,1320,92+row*40,592,40);
+ for(int row=0;row<rows;row++){using(var brush=new SolidBrush(row%2==0?Color.FromArgb(230,30,30):Color.FromArgb(30,220,190)))graphics.FillRectangle(brush,1320,92+row*40,592,40);graphics.FillRectangle(Brushes.White,1700,104+row*40,32,8);}
+ if(rows==0)graphics.FillRectangle(Brushes.Red,1320,92,592,40);
  image.Save(path);
  }}
  static string Render(string source,int game,double duration,string name,bool still=false,int[] preset=null){

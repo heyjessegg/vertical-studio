@@ -37,6 +37,8 @@ Before importing footage, the editor can show a reference for the selected prese
 
 The main dropdown contains Valorant, Rocket League and every saved custom layout. Choose a preset there to preview, trim and export. **Edit** or **Layout designer** opens the selected saved layout, or starts a named copy of a built-in preset. **Save as...** creates an independent version. Returning from the designer refreshes the dropdown and selects the saved layout. **Reload** rereads the selected preset.
 
+The designer's **Preset library** also includes permanent **Valorant** and **Rocket League** built-in entries. Selecting either opens an editable copy using your saved quick settings. Save gives the copy its own library entry; the built-in remains available. Only Quick preset settings changes the original. The automatic feed detector requires text/icon detail as well as a coloured row, so a plain red bar is hidden.
+
 Detailed crop and effect controls live in the designer. For original built-in settings, open the designer from that built-in preset and choose **Quick preset settings** in the left panel; Save, Reset defaults and Cancel preserve the original workflow. The front screen keeps clip controls and GPU selection.
 
 Open a 16:9 clip from any game. Add crop, text or image elements; drag them on the portrait and resize with the handles. Select a video element and drag its source crop to choose which part of the recording it shows. The element list controls stacking, visibility, locking, duplication and deletion. Undo/redo and numeric positioning are available. Scroll the side panels for additional controls.

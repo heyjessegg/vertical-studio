@@ -44,3 +44,9 @@ Choose Add crop... / Valorant automatic kill feed or Rocket League boost meter i
 Hide empty Valorant kill-feed rows enables the existing row detector and anchors active rows at the bottom of the element box. Fit is disabled for this element while detection is enabled. Turning detection off returns it to a normal crop. Multiple automatic feed elements are supported. The boost meter starts at the lower-right source HUD; it is a regular crop, not a numeric boost reader. Preview export shows the exact result; live still detection/edges and blur are approximate.
 
 Older saved fixed HUD crops are preserved. Enable automatic detection on the existing crop or replace it with the new crop preset. No automatic boost overlay is added to the built-in Rocket League layout.
+
+BUILT-IN PRESET LIBRARY
+
+Preset library inside the designer always lists Valorant and Rocket League above your saved layouts. Choose either to start an editable copy of your saved quick settings. Save creates a separate entry that also appears on the front screen. The built-in stays available and cannot be deleted. Quick preset settings edits the original for the game currently selected in the designer.
+
+Automatic kill-feed detection checks for bright text/icon detail as well as row colour, hiding empty solid-colour bars. Adjust the source crop for a different HUD scale and check Preview export.

@@ -110,13 +110,31 @@ class LayoutTests {
  using(var shot=new Bitmap(editor.Width,editor.Height)){editor.DrawToBitmap(shot,new Rectangle(Point.Empty,shot.Size));shot.Save(Path.Combine(root,"main-preset-library.png"));}
  Studio.LayoutLibrary.Delete(selected.Id);call("RefreshPresetChoices",new object[]{selected.Id});Check(choices.SelectedIndex==1,"Deleted layout remained selected");Check(!nums[0].Visible,"Built-in detailed controls returned to front screen");
  call("Batch",new object[]{new[]{input,input}});await WaitEditor(panel);Check(status.Text.StartsWith("0 saved   /   2 skipped"),"Unknown built-in batch did not skip cleanly");
- int original=(int)nums[0].Value;using(var timer=new Timer{Interval=100}){timer.Tick+=(a,b)=>{var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("Quick preset settings /"));if(dialog==null)return;timer.Stop();nums[0].Value=200;((Button)dialog.CancelButton).PerformClick();};timer.Start();call("EditQuickSettings",new object[0]);}Check((int)nums[0].Value==original&&!nums[0].Visible,"Quick settings cancel changed preset or main controls");
- using(var timer=new Timer{Interval=100}){timer.Tick+=(a,b)=>{var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("Quick preset settings /"));if(dialog==null)return;timer.Stop();nums[0].Value=200;dialog.Controls.OfType<Button>().Single(button=>button.Text=="Save").PerformClick();};timer.Start();call("EditQuickSettings",new object[0]);}Check((int)nums[0].Value==200&&!nums[0].Visible,"Quick settings save failed");
+ int original=(int)nums[0].Value;using(var timer=new Timer{Interval=100}){timer.Tick+=(a,b)=>{var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("Quick preset settings /"));if(dialog==null)return;timer.Stop();nums[0].Value=200;((Button)dialog.CancelButton).PerformClick();};timer.Start();call("EditQuickSettings",new object[]{1});}Check((int)nums[0].Value==original&&!nums[0].Visible,"Quick settings cancel changed preset or main controls");
+ using(var timer=new Timer{Interval=100}){timer.Tick+=(a,b)=>{var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text.StartsWith("Quick preset settings /"));if(dialog==null)return;timer.Stop();nums[0].Value=200;dialog.Controls.OfType<Button>().Single(button=>button.Text=="Save").PerformClick();};timer.Start();call("EditQuickSettings",new object[]{1});}Check((int)nums[0].Value==200&&!nums[0].Visible,"Quick settings save failed");
 
  }catch(Exception ex){failure=ex;}finally{panel.Enabled=true;editor.Close();}};
  Application.Run(editor);if(failure!=null)throw failure;
  }
  Console.WriteLine("Shared main preset library, designer Save as, custom references, trim/export, batch, deletion and quick-settings cancel passed.");
+ }
+ static void BuiltInLibrary(){
+ var type=typeof(Studio).GetNestedType("LayoutDesigner",BindingFlags.NonPublic);
+ using(var form=(Form)Activator.CreateInstance(type,new object[]{Studio.LayoutLibrary.Starter("Blank"),""})){
+ Exception failure=null;form.Shown+=(o,e)=>{try{
+ var choices=(ComboBox)type.GetField("presets",inst).GetValue(form);Func<Studio.CanvasPreset> current=()=> (Studio.CanvasPreset)type.GetField("model",inst).GetValue(form);
+ Action<int> select=game=>{choices.SelectedIndex=game;type.GetMethod("ChoosePreset",inst).Invoke(form,null);};
+ Check(choices.Items[0].ToString().StartsWith("Valorant")&&choices.Items[1].ToString().StartsWith("Rocket League"),"Built-ins missing from designer library");
+ select(0);Check(current().Game=="Valorant"&&current().Elements.Last().AutoFeed,"Valorant library copy lost automatic feed");string first=current().Id;
+ select(1);Check(current().Game=="Rocket League"&&current().Elements.Count==2&&current().Elements[1].Height==1350,"Rocket League library copy changed geometry");
+ select(0);Check(current().Id!=first,"Built-in selection reused a saved-copy identity");
+ var name=(TextBox)type.GetField("presetName",inst).GetValue(form);name.Text="Library Valorant copy";Check((bool)type.GetMethod("SavePreset",inst).Invoke(form,new object[]{false}),"Cannot save built-in as an independent layout");
+ Check(choices.Items[0].ToString().StartsWith("Valorant")&&choices.Items[1].ToString().StartsWith("Rocket League")&&choices.SelectedItem is Studio.CanvasPreset,"Saving removed built-ins or selected the wrong entry");
+ Check(!Directory.Exists(Path.Combine(root,"Valorant"))&&!Directory.Exists(Path.Combine(root,"Rocket League")),"Designer save modified original preset files");
+ select(1);Check(current().Elements.Count==2,"Saved edits contaminated built-in template");
+ }catch(Exception ex){failure=ex;}finally{form.Close();}};Application.Run(form);if(failure!=null)throw failure;
+ }
+ Console.WriteLine("Designer built-in library, switching, fresh copy IDs, independent save and original preservation passed.");
  }
  static bool Black(Color color){return color.R<12&&color.G<12&&color.B<12;}
  static bool Cyan(Color color){return color.R<100&&color.G>150&&color.B>120;}
@@ -124,7 +142,8 @@ class LayoutTests {
  string directory=Path.Combine(root,"CropPresets");Directory.CreateDirectory(directory);
  for(int i=0;i<3;i++)using(var frame=new Bitmap(1920,1080))using(var graphics=Graphics.FromImage(frame)){
  graphics.Clear(Color.FromArgb(20,30,40));int rows=i==0?0:i==1?2:5;
- for(int row=0;row<rows;row++)using(var brush=new SolidBrush(row%2==0?Color.FromArgb(230,30,30):Color.FromArgb(30,220,190)))graphics.FillRectangle(brush,1320,92+row*40,592,40);
+ for(int row=0;row<rows;row++){using(var brush=new SolidBrush(row%2==0?Color.FromArgb(230,30,30):Color.FromArgb(30,220,190)))graphics.FillRectangle(brush,1320,92+row*40,592,40);graphics.FillRectangle(Brushes.White,1700,104+row*40,32,8);}
+ if(rows==0)graphics.FillRectangle(Brushes.Red,1320,92,592,40);
  graphics.FillEllipse(Brushes.Yellow,1596,798,188,188);frame.Save(Path.Combine(directory,"feed-"+i+".png"));
  }
  string original=input;input=Path.Combine(directory,"source.mp4");Run(engine,"-nostdin -loglevel error -framerate 1 -i "+Q(Path.Combine(directory,"feed-%d.png"))+" -t 3 -r 30 -c:v libx264 -preset ultrafast -crf 12 -pix_fmt yuv420p "+Q(input));
@@ -157,6 +176,6 @@ class LayoutTests {
  root=Path.Combine(args[0],"Layouts");Directory.CreateDirectory(root);engine=args[1];typeof(Studio).GetField("home",stat).SetValue(null,root);
  string imagePath=Path.Combine(root,"source.png");using(var image=new Bitmap(1920,1080)){using(var g=Graphics.FromImage(image)){g.Clear(Color.Red);g.FillRectangle(Brushes.Lime,960,0,960,1080);}image.Save(imagePath);}
  input=Path.Combine(root,"source.mp4");Run(engine,"-nostdin -loglevel error -loop 1 -framerate 30 -i "+Q(imagePath)+" -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "+Q(input));
- var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);MainEditor(preset);HudCrops();
+ var preset=Fixture();StorageAndRendering(preset);Queue(preset);Application.EnableVisualStyles();UI(preset);BuiltInLibrary();MainEditor(preset);HudCrops();
  }
 }

@@ -316,9 +316,11 @@ icon.DoubleClick+=(o,e)=>Open(exports);icon.BalloonTipClicked+=(o,e)=>Open(expor
  static string Input(string f,double start,double duration){return "-hide_banner -nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+(duration>0?" -t "+duration.ToString("0.###",CultureInfo.InvariantCulture):"")+" -i "+Q(f)+" ";}
  static bool Accent(byte[] a,int k){int r=a[k],g=a[k+1],b=a[k+2];return (r>162&&r-g>65&&Math.Abs(g-b)<34)||(g>134&&g-r>45&&b-r>26&&Math.Abs(g-b)<56);}
  static bool FeedRow(byte[] pixels,int row){
- int count=0,edge=0;
+ int count=0,edge=0,detail=0;
  for(int x=1;x<145;x++){int hits=0;for(int y=2;y<=7;y++)if(Accent(pixels,3*((row*10+y)*148+x)))hits++;if(hits>=3){if(x>=142)edge++;if(x<120)count++;}}
- return count>=12&&(edge>0||count>=36);
+ // A flat accent bar is not a kill entry. Require bright neutral text/icon detail too.
+ for(int y=2;y<=7;y++)for(int x=1;x<145;x++){int offset=3*((row*10+y)*148+x),r=pixels[offset],g=pixels[offset+1],b=pixels[offset+2];if(Math.Min(r,Math.Min(g,b))>170&&Math.Max(r,Math.Max(g,b))-Math.Min(r,Math.Min(g,b))<50)detail++;}
+ return count>=12&&(edge>0||count>=36)&&detail>=6;
  }
  static void Feed(string input,string crop,string path,bool still,Action<int> progress,double length,int[] layout,int outputHeight=0,string target="feed"){
  using(var p=Run("ffmpeg7",input+"-vf "+Q(crop+",scale=148:50:flags=area,format=rgb24")+(still?" -frames:v 1":"")+" -an -f rawvideo pipe:1"))
