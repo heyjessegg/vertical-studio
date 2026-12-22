@@ -48,3 +48,9 @@ Folder changes require the watcher to finish and quit, avoiding an in-flight job
 Both executables now locate a complete FFmpeg/FFprobe pair together, preferring the app folder then the newest complete Medal recorder folder. Missing tools leave editor Settings accessible. No live uploads or account access are needed for this feature.
 
 Verification passed on Windows with desktop/build.ps1 and the complete desktop/test.ps1 suite, including isolated Settings dialog save, cancel and recovery checks. Development output remains in ignored desktop/out. The installed app was not replaced.
+
+## Ongoing local deployment · 2026-12-22
+
+The owner subsequently requested deployment of the tested app and every completed app update to their existing installation, while retaining the canonical GitHub checkout for development. The destination is stored only in local Git configuration as verticalstudio.deploypath. Read it for future updates and run desktop/deploy.ps1. Preserve installed presets, media, folder settings and watcher history. The command updates a fixed list of program files and bundled instructions with backups and hash verification after the build and offline tests pass. GitHub sync remains a separate required step.
+
+Earlier chat workspaces are historical snapshots rather than runtime dependencies. They may contain unique media and local account test artifacts, so do not delete or publish them as part of deployment. The owner asked whether deletion was safe, without requesting deletion.

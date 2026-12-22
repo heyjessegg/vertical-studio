@@ -9,6 +9,7 @@ Read [README.md](README.md) for the product contract and [desktop/HANDOFF.md](de
 - Keep local account data, cookies, OAuth files, application secrets, browser state, recordings and logs out of version control. Never log authorization headers. Do not infer approval to access accounts from credentials present on disk.
 - Run the build and tests in a development checkout. Launching normal app windows may use existing Windows account state. Avoid running a second tray watcher or changing startup settings during tests.
 - Before delivery, inspect the staged diff, document user-visible changes and report the tests actually run. Separate simulated outcomes from live results.
+- For completed app updates, check `git config --local --get verticalstudio.deploypath`. When configured by the owner, run `desktop/deploy.ps1` to build, test and update that local installation. Preserve its presets, videos and account state. The destination is machine-specific and must stay out of commits. Close the installed app and let Auto Export quit after its current clip before deployment.
 
 ## Continuity on every device
 

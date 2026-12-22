@@ -43,6 +43,8 @@ Open **Settings** in the editor to choose clips and export folders. Defaults rem
 
 The build leaves the watcher disabled. To enable local automation, create or use the Medal clips folder, run `desktop\out\AutoExport.exe` and choose the startup option in the tray if wanted. Keep the app folder in its final location before enabling startup. For a working installation, copy the whole output folder to its own writable location. Rebuilding replaces bundled presets in `out`. Back up custom settings before upgrading.
 
+For subsequent updates to an existing installation, configure its path locally using `verticalstudio.deploypath` as described in [SYNC.md](SYNC.md), then run `desktop\deploy.ps1`. It builds, tests, backs up and verifies program updates while keeping installed presets, recordings and history.
+
 **Use a fresh Windows profile for development when possible.** Different checkouts share the same per-user accounts, drafts and browser profile. The test suite uses generated footage, fake API responses, a local HTML editor and isolated test state. It does not send clips to social platforms. Use a separate development account for any explicitly authorized live testing.
 
 ## Repository guide
