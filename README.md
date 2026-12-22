@@ -1,10 +1,14 @@
-﻿# Vertical Studio
+# Vertical Studio
 
 Vertical Studio is a Windows desktop app for turning landscape Medal clips into portrait videos and sharing selected highlights. It handles two games. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
 
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 
 [Developer and AI handoff](desktop/HANDOFF.md) · [Code map and maintenance rules](AGENTS.md) · [Website](https://heyjessegg.github.io/vertical-studio/)
+
+## Continuing development
+
+Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) and [account and device setup](SYNC.md). The sync guide includes a starter prompt for a new AI project and one-time setup for automatic publishing of reviewed commits.
 
 ## From a game to a post
 

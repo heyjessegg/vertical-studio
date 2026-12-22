@@ -1,0 +1,40 @@
+# Vertical Studio project memory
+
+This is the portable project brief for a new developer or AI session. It records the owner's decisions and the reasons behind them. Read the latest [change history](CHANGELOG.md), [README](README.md), [engineering handoff](desktop/HANDOFF.md) and [working instructions](AGENTS.md) before changing code. The current checkout and tests take priority over an older downloaded copy.
+
+## Owner and product
+
+The owner makes gaming highlights on Windows using Medal. The goal is to go from saving a clip to a finished vertical video with as few repetitive steps as possible. Keep the normal workflow free where possible. Prefer simple names, obvious buttons, sensible defaults and visible recovery over a list of technical settings. The creator decides which clips go to which accounts. The system should work without any social account for editing and exporting.
+
+## Decisions to preserve
+
+| Area | Agreed behavior | Reason |
+| --- | --- | --- |
+| Import | Open clips starts in C:\Medal\Clips. Drop one file to preview or trim. Drop multiple files to process the full clips. | No need to handle a queue manually. |
+| Auto Export | Separate tray watcher. Handle new recordings, wait for stable files, retry busy files and avoid duplicates across restarts. | Saving a highlight during play should require no further interaction. Never automatically post on capture. |
+| Valorant | 178% square gameplay over a blurred portrait background, kill feed separately visible above the play area. | The center crop otherwise loses important events. |
+| Rocket League | 222% tall 4:5 gameplay. No separate boost overlay. | The owner preferred a larger, simpler gameplay view. Do not bring back discarded templates. |
+| Files | 1080 × 1920, 60 fps masters in separate game folders. Human-readable date, local time, game and layout. Preserve originals and number duplicates. | The owner uses folder shortcuts and identifies exports by name. |
+| Branding | Keep the custom Vertical Studio icon in the app, taskbar and tray. The original PC also has game-folder shortcuts. | Shortcuts and their targets are machine-specific. |
+| Captions | Suggest editable platform-specific post copy and hashtags locally. | The request was for social captions, not speech transcription or burned-in subtitles. |
+| YouTube | 1080p/60. Review title, audience and visibility. Preserve private-to-scheduled-public support. | The owner wants platform-specific controls. |
+| Instagram | One preset, 720 × 1280 at 30 fps, maximum video rate 3 Mbps. One explicit Publish Reel now action authorizes automatic publication when ready. | The owner confirmed 720p worked. Larger 1080p/30 and 1080p/60 transfers were inconsistent. Avoid reintroducing format selectors or Test only. |
+| TikTok | 1080p/60. Primary action opens TikTok Studio in a dedicated WebView2 profile and starts uploading. The creator clicks Post. Keep optional inbox drafts. | The owner wanted to avoid the phone inbox. The personal utility has no audited public Direct Post integration. |
+
+## Lessons from debugging
+
+- Instagram can return HTTP 400 ProcessingFailedError even when a later check says FINISHED. Save the same container, never resend merely because of this response and never publish before FINISHED. Check at one-minute intervals up to five times. If still pending, preserve the ID for a later check and explicit confirmation. Never turn a legacy test upload into a real post.
+- The separate Meta 200/5258005 access block occurred during profile lookup. Verification was followed by a successful lookup and later owner-confirmed 720p posting. The cause was never confirmed. Do not assume reducing polling prevents security prompts. The app does not need a webhook to perform these status checks.
+- TikTok Studio can insert the filename into Description before the caption is pasted. Select and clear only the recognized default or duplicated prefix, verify the result and preserve human edits. Login is separate from the optional API account. The user owns the final Post click.
+- Earlier builds encountered antivirus quarantines. Preserve security protections, inspect warnings and report issues rather than adding blanket exclusions. Build from source in a separate folder and avoid overwriting a running installation.
+- GitHub Pages supplies the live homepage, terms, privacy and TikTok URL-prefix verification. Do not change those URLs or the verification file during unrelated work. The content of every commit sent here is public.
+
+## Current checkpoint
+
+The initial source handoff built successfully from a clean checkout on Windows. Local tests covered both layouts, locked-file retry, restart deduplication, platform formats, simulated publishing and recovery, and a local TikTok caption fixture. No test proved live third-party interfaces will remain stable. Treat provider login state as unknown on a new machine. The app's account files are private to the Windows user and outside Git.
+
+No next feature has been approved by this brief. Candidate improvements include configurable Medal paths, clearer missing-tool diagnostics and more real-footage regression coverage. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
+
+## Continuing the work
+
+Open the repository root in the new coding session. Use [SYNC.md](SYNC.md) to enable local automation. Before finishing a change, update this file if a decision, limitation or next step changed. Update the engineering handoff for implementation changes and record new verification evidence. Keep private account details, tokens, session contents, personal files and raw conversations out of this document.

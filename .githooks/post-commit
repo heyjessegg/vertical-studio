@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+[ "$(git symbolic-ref -q --short HEAD || :)" = main ] || exit 0
+[ "$(git config --local --get verticalstudio.autopush || :)" = true ] || exit 0
+sh tools/publish.sh || echo 'Local commit saved. GitHub sync not verified. Check git status -sb and retry with git studio-sync.' >&2

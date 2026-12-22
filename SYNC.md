@@ -1,0 +1,54 @@
+# Continue Vertical Studio on another account or device
+
+The official [GitHub repository](https://github.com/heyjessegg/vertical-studio) is the durable record. Use the main branch for current decisions and code. A Git commit is the sync point. No background watcher publishes drafts, credentials or everyday video exports.
+
+## Start a new AI project
+
+Paste the following into project instructions. For a chat-only project, give it the repository URL and attach the current project brief if it cannot read GitHub. For Codex, open a writable clone at its root. ChatGPT account access and GitHub write access are separate.
+
+> We are continuing Vertical Studio, a Windows app for turning Medal recordings into vertical gaming videos. Use https://github.com/heyjessegg/vertical-studio as the source of truth. Start by reading AGENTS.md, PROJECT_MEMORY.md, the latest CHANGELOG.md entries, README.md and desktop/HANDOFF.md. Refresh from main before editing. Preserve local exports, explicit social publishing and privacy. For completed changes, keep the documentation and decision record current, test the changes, review the diff, commit and sync code and docs together to the official public GitHub repository. Report the verified commit and any limitations. Do not publish private files or chat transcripts. Never upload a clip or post to social media as part of development without my separate instruction.
+
+A downloaded brief is a snapshot. On each return, refresh from the repository. For a private note that should carry forward, keep it in the new private project rather than a public Markdown file.
+
+## One-time setup per writable clone
+
+Use Git for Windows, or Git with a POSIX shell for documentation work. Confirm the GitHub identity has write access. A change of ChatGPT login alone does not change the GitHub owner. If switching GitHub identities, arrange repository access before switching. Set your own Git author name and a GitHub-provided no-reply email if needed.
+
+```powershell
+git clone https://github.com/heyjessegg/vertical-studio.git
+cd vertical-studio
+git -c 'alias.studio-setup=!sh tools/setup.sh' studio-setup
+git studio-start
+```
+
+For an existing clone, skip cloning and open its root. Inspect the scripts first. Enabling sync installs local aliases and sets the local hooks path to the tracked .githooks folder. It only accepts the official HTTPS remote and stops for an existing hooks configuration. Do not replace someone else's hooks or redirect a fork to publish to this repository.
+
+Git does not activate hooks on a new clone automatically. No installation or signed-in GitHub session on one PC authorizes another PC. A read-only chat session can review files but cannot save to the repository. An automated checkout that cannot activate hooks should use the manual path below.
+
+## Daily workflow
+
+1. Run `git studio-start` before editing. This pulls only when a fast-forward is possible and refuses to overwrite local work. Check whether local commits already exist.
+2. Edit tracked sources and documentation together. Capture the user-visible behavior, reasons for decisions, test outcomes and any limitations. Never edit just the installed copy. Follow [AGENTS.md](AGENTS.md).
+3. Stage specific reviewed files. For example, a publisher change might use the commands below. Replace the example summary with a truthful public description.
+
+```powershell
+git add -- desktop/src/Publish.cs desktop/docs/Publishing.txt PROJECT_MEMORY.md
+git diff --cached --check
+git diff --cached
+git studio-save "Explain the change and the reason"
+```
+
+On main, a pre-commit check rejects several common secret and generated-file patterns. It also appends a date, summary and staged file list to CHANGELOG.md for project changes. When an author already staged a manual changelog entry, it keeps that entry. Ordinary staged commits also trigger the hooks but receive a generic journal title. Use the save command for a meaningful entry. Avoid partial path commits and bypassing hooks. Documentation about behavior still needs the developer or AI to explain the change.
+
+After commit, the post-commit hook attempts a normal push to main and checks the remote revision. Look for **Vertical Studio synced and verified**. Git can create a local commit even if the push fails. Other branches stay local until explicitly shared. Publishing code does not update installed applications, move account tokens, or send game clips.
+
+## Recovery and manual path
+
+- **Offline or not signed in.** Preserve the local commit. Restore GitHub access, review outgoing commits and run `git studio-sync`. No timed retries run.
+- **Another device was first.** Fetch and inspect both histories. Reconcile on a local branch, keep both decisions in the log, rerun tests, and sync the reconciled main. Never force-push to hide a conflict.
+- **Hooks unavailable.** Update the docs and CHANGELOG manually, review all outgoing changes, commit, push normally and verify the remote. Web edits and GitHub merges do not run local hooks.
+- **No Windows test environment.** Document what was checked and what still needs Windows. Never fabricate a test pass.
+- **Pause automatic pushes.** Run `git config --local verticalstudio.autopush false` and use normal commits. Re-enable with `git config --local verticalstudio.autopush true` after reviewing outgoing history. To remove these hooks entirely, unset the local core.hooksPath only if it still points to .githooks.
+- **Verify independently.** Compare `git rev-parse HEAD` with `git ls-remote origin refs/heads/main`. The two commit IDs must match for a freshly synced main.
+
+Only reviewed public material belongs here. The scanner is a backstop and can miss secrets. Before every push, inspect staged content and any outgoing local commits.

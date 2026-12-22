@@ -1,4 +1,4 @@
-﻿# Working on Vertical Studio
+# Working on Vertical Studio
 
 Read [README.md](README.md) for the product contract and [desktop/HANDOFF.md](desktop/HANDOFF.md) for execution paths, state, tests and risks.
 
@@ -9,3 +9,11 @@ Read [README.md](README.md) for the product contract and [desktop/HANDOFF.md](de
 - Keep local account data, cookies, OAuth files, application secrets, browser state, recordings and logs out of version control. Never log authorization headers. Do not infer approval to access accounts from credentials present on disk.
 - Run the build and tests in a development checkout. Launching normal app windows may use existing Windows account state. Avoid running a second tray watcher or changing startup settings during tests.
 - Before delivery, inspect the staged diff, document user-visible changes and report the tests actually run. Separate simulated outcomes from live results.
+
+## Continuity on every device
+
+1. Read PROJECT_MEMORY.md, CHANGELOG.md and SYNC.md at the start. Inspect git status, current branch and origin. When the owner has enabled continued public sync, use git studio-start on clean main before changes. For a fresh authorized clone follow SYNC.md to enable the included hooks. Preserve unsaved changes and existing hooks.
+2. Keep this checkout authoritative. Make app changes here first and update the related guides as part of the same task. Record durable decisions, rejected alternatives and outstanding risks in PROJECT_MEMORY.md when they change. Update desktop/HANDOFF.md for architecture and runtime changes. For a correction to this record, prefer dated context over silently erasing the reason for a decision.
+3. Run the relevant checks. For desktop changes run the Windows build and offline tests when available. Record actual results and any gaps in the handoff or changelog. Never treat a simulated API as a live post.
+4. For completed owner-authorized updates, inspect the full outgoing diff for secrets and unrelated work, stage exact paths, run git diff --cached --check and git studio-save with an accurate public summary. The hooks record the file list and push the main branch. Verify GitHub's revision independently. If hooks are unavailable, use the manual path in SYNC.md. Do not use automatic sync in forks or publish other contributors' unrelated changes.
+5. Report the commit link and checks. If blocked, state what remains local. Never force-push, upload chat history, or include machine-specific state in a commit.
