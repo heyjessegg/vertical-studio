@@ -33,7 +33,7 @@ The owner makes gaming highlights on Windows using Medal. The goal is to go from
 
 The initial source handoff built successfully from a clean checkout on Windows. Local tests covered both layouts, locked-file retry, restart deduplication, platform formats, simulated publishing and recovery, and a local TikTok caption fixture. No test proved live third-party interfaces will remain stable. Treat provider login state as unknown on a new machine. The app's account files are private to the Windows user and outside Git.
 
-At the initial handoff, no next feature had been approved. The folder and setup update is recorded below. Remaining candidate improvements include clearer Auto Export activity and more real-footage regression coverage. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
+At the initial handoff, no next feature had been approved. The folder, setup and Auto Export activity updates are recorded below. A remaining candidate improvement is more real-footage regression coverage. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
 
 ## Continuing the work
 
@@ -58,3 +58,9 @@ Earlier chat workspaces are historical snapshots rather than runtime dependencie
 ## Preset reference preview correction · 2026-12-22
 
 The owner clarified that the portrait preview should show what the selected preset looks like before importing footage. The old startup handler searched for one historical recording suffix, which no longer matched the local sample names. Reference selection now finds game-named videos under the installation's Source Clips folder. Startup and preset selection render the matching sample using the current layout. Refresh preview also works before import. References remain separate from the imported clip, so export still requires the owner to open footage. Personal samples remain local and are preserved by deployment.
+
+## Auto Export activity · 2026-12-22
+
+The owner approved a visible queue and recent history. The editor's Auto Export activity button and the tray's View activity entry open the same automatically refreshing view. Show waiting, exporting, completed and failed states, progress, attempts, retry time, error details and saved-file locations. Failed clips retain automatic retry behavior. Opening the view does not launch a watcher or access social accounts.
+
+Activity snapshots are local to each source ledger and keep 200 recent historical entries plus current queued clips. Existing seeded files and older completions are not reconstructed from the ledger because it does not distinguish ignored recordings from exports or store output locations. Preserve that ledger as the duplicate authority. Activity write failures must never prevent exporting. On restart, unfinished work is rediscovered using the existing stability delay. Last-update information warns about potentially stale status rather than claiming a stopped watcher is running.

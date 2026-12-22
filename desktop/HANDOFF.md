@@ -82,7 +82,7 @@ Tests cannot establish live account access, provider approval, public playback q
 - New game support touches detection, labels, preset defaults, export folders, editor controls, watcher discovery, rendering and fixtures. Keep existing game indexes stable.
 - A format change touches both direct upload and browser preparation. Update the review label, cache naming, pending-format guard, tests and operator guide together.
 - A new destination needs account lifecycle, explicit review, error handling, draft migration, transfer tests and corresponding public privacy disclosures.
-- Prioritize clearer watcher activity and stronger real-footage regression coverage. Avoid silently expanding access to user data.
+- Watcher activity is now available as described below. Stronger real-footage regression coverage remains a candidate improvement. Avoid silently expanding access to user data.
 
 ## Folder configuration · 2026-12-22
 
@@ -113,3 +113,13 @@ tests/Reference.cs uses a real WinForms message loop and synthetic samples to ve
 The Windows build, full offline suite, reference UI tests and deployment fixtures passed, and the configured installation received hash-verified binaries. Computer-use permission blocked reopening the installed editor for visual inspection of the owner's samples. No provider uploads occurred.
 
 Follow-up verification on 2026-12-22 resolved that outstanding visual check after the owner authorized correction of the local app permission. The installed editor displayed the Rocket League reference at 222% on startup, then displayed the Valorant reference at 178% after selection. Both filled the portrait preview with gameplay over the blurred background. No preset was saved, no clip was exported and no provider upload occurred. Permission files and backups remain local.
+
+## Auto Export activity · 2026-12-22
+
+Studio.cs contains ActivityItem, ActivitySnapshot and ActivityWindow. AutoQueue writes Activity.json beside its source-specific ledger using a temporary file and atomic replacement. State transitions persist immediately, render progress is throttled to once per second, and the loop refreshes the last reported state. Persistence errors are logged without failing the job. Processed.txt remains authoritative. Restart retains completion history, reconciles ledger-confirmed completion after interrupted snapshot writes, and rediscovers unfinished files. Changed or removed source identities leave the pending list. Up to 200 nonpending history entries are retained alongside all pending entries.
+
+The editor opens a modal viewer and the tray reuses one modeless viewer. Neither launches another watcher. The view reads a snapshot every 1.5 seconds with delete sharing for atomic replacement, preserves selected rows, keeps the last readable rows on a read error, and shows an inactivity warning after 30 seconds without a write. That warning does not distinguish a stopped watcher from a long operation. Pause and clean shutdown are recorded explicitly. Historical seeded clips are not imported as completions. Show export uses the stored output path, with an existence check. Text log access remains available.
+
+Watcher.cs covers waiting, live exporting status, locked-file failure with retry details, retry completion, saved output paths, restart history and deduplication, corrupt activity recovery, blocked snapshot writes, history retention and clean shutdown status. Activity.cs uses an isolated WinForms loop to check empty guidance, all four statuses, progress, selected failure details, pause, stale status and recovery from malformed JSON without modifying a processing ledger. The synthetic activity layout is captured for inspection. Activity data contains local filenames and errors and must remain ignored alongside other watcher state.
+
+Final verification passed with desktop/deploy.ps1, including the Windows build, full offline suite and deployment preservation/rollback fixtures. The activity UI test also checks that refresh preserves scrolling through longer history. All 16 installed program files were hash-verified, and six audited settings, preset, sample and ledger files were unchanged. The installed editor's new button opened the activity window with correct empty-state guidance. No installed watcher was running before deployment and none was launched. Live queue status was exercised only with synthetic recordings, social tests remained mocked, and alternate DPI settings were not exercised.

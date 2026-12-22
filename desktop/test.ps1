@@ -9,12 +9,14 @@ try {
     foreach ($folder in 'Clips\Valorant','Clips\Rocket League','Exports','Auto Export') {
         New-Item -ItemType Directory -Force (Join-Path $run $folder) | Out-Null
     }
-    foreach ($test in 'Watcher','Publishing','Recovery','Settings','Reference') {
-        & $cc /nologo /r:System.Net.Http.dll "/out:$run\$test.exe" "tests\$test.cs"
+    foreach ($test in 'Watcher','Publishing','Recovery','Settings','Reference','Activity') {
+        & $cc /nologo /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$run\$test.exe" "tests\$test.cs"
         if ($LASTEXITCODE) {throw "Compile failed for $test"}
     }
     & "$run\Settings.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
     if ($LASTEXITCODE) {throw 'Settings checks failed'}
+    & "$run\Activity.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
+    if ($LASTEXITCODE) {throw 'Activity checks failed'}
     & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
     & "$run\Reference.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"

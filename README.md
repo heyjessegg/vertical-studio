@@ -4,6 +4,8 @@ Vertical Studio is a Windows desktop app for turning landscape Medal clips into 
 
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 
+Open **Auto Export activity** in the editor or **View activity** in the tray menu to see waiting, exporting, completed and failed clips. The view refreshes automatically and shows progress, retry times, failure details and saved-file locations. It keeps up to 200 recent historical entries plus the current queue. History starts with this update, and opening the view does not start Auto Export.
+
 [Developer and AI handoff](desktop/HANDOFF.md) · [Code map and maintenance rules](AGENTS.md) · [Website](https://heyjessegg.github.io/vertical-studio/)
 
 ## Continuing development

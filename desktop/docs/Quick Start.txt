@@ -15,6 +15,8 @@ Drop two or more clips together to start a full-length batch. The game name must
 
 Your original recordings are unchanged. The automatic watcher remembers processed clips. Moving or deleting an export does not trigger another render. See Auto Export Guide.txt for startup and pause controls.
 
+Click Auto Export activity to see waiting, exporting, completed and failed clips. The same window opens from View activity in the tray menu. Select a row for failure details or its saved-file location. Failed clips retry automatically. Opening the activity window does not start the watcher. Recent history begins with this update, while the older text log remains available.
+
 FOLDER SETTINGS
 
 Defaults are C:\Medal\Clips and Exports beside the app. Quit Auto Export after its current clip before saving Settings, then restart it. Choose an existing readable clips folder and a writable export folder. Neither folder can contain the other. Existing exports are not moved. Publish clips opens the selected export folder.

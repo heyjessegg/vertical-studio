@@ -89,6 +89,61 @@ class Studio:Form {
  string[] parts=labels[n].Split(new[]{" - "},StringSplitOptions.None);
  return parts[0]+" - "+when.ToString("d MMM yyyy - h.mm tt",CultureInfo.InvariantCulture)+" - "+parts[1];
  }
+ public class ActivityItem {
+ public string Key,Source,Status,Output="",Error="";
+ public int Progress,Attempts;
+ public DateTime Updated,Retry;
+ }
+ public class ActivitySnapshot {
+ public string Status="Waiting for Auto Export to start";
+ public DateTime Updated;
+ public System.Collections.Generic.List<ActivityItem> Items=new System.Collections.Generic.List<ActivityItem>();
+ public static ActivitySnapshot Load(string state){
+ string path=Path.Combine(state,"Activity.json");
+ if(!File.Exists(path))return new ActivitySnapshot();
+ using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+ using(var reader=new StreamReader(stream)){
+ var value=new System.Web.Script.Serialization.JavaScriptSerializer(){MaxJsonLength=16777216}.Deserialize<ActivitySnapshot>(reader.ReadToEnd());
+ if(value==null||value.Items==null||value.Items.Any(x=>x==null||x.Key==null||x.Source==null||x.Status==null||x.Output==null||x.Error==null))throw new IOException("Invalid activity history.");
+ return value;
+ }}
+ }
+ class ActivityWindow:Form {
+ readonly string state;
+ readonly Label summary=new Label(){Dock=DockStyle.Top,Height=80,Padding=new Padding(10)};
+ readonly DataGridView grid=new DataGridView(){Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+ readonly TextBox details=new TextBox(){Dock=DockStyle.Bottom,Height=110,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical};
+ readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer(){Interval=1500};
+ public ActivityWindow(string store){
+ state=store;Text="Auto Export activity";ClientSize=new Size(950,520);MinimumSize=new Size(750,400);Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;Icon=StudioIcon(SystemInformation.IconSize);
+ foreach(string name in new[]{"Clip","Status","Progress","Attempts","Next retry","Updated"})grid.Columns.Add(name,name);
+ grid.Columns[0].FillWeight=230;grid.Columns[2].FillWeight=65;grid.Columns[3].FillWeight=65;
+ var actions=new FlowLayoutPanel(){Dock=DockStyle.Bottom,Height=42,Padding=new Padding(6)};
+ var open=new Button(){Text="Show export",AutoSize=true};actions.Controls.Add(open);
+ open.Click+=(o,e)=>{var item=Selected();if(item==null||item.Output.Length==0||!File.Exists(item.Output)){MessageBox.Show(this,"Select a completed clip whose export still exists.",Text);return;}Process.Start("explorer.exe","/select,"+Q(item.Output));};
+ var log=new Button(){Text="Open text log",AutoSize=true};actions.Controls.Add(log);
+ log.Click+=(o,e)=>{string path=Path.Combine(state,"Activity.txt");if(File.Exists(path))Process.Start("notepad.exe",Q(path));else MessageBox.Show(this,"No text log yet.",Text);};
+ Controls.Add(grid);Controls.Add(summary);Controls.Add(details);Controls.Add(actions);
+ grid.SelectionChanged+=(o,e)=>ShowDetails();timer.Tick+=(o,e)=>RefreshActivity();Shown+=(o,e)=>{RefreshActivity();timer.Start();};FormClosed+=(o,e)=>timer.Dispose();
+ }
+ ActivityItem Selected(){return grid.SelectedRows.Count==0?null:grid.SelectedRows[0].Tag as ActivityItem;}
+ void ShowDetails(){var item=Selected();details.Text=item==null?"Select a clip for its file location and failure details.":"Source: "+item.Source+Environment.NewLine+(item.Output.Length>0?"Export: "+item.Output+Environment.NewLine:"")+(item.Error.Length>0?item.Error: "Status: "+item.Status);}
+ public void RefreshActivity(){
+ try{
+ var data=ActivitySnapshot.Load(state);string selected=Selected()==null?null:Selected().Key;
+ int top=grid.FirstDisplayedScrollingRowIndex;
+ summary.Text=data.Status+(data.Updated==default(DateTime)?"":"  |  Last update "+data.Updated.ToLocalTime().ToString("g"))+(data.Updated!=default(DateTime)&&DateTime.UtcNow.Subtract(data.Updated).TotalSeconds>30?"\nNo recent update. Auto Export may be stopped or busy.":"\nLocal exports only. Closing this window does not stop Auto Export.");
+ grid.Rows.Clear();
+ foreach(var item in data.Items.OrderBy(x=>x.Status=="Exporting"?0:x.Status=="Waiting"?1:x.Status=="Failed"?2:3).ThenByDescending(x=>x.Updated)){
+ int row=grid.Rows.Add(Path.GetFileName(item.Source),item.Status,item.Status=="Exporting"?item.Progress+"%":item.Status=="Completed"?"100%":"",item.Attempts,item.Retry==default(DateTime)?"":item.Retry.ToLocalTime().ToString("G"),item.Updated.ToLocalTime().ToString("G"));grid.Rows[row].Tag=item;
+ }
+ grid.ClearSelection();foreach(DataGridViewRow row in grid.Rows)if(((ActivityItem)row.Tag).Key==selected)row.Selected=true;
+ if(top>=0&&grid.Rows.Count>0)grid.FirstDisplayedScrollingRowIndex=Math.Min(top,grid.Rows.Count-1);
+ if(data.Items.Count==0)summary.Text+="\nNo recorded activity yet. Existing clips ignored on first start are not listed.";
+ ShowDetails();
+ }catch(Exception ex){summary.Text="Cannot refresh activity. Retrying automatically. "+ex.Message;}
+ }
+ }
  class AutoQueue {
  readonly string sourceDir,destination,state,ledger;
  readonly System.Collections.Generic.HashSet<string> done=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -96,10 +151,34 @@ class Studio:Form {
  readonly System.Collections.Generic.Dictionary<string,Pending> pending=new System.Collections.Generic.Dictionary<string,Pending>(StringComparer.OrdinalIgnoreCase);
  public volatile bool paused,quit;
  public Action<string,string> report=(s,d)=>{};
+ readonly ActivitySnapshot activity;
+ DateTime lastWrite;
+ string activityError="";
  public AutoQueue(string src,string dir,string store){
  sourceDir=src;destination=dir;state=store;
  Directory.CreateDirectory(state);ledger=Path.Combine(state,"Processed.txt");
  if(File.Exists(ledger))foreach(string k in File.ReadLines(ledger))done.Add(k);
+ try{activity=ActivitySnapshot.Load(state);}catch(Exception ex){activity=new ActivitySnapshot();Log("Cannot load activity history: "+ex.Message);}
+ activity.Items.RemoveAll(x=>x.Status!="Completed"&&!done.Contains(x.Key));
+ foreach(var item in activity.Items.Where(x=>done.Contains(x.Key)&&x.Status!="Completed")){item.Status="Completed";item.Progress=100;item.Retry=default(DateTime);item.Error="Completion recorded in the ledger. Export location was not saved before shutdown.";}
+ }
+ void SaveActivity(string status,bool force){
+ activity.Status=status;
+ if(!force&&DateTime.UtcNow.Subtract(lastWrite).TotalSeconds<1)return;
+ string temp=Path.Combine(state,"Activity.json.tmp"),path=Path.Combine(state,"Activity.json");
+ try{
+ activity.Updated=DateTime.UtcNow;
+ var old=activity.Items.Where(x=>!pending.ContainsKey(x.Key)).OrderByDescending(x=>x.Updated).Skip(200).ToArray();foreach(var item in old)activity.Items.Remove(item);
+ File.WriteAllText(temp,new System.Web.Script.Serialization.JavaScriptSerializer(){MaxJsonLength=16777216}.Serialize(activity));
+ if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
+ activityError="";lastWrite=DateTime.UtcNow;
+ }catch(Exception ex){if(activityError!=ex.Message)Log("Cannot save activity: "+ex.Message);activityError=ex.Message;}
+ }
+ void Track(string key,string source,string status,int progress,string output,string error,DateTime retry,int attempts){
+ var item=activity.Items.FirstOrDefault(x=>String.Equals(x.Key,key,StringComparison.OrdinalIgnoreCase));
+ if(item==null){item=new ActivityItem(){Key=key,Source=source};activity.Items.Add(item);}
+ bool changed=item.Status!=status;item.Status=status;item.Progress=progress;item.Output=output;item.Error=error;item.Retry=retry;item.Attempts=attempts;item.Updated=DateTime.UtcNow;
+ SaveActivity(quit?"Stopping after current clip":paused?"Paused after current clip":"Watching for new clips",changed);
  }
  static string Key(FileInfo f){return f.FullName+"|"+f.Length+"|"+f.LastWriteTimeUtc.Ticks;}
  void Mark(string k){File.AppendAllText(ledger,k+Environment.NewLine);done.Add(k);}
@@ -123,15 +202,17 @@ class Studio:Form {
  foreach(var f in clips){
  string k=Key(f);seen.Add(k);
  if(done.Contains(k)||f.Length==0)continue;
- if(!pending.ContainsKey(k))pending[k]=new Pending{ready=DateTime.UtcNow.AddSeconds(8)};
+ if(!pending.ContainsKey(k)){pending[k]=new Pending{ready=DateTime.UtcNow.AddSeconds(8)};Track(k,f.FullName,"Waiting",0,"","Waiting for the recording to finish.",default(DateTime),0);}
  }
- foreach(string stale in pending.Keys.Where(k=>!seen.Contains(k)).ToArray())pending.Remove(stale);
+ foreach(string stale in pending.Keys.Where(k=>!seen.Contains(k)).ToArray()){pending.Remove(stale);activity.Items.RemoveAll(x=>x.Key==stale);}
+ SaveActivity(paused?"Paused":"Watching for new clips",true);
  foreach(var f in clips){
  if(quit||paused)return;
  string k=Key(f);Pending item;
  if(!pending.TryGetValue(k,out item)||item.ready>DateTime.UtcNow||done.Contains(k))continue;
  string path=f.FullName;int n=GameLayout(path);
  try{
+ Track(k,path,"Exporting",0,"","",default(DateTime),item.attempts+1);
  using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
  if(Key(new FileInfo(path))!=k)continue;
  Directory.CreateDirectory(destination);
@@ -139,13 +220,15 @@ class Studio:Form {
  var settings=Read(n);
  string output=OutputName(destination,path,n);
  Log("Started "+f.Name+" | "+labels[n]);
- Render(path,n,settings,0,len,output,false,true,p=>report(labels[n]+"  "+p+"%",""));
+ Render(path,n,settings,0,len,output,false,true,p=>{Track(k,path,"Exporting",p,"","",default(DateTime),item.attempts+1);report(labels[n]+"  "+p+"%","");});
  Mark(k);pending.Remove(k);
+ Track(k,path,"Completed",100,output,"",default(DateTime),item.attempts+1);
  Log("Saved "+output);report("Saved",Path.GetFileName(output));
  }
  }catch(Exception ex){
  item.attempts++;
  item.ready=DateTime.UtcNow.AddSeconds(Math.Min(900,10*Math.Pow(2,Math.Min(item.attempts-1,7))));
+ Track(k,path,"Failed",0,"","Automatic retry scheduled. "+ex.Message,item.ready,item.attempts);
  if(item.attempts==1||item.attempts==4||item.attempts%12==0)Log("Will retry "+f.Name+" | "+ex.Message);
  if(item.attempts==4)report("Retrying later",f.Name);
  }
@@ -154,10 +237,11 @@ class Studio:Form {
  public void Loop(){
  Log("Auto export started");
  while(!quit){
- try{Scan();report(paused?"Paused":pending.Count==0?"Watching for new clips":"Waiting for clips to finish","");}
- catch(Exception ex){Log(ex.Message);report("Check the Medal folder","");System.Threading.Thread.Sleep(15000);}
+ try{Scan();string status=paused?"Paused":pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status,"");}
+ catch(Exception ex){Log(ex.Message);SaveActivity("Check clips folder: "+ex.Message,true);report("Check the clips folder","");System.Threading.Thread.Sleep(15000);}
  System.Threading.Thread.Sleep(2500);
  }
+ SaveActivity("Auto Export stopped",true);
  }
  }
  class Tray:ApplicationContext{
@@ -174,7 +258,8 @@ class Studio:Form {
  var menu=new ContextMenuStrip();var header=menu.Items.Add("Watching for new clips");header.Enabled=false;
  menu.Items.Add("Open Valorant videos",null,(o,e)=>Open(GameFolder(exports,0)));menu.Items.Add("Open Rocket League videos",null,(o,e)=>Open(GameFolder(exports,1)));
  menu.Items.Add("Open Vertical Studio",null,(o,e)=>Process.Start(Path.Combine(home,"VerticalStudio.exe")));
- menu.Items.Add("View activity",null,(o,e)=>Process.Start("notepad.exe",Q(Path.Combine(state,"Activity.txt"))));
+ ActivityWindow activityWindow=null;
+ menu.Items.Add("View activity",null,(o,e)=>{if(activityWindow==null||activityWindow.IsDisposed){activityWindow=new ActivityWindow(state);activityWindow.Show();}else activityWindow.Activate();});
  var pause=menu.Items.Add("Pause after this clip");
  pause.Click+=(o,e)=>{worker.paused=!worker.paused;pause.Text=worker.paused?"Resume auto export":"Pause after this clip";};
  menu.Items.Add(new ToolStripSeparator());
@@ -465,7 +550,8 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  L("TRIM   /   PREVIEW",20,437,440).ForeColor=Color.Aquamarine;
  Field(11,20,467,99999);Field(12,255,467,99999);keys[10]="Frame (sec)";Field(10,20,500,99999);keys[10]="Auto rows";
  B("Refresh preview",255,497,196,GoStill);
- B("Settings",20,539,99,()=>{if(EditFolders(this)){where.Text=folder=FolderSettings.Load().Exports;status.Text="Folders saved. Restart Auto Export to use them.";}});where=L(folder,132,543,342);
+ B("Settings",20,539,99,()=>{if(EditFolders(this)){where.Text=folder=FolderSettings.Load().Exports;status.Text="Folders saved. Restart Auto Export to use them.";}});where=L(folder,132,543,185);
+ B("Auto Export activity",324,539,150,()=>{using(var window=new ActivityWindow(FolderSettings.Load().StateFolder()))window.ShowDialog(this);});
  B("Export MP4     /     1080p60",20,583,305,()=>Go(false),true);
  B("Show files",335,583,138,()=>{Directory.CreateDirectory(folder);Process.Start("explorer.exe",Q(queue.Visible?folder:GameFolder(folder,choice.SelectedIndex)));});
  simpleHint=L("222% gives a tall 4:5 view. Lower Zoom to see more of the field.",20,267,430);simpleHint.Height=70;simpleHint.ForeColor=Color.Aquamarine;choice.DropDownWidth=370;choice.SelectedIndexChanged+=(o,e)=>{LoadLayout();status.Text="Refresh preview to see the selected layout.";};choice.SelectionChangeCommitted+=(o,e)=>{if(panel.Enabled&&Visible)BeginInvoke(new Action(GoStill));};choice.SelectedIndex=1;

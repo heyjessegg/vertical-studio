@@ -20,3 +20,11 @@ To change folders, choose Quit after this clip and wait for the tray icon to clo
 Folder settings are local to this app installation in Folders.json. The default clips folder keeps the existing Auto Export\Processed.txt ledger. Other source folders have their own ledger under Auto Export\Sources. Keep that entire folder when moving the installation.
 
 Startup checks report unavailable clips folders, unwritable exports and missing video tools. Reconnect the drive or choose folders in the editor. For missing tools, open or repair Medal and start Auto Export again. No startup setting changes automatically.
+
+ACTIVITY VIEW
+
+Click Auto Export activity in the editor, or View activity in the tray menu. The window refreshes automatically. Waiting means the file is settling or queued behind another clip. Exporting shows progress. Completed includes the saved-file location. Failed includes the error, attempt count and next automatic retry time. Select a row for details, then Show export to find a completed file. Open text log keeps the older detailed log available.
+
+Pause takes effect after the current clip. The activity header shows the last reported watcher state and update time. A warning appears after 30 seconds without an update, which can mean the watcher stopped or is busy. Opening or closing this view does not start or stop Auto Export.
+
+Activity.json stays local beside the current source folder's Processed.txt ledger. Keep the Auto Export folder when moving the installation. The view retains 200 recent historical entries plus all current queued clips. Older exports and recordings ignored during first-start seeding are not reconstructed into this view. On restart, unfinished clips are rediscovered and wait for stability again. Changed or removed source versions leave the queue. The ledger remains the authority for avoiding duplicate exports, even if activity history cannot be read or saved.
