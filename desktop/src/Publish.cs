@@ -369,7 +369,61 @@ class Publish:Form{
  ComboBox platform=new ComboBox(),privacy=new ComboBox(),audience=new ComboBox();
  TextBox body=new TextBox(),title=new TextBox();
  Label status,clipInfo,summary,titleLabel,postState,how;
- Button send,web,mark;
+ Button send,web,mark,recover;
+ readonly System.Windows.Forms.Timer recoveryTimer=new System.Windows.Forms.Timer(){Interval=1000};
+ public class RecoveryState {
+ public string Name,Action,Guide;
+ public bool Pending;
+ public RecoveryState(string name,string action,string guide,bool pending=false){Name=name;Action=action;Guide=guide;Pending=pending;}
+ }
+ public static RecoveryState RecoveryFor(PostDraft draft,int n){
+ string text=draft.status[n]??"";
+ if(n==1&&!String.IsNullOrEmpty(draft.pendingId)){
+ if(draft.pendingTest)return new RecoveryState("Previous test","Close old test","This old test cannot be published. Close it before reviewing a new upload.",true);
+ if(text.Contains("blocked"))return new RecoveryState("Access blocked","Check saved upload","Restore access with the original Instagram account, then check the saved upload. No need to resend.",true);
+ if(text.StartsWith("Ready."))return new RecoveryState("Ready for review","Review saved Reel","Review the saved caption and original account. Publication still requires your confirmation.",true);
+ if(text.StartsWith("Outcome unknown"))return new RecoveryState("Outcome unknown","Check saved upload","The last status was not recognised. Check the saved upload and your profile before starting over.",true);
+ return new RecoveryState("Processing","Check saved upload","Check the existing upload without resending. Nothing posts from a recovery check without confirmation.",true);
+ }
+ if(text.Contains("Result uncertain")||text.Contains("Publication requested")||text.Contains("Transfer started"))return new RecoveryState("Outcome unknown","Open platform to verify","Check the original account for this clip before another upload. Use Mark posted only after you verify it.");
+ if(text.Contains("Reel published")||text.StartsWith("Already published"))return new RecoveryState("Published","","Publication was confirmed by Instagram. Review history before uploading again.");
+ if(text.StartsWith("YouTube upload accepted"))return new RecoveryState("Upload accepted","Open platform to verify","YouTube accepted the upload. Check its processing, visibility and any scheduled release on YouTube.");
+ if(text.StartsWith("Marked posted"))return new RecoveryState("Marked posted","","You recorded this as posted. This is a local record, not a provider status check.");
+ if(text.StartsWith("Draft sent")||text.StartsWith("Opened TikTok Studio")||text.StartsWith("Opened website"))return new RecoveryState("Finish on platform","Open platform to verify","Finish or verify the post on the original account. The app cannot confirm a browser post.");
+ if(text.Contains("failed")||text.StartsWith("Reel unavailable")||text.StartsWith("Earlier upload"))return new RecoveryState("Needs attention","Open platform to verify","Review the last result in History and check your profile before starting another upload.");
+ return new RecoveryState(text.Length==0?"Not uploaded":"Review history","",text.Length==0?"Choose a destination, review the account and caption, then confirm the upload.":"Open History for the previous result before starting another upload.");
+ }
+ static int RecoveryPage(PostDraft draft){
+ for(int n=0;n<3;n++)if(RecoveryFor(draft,n).Name=="Outcome unknown")return n;
+ if(!String.IsNullOrEmpty(draft.pendingId))return 1;
+ for(int n=0;n<3;n++)if(RecoveryFor(draft,n).Action.Length>0)return n;
+ return -1;
+ }
+ void DescribeRow(DataGridViewRow row,PostDraft draft){
+ var states=Enumerable.Range(0,3).Where(n=>!String.IsNullOrEmpty(draft.status[n])||(n==1&&!String.IsNullOrEmpty(draft.pendingId))).Select(n=>platforms[n]+": "+RecoveryFor(draft,n).Name);
+ row.Cells[0].Value=Path.GetFileNameWithoutExtension((string)row.Tag)+(states.Any()?"\n"+String.Join("\n",states):"");
+ row.Cells[4].Value=RecoveryPage(draft)<0?"":"View recovery";
+ }
+ void ShowRecovery(){
+ if(current==null){postState.Text=how.Text="";recover.Visible=false;return;}
+ var state=RecoveryFor(current,page);postState.Text=state.Name;
+ postState.ForeColor=state.Name=="Outcome unknown"||state.Name=="Access blocked"||state.Name=="Needs attention"?Color.FromArgb(255,194,110):accent;
+ how.Text=state.Guide;
+ recover.Visible=state.Action.Length>0;recover.Text=state.Action;recover.Enabled=current.selected[page]&&!busy;
+ if(state.Pending&&!current.pendingTest&&current.nextCheckUtc>DateTime.UtcNow.Ticks){
+ long seconds=(long)Math.Ceiling((current.nextCheckUtc-DateTime.UtcNow.Ticks)/(double)TimeSpan.TicksPerSecond);
+ recover.Text="Check available in "+seconds+"s";recover.Enabled=false;
+ }
+ if(!current.selected[page])how.Text="Tick "+platforms[page]+" on the left to enable its next action. "+state.Guide;
+ }
+ async void Recover(){
+ if(busy||current==null||!current.selected[page])return;
+ try{
+ var state=RecoveryFor(current,page);
+ if(state.Pending){if(!current.pendingTest&&!Social.Configured(1)){Accounts();return;}await ResumeReel();}
+ else if(state.Action.Length>0)Process.Start(page==0?"https://studio.youtube.com/":page==1?"https://www.instagram.com/":"https://www.tiktok.com/");
+ }catch(Exception ex){status.Text="Could not open recovery. "+ex.Message;MessageBox.Show(this,status.Text,"Recovery action");}
+ }
  int page,seq;
  static string[] platforms=Social.Names;
  static string Q(string path){return "\""+path+"\"";}
@@ -407,9 +461,9 @@ class Publish:Form{
  Directory.CreateDirectory(db);string path=DraftFile(id),tmp=path+"."+Guid.NewGuid()+".tmp";
  File.WriteAllText(tmp,Social.Json(d));if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
  void SaveDraft(){if(loading||current==null)return;current.text[page]=body.Text;current.title=title.Text;Persist(current,key);}
- void Note(int i,string msg){string line=DateTime.Now.ToString("dd MMM yyyy HH:mm")+"   "+platforms[i]+"   "+msg;current.history.Add(line);if(grid.CurrentRow!=null){var cell=grid.CurrentRow.Cells[i+1];cell.ToolTipText=msg;cell.Style.BackColor=Color.FromArgb(29,85,81);}current.status[i]=msg;SaveDraft();ShowState();}
+ void Note(int i,string msg){string line=DateTime.Now.ToString("dd MMM yyyy HH:mm")+"   "+platforms[i]+"   "+msg;current.history.Add(line);if(grid.CurrentRow!=null){var cell=grid.CurrentRow.Cells[i+1];cell.ToolTipText=msg;cell.Style.BackColor=Color.FromArgb(29,85,81);}current.status[i]=msg;SaveDraft();if(grid.CurrentRow!=null)DescribeRow(grid.CurrentRow,current);ShowState();}
  void ShowState(){
- if(current==null)return;
+ if(current==null){ShowRecovery();return;}
  int n=current.selected.Count(v=>v);summary.Text=n==0?"Tick a destination next to your clip.":n+" selected   /   "+String.Join(", ",platforms.Where((v,i)=>current.selected[i]));
  titleLabel.Text="YouTube title    "+title.Text.Length+"/100";
  postState.Text=current.status[page]??"No upload recorded";
@@ -419,6 +473,7 @@ class Publish:Form{
  web.Text=page==2?"Inbox draft":"Open website";
  send.Text=page==2?"Upload to TikTok Studio":!Social.Configured(page)?"Set up "+platforms[page]:page==1&&!String.IsNullOrEmpty(current.pendingId)?"Check Instagram upload":"Review "+platforms[page];
  how.Text=!enabled?"Tick "+platforms[page]+" on the left to enable sharing.":page==2?"Studio sends the selected video and fills your caption. Check the signed-in TikTok account before clicking Post. Inbox draft uses your connected account.":Social.Configured(page)?"Account: "+Social.SavedUser(page):"Browser upload works without an API connection.";
+ if(RecoveryFor(current,page).Action.Length>0)ShowRecovery();else{recover.Visible=false;postState.Text=RecoveryFor(current,page).Name;postState.ForeColor=accent;}
  }
  void RefreshPage(){
  loading=true;page=platform.SelectedIndex;title.Text=current==null?"":current.title;body.Text=current==null?"":current.text[page];loading=false;ShowState();}
@@ -434,6 +489,7 @@ class Publish:Form{
  try{var d=LoadPost(path);
  int index=grid.Rows.Add(Path.GetFileNameWithoutExtension(path),d.selected[0],d.selected[1],d.selected[2]);
  var row=grid.Rows[index];row.Tag=path;row.Cells[0].ToolTipText=path;
+ DescribeRow(row,d);
  for(int j=0;j<3;j++){row.Cells[j+1].ToolTipText=d.status[j]??platforms[j];if(!String.IsNullOrEmpty(d.status[j]))row.Cells[j+1].Style.BackColor=Color.FromArgb(29,85,81);}
  }catch(Exception e){status.Text="Could not read a draft: "+e.Message;}}
  loading=false;
@@ -502,10 +558,12 @@ class Publish:Form{
  CheckClip();
  try{
  StartStudio(selected,body.Text.Trim());
+ Note(n,"Opened TikTok Studio. Finish and verify on TikTok.");
  status.Text="Finish in TikTok Studio. Review the account and caption, then click Post yourself.";return;
  }catch{MessageBox.Show(this,"Studio could not start. The browser will open for manual upload.","TikTok Studio");}
  }
  CopyText(body.Text);Process.Start("explorer.exe","/select,"+Q(selected));Process.Start(Social.Sites[n]);
+ Note(n,"Opened website for manual upload. Verify on "+platforms[n]+".");
  status.Text="Drag the selected MP4 into "+platforms[page]+", paste the caption and finish there. No upload was sent by the app.";}
  catch(Exception ex){MessageBox.Show(this,ex.Message,"Could not prepare upload");}
  finally{busy=false;Enabled=true;}}
@@ -634,17 +692,21 @@ class Publish:Form{
  current.nextCheckUtc=DateTime.UtcNow.AddMinutes(1).Ticks;SaveDraft();
  string state=await Social.CheckReel(token,cid);
  if(state=="IN_PROGRESS"){Note(1,"Still processing. Check again later. Nothing published.");return;}
- if(state!="FINISHED"){ClearReel();Note(1,state=="PUBLISHED"?"Already published. Check your profile.":"Reel unavailable. Check your profile before starting over.");return;}
+ if(state!="FINISHED"){
+ if(state=="PUBLISHED"||state=="ERROR"||state=="EXPIRED"){ClearReel();Note(1,state=="PUBLISHED"?"Already published. Check your profile.":"Reel unavailable. Check your profile before starting over.");}
+ else Note(1,"Outcome unknown. Saved upload retained. Check your profile before starting over.");
+ return;}
 
  if(!(current.pendingQuality??"").StartsWith(FormatFor(1)+" / ")){ClearReel();Note(1,"Earlier upload used a different format. Review again for 720p 30 fps.");return;}
  Enabled=true;
+ Note(1,"Ready. Nothing published. Review the saved Reel to continue.");
  string warning=current.history.Any(h=>h.Contains("Instagram   Reel published"))?"This clip was previously published. Check for duplicates.\n\n":"";
  if(!Confirm(warning+"Publish this saved Reel now using your Instagram account visibility?\n\n"+who+"\n"+Path.GetFileName(file)+"\n"+current.pendingQuality+"\n\nSaved caption\n"+current.pendingCaption)){Note(1,"Ready. Nothing published. Check Instagram upload to review again.");return;}
  Enabled=false;
  CheckClip();
  ClearReel();Note(1,"Publication requested. Check Instagram before retrying.");
  Note(1,await Social.PublishReady(token,cid));
- }catch(Exception ex){MessageBox.Show(this,ex.Message+"\nCheck Instagram before retrying.","Instagram");}
+ }catch(Exception ex){if(ex is Social.AccessBlocked&&!String.IsNullOrEmpty(current.pendingId))Note(1,"Meta blocked access during status check. Saved upload retained.");MessageBox.Show(this,ex.Message+"\nCheck Instagram before retrying.","Instagram");}
  finally{busy=false;Enabled=true;ShowState();}
  }
  async void Direct(){
@@ -713,7 +775,7 @@ class Publish:Form{
  }finally{Enabled=true;busy=false;ShowState();}
  }
  public Publish(string folder,string engine){
- root=folder;ff=engine;Style(this);Text="Vertical Studio   /   Publish";ClientSize=new Size(1160,697);
+ root=folder;ff=engine;Style(this);Text="Vertical Studio   /   Publish";ClientSize=new Size(1273,741);
  L(this,"HEYJESSE     /     PUBLISH",18,12,410,34,true).Font=new Font("Segoe UI Semibold",14);
  B(this,"Add clips",708,14,120,Pick);B(this,"Refresh",838,14,110,()=>Fill(Library().ToArray()));
  B(this,"Accounts",958,14,184,Accounts,true);
@@ -727,12 +789,14 @@ class Publish:Form{
  grid.GridColor=Color.FromArgb(58,67,79);grid.DefaultCellStyle.BackColor=surface;grid.DefaultCellStyle.ForeColor=Color.White;
  grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(40,79,83);grid.DefaultCellStyle.SelectionForeColor=Color.White;
  grid.DefaultCellStyle.WrapMode=DataGridViewTriState.True;grid.DefaultCellStyle.Font=new Font("Segoe UI",9);
- grid.RowTemplate.Height=83;grid.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Video",ReadOnly=true,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,SortMode=DataGridViewColumnSortMode.NotSortable});
+ grid.RowTemplate.Height=112;grid.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Video and status",ReadOnly=true,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,SortMode=DataGridViewColumnSortMode.NotSortable});
  for(int k=0;k<3;k++)grid.Columns.Add(new DataGridViewCheckBoxColumn{HeaderText=platforms[k],Width=k==1?83:71,SortMode=DataGridViewColumnSortMode.NotSortable});
+ grid.Columns.Add(new DataGridViewButtonColumn{HeaderText="Next step",Width=112,ReadOnly=true,FlatStyle=FlatStyle.Flat,DefaultCellStyle=new DataGridViewCellStyle{Padding=new Padding(4,30,4,30),BackColor=surface,ForeColor=accent,SelectionBackColor=surface,SelectionForeColor=accent},SortMode=DataGridViewColumnSortMode.NotSortable});
  grid.CurrentCellDirtyStateChanged+=(o,e)=>{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};
  grid.CurrentCellChanged+=(o,e)=>{if(!loading&&grid.CurrentRow!=null&&(string)grid.CurrentRow.Tag!=file)SelectClip();};
- grid.CellValueChanged+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&!loading){UpdateChecks();if(Convert.ToBoolean(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value))platform.SelectedIndex=e.ColumnIndex-1;}};
- grid.CellClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0)platform.SelectedIndex=e.ColumnIndex-1;};
+ grid.CellValueChanged+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&e.ColumnIndex<=3&&!loading){UpdateChecks();if(Convert.ToBoolean(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value))platform.SelectedIndex=e.ColumnIndex-1;}};
+ grid.CellClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&e.ColumnIndex<=3)platform.SelectedIndex=e.ColumnIndex-1;};
+ grid.CellContentClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex==4&&!busy&&current!=null){int next=RecoveryPage(current);if(next>=0){platform.SelectedIndex=next;ShowState();status.Text="Review the recovery guidance on the right. No request has been sent.";}}};
  summary=L(this,"",18,551,437,30,true);
  L(this,"Tick each destination, then review one platform at a time. Your choices are saved on this PC.",18,582,432,60);
  L(this,"2    REVIEW",474,66,247,26,true);preview.SetBounds(474,102,249,443);preview.BackColor=Color.Black;preview.SizeMode=PictureBoxSizeMode.Zoom;Controls.Add(preview);
@@ -749,8 +813,13 @@ class Publish:Form{
  Options(this,privacy,new[]{"Private","Unlisted","Public"},743,417,126);
  Options(this,audience,new[]{"YouTube audience","Not made for kids","Made for kids"},879,417,263);
  postState=L(this,"",743,453,399,47,true);how=L(this,"",743,503,399,68);
- web=B(this,"Open website",743,591,166,SecondaryAction);send=B(this,"Review",919,591,223,MainAction,true);
- status=L(this,"",18,646,1124,40,true);
+ recover=B(this,"Check saved upload",743,583,399,Recover);recover.Visible=false;
+ web=B(this,"Open website",743,625,166,SecondaryAction);send=B(this,"Review",919,625,223,MainAction,true);
+ status=L(this,"",18,690,1237,40,true);
+ foreach(Control control in Controls)if(control.Left>=474)control.Left+=113;
+ grid.Width=550;summary.Width=550;
+ recoveryTimer.Tick+=(o,e)=>{if(!busy&&current!=null&&RecoveryFor(current,page).Action.Length>0)ShowRecovery();};
+ recoveryTimer.Start();FormClosed+=(o,e)=>recoveryTimer.Dispose();
  platform.SelectedIndexChanged+=(o,e)=>{if(!loading)RefreshPage();};
  body.TextChanged+=(o,e)=>{if(!loading&&current!=null){SaveDraft();ShowState();}};
  title.TextChanged+=(o,e)=>{if(!loading&&current!=null){SaveDraft();ShowState();}};

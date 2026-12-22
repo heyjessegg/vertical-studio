@@ -1,0 +1,19 @@
+# Offline verification
+
+Run `desktop/build.ps1`, then `desktop/test.ps1` from a Windows desktop session. Each run uses a fresh ignored `desktop/.cache/run-*` directory. Do not substitute personal recordings or real account data in automated fixtures.
+
+## Visual regression
+
+`VisualRegression.cs` generates 1920 × 1080 colour markers and a three-second silent Valorant clip whose feed changes from zero to two to five rows. It calls the release renderer and checks the resulting pixels. The top and bottom markers test the square and tall gameplay boundaries, the side markers distinguish the two horizontal crops, and the centre marker checks alignment. Feed probes check placement and hidden empty rows. Tolerances allow normal codec variation and avoid edge pixels.
+
+Additional silent Rocket League sources use 24 and 60000/1001 fps. The Valorant source uses 30 fps. All three must produce 1080 × 1920, 60 fps masters with the expected frame counts and no invented audio stream. An exact source-crop edge is accepted, while an overflowing crop and an off-canvas HUD are rejected. Existing watcher fixtures continue to cover 60 fps input with audio.
+
+Inspect `VisualRegression/kill-feed-contact-sheet.png` and the extracted game frames when a pixel assertion fails. The contact sheet shows empty, two-row and five-row feed states from left to right. Do not update expected coordinates just to make a failure pass. First compare the change with the documented layout contract. Test inputs, rendered videos and screenshots stay ignored.
+
+These checks use software encoding and synthetic colours. They do not establish detection accuracy for every game HUD theme, real motion, compression damage, GPU encoder, variable-frame-rate recording or display scale. Owner-selected private footage can supplement them locally without becoming a public fixture.
+
+## Publishing recovery
+
+`RecoveryUI.cs` uses temporary drafts and protected synthetic account data, with a strict mocked HTTP handler. The disposable test assembly substitutes confirmation answers and collects notices. The normal build retains real confirmation dialogs. Tests exercise the production saved-upload recovery method and assert that checking status neither resends a video nor publishes without confirmation.
+
+Coverage includes processing and cooldown, an unrecognised status, readiness across reload, declined and approved confirmation, a lost publication response, account mismatch, legacy test rejection and expiry. The captured `RecoveryUI/publisher-recovery.png` is a synthetic UI example. Existing publishing and pending-recovery fixtures also remain part of the suite. None of these results demonstrates a live provider upload or public post.

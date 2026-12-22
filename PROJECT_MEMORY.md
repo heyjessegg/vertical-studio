@@ -33,7 +33,7 @@ The owner makes gaming highlights on Windows using Medal. The goal is to go from
 
 The initial source handoff built successfully from a clean checkout on Windows. Local tests covered both layouts, locked-file retry, restart deduplication, platform formats, simulated publishing and recovery, and a local TikTok caption fixture. No test proved live third-party interfaces will remain stable. Treat provider login state as unknown on a new machine. The app's account files are private to the Windows user and outside Git.
 
-At the initial handoff, no next feature had been approved. The folder, setup and Auto Export activity updates are recorded below. A remaining candidate improvement is more real-footage regression coverage. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
+At the initial handoff, no next feature had been approved. The folder, setup, Auto Export activity, publishing recovery and visual regression updates are recorded below. Additional private real-footage checks remain useful for HUD themes and game updates. Ask the owner about product priorities when a choice matters. Do not carry out a real post to test something.
 
 ## Continuing the work
 
@@ -64,3 +64,9 @@ The owner clarified that the portrait preview should show what the selected pres
 The owner approved a visible queue and recent history. The editor's Auto Export activity button and the tray's View activity entry open the same automatically refreshing view. Show waiting, exporting, completed and failed states, progress, attempts, retry time, error details and saved-file locations. Failed clips retain automatic retry behavior. Opening the view does not launch a watcher or access social accounts.
 
 Activity snapshots are local to each source ledger and keep 200 recent historical entries plus current queued clips. Existing seeded files and older completions are not reconstructed from the ledger because it does not distinguish ignored recordings from exports or store output locations. Preserve that ledger as the duplicate authority. Activity write failures must never prevent exporting. On restart, unfinished work is rediscovered using the existing stability delay. Last-update information warns about potentially stale status rather than claiming a stopped watcher is running.
+
+## Publishing recovery and visual regression · 2026-12-22
+
+The owner approved the fourth and fifth recommendations, clearer publishing recovery and stronger visual regression coverage. Recovery labels derive from existing local draft records, preserving old drafts without a schema migration. The clip list shows destination states and View recovery selects the relevant destination without contacting a provider. Saved Instagram uploads have a dedicated check/review action with cooldown guidance. Preserve the original account match, saved caption, fresh readiness check, explicit publication and duplicate warnings. Unknown status values retain the saved upload ID. A missing publication response must stay Outcome unknown. Opening a platform for verification must not prepare or upload a file.
+
+Visual regression fixtures are generated locally and contain no personal recordings. They check gameplay geometry, zero/two/five-row Valorant feed transitions, exact crop boundaries and rejected out-of-bounds layouts, and silent 24/30/59.94 fps inputs becoming 60 fps masters. Use broad colour checks away from compression edges rather than brittle whole-image hashes. Real HUD themes, GPU encoder differences and provider behaviour still need separate verification when relevant.

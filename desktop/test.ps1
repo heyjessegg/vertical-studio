@@ -9,7 +9,7 @@ try {
     foreach ($folder in 'Clips\Valorant','Clips\Rocket League','Exports','Auto Export') {
         New-Item -ItemType Directory -Force (Join-Path $run $folder) | Out-Null
     }
-    foreach ($test in 'Watcher','Publishing','Recovery','Settings','Reference','Activity') {
+    foreach ($test in 'Watcher','Publishing','Recovery','Settings','Reference','Activity','VisualRegression') {
         & $cc /nologo /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$run\$test.exe" "tests\$test.cs"
         if ($LASTEXITCODE) {throw "Compile failed for $test"}
     }
@@ -19,8 +19,11 @@ try {
     if ($LASTEXITCODE) {throw 'Activity checks failed'}
     & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
+    . .\tests\recovery-ui.ps1
     & "$run\Reference.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Preset reference checks failed'}
+    & "$run\VisualRegression.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$bin\ffmpeg7.exe"
+    if ($LASTEXITCODE) {throw 'Visual regression checks failed'}
     & "$run\Watcher.exe" "$PSScriptRoot\out\AutoExport.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Watcher test failed'}
     foreach ($game in 'Valorant','Rocket League') {

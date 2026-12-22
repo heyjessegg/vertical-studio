@@ -7,6 +7,18 @@ Choose the destinations beside each clip. You can tick YouTube and TikTok for on
 
 Play clip opens your default video player. Check the framing, voices and private information before posting. The thumbnail samples a frame near two seconds.
 
+Recovery and next steps
+The clip list shows the saved status for each destination. View recovery selects the destination that needs attention and shows its guidance on the right. Selecting a row or viewing recovery makes no provider request and sends no video. Tick the destination to enable its next action.
+
+Processing: the Instagram upload ID is saved. Check saved upload checks that existing upload without sending the file again. The button shows the remaining one-minute cooldown. The original account must still match.
+Ready for review: Instagram previously reported the saved Reel ready. Review saved Reel checks it again, shows the saved caption and account, and asks before publishing. Cancel keeps the saved upload available for later.
+Access blocked: restore access to the original account, then check the saved upload. Do not resend just because a check failed.
+Outcome unknown: a transfer or publication did not receive a confirmed result, or Instagram returned an unrecognised saved-upload status. Verify the original account on the platform before starting over. If the upload ID is still saved, it can be checked again. Open platform to verify opens the normal website without preparing or sending a video.
+Upload accepted: YouTube accepted the request. Check processing, visibility and scheduled release on YouTube.
+Finish on platform: finish or verify the browser post or TikTok inbox draft yourself. Mark posted records your own confirmation locally. It does not query the platform.
+
+History retains detailed results. The existing Check Instagram upload flow still allows a new review if you deliberately choose to start over. A new upload still requires its normal review and confirmation. Old test uploads can only be closed, never published. The app does not automatically poll saved uploads while you browse the library.
+
 Upload formats
 Vertical Studio uses 720 x 1280 at 30 fps with a 3 Mbps video bitrate cap for Instagram and 1080 x 1920 at 60 fps for YouTube and TikTok. The review window shows the upload format. These settings also apply to Add clips and Open website. YouTube and TikTok use matching 60 fps exports directly. Converting slower sources to 60 fps repeats frames.
 

@@ -29,6 +29,8 @@ Start with [project memory](PROJECT_MEMORY.md), [recent changes](CHANGELOG.md) a
 
 These are upload targets. Platforms can transcode after submission. Conversion to 60 fps repeats frames from slower sources.
 
+The publishing library shows a status for each destination and **View recovery** beside clips that need attention. Select it to see the next step without contacting a provider. Saved Instagram uploads can be checked without resending the video, with a visible cooldown and another confirmation before publication. **Outcome unknown** means you should verify the original account on the platform before uploading again. Browser uploads and inbox drafts remain **Finish on platform** until you record completion.
+
 Before importing footage, the editor can show a reference for the selected preset from local videos in `Source Clips` beside the app. Use game names such as `RocketLeague.mp4` and `Valorant.mp4`. Selecting a preset updates the reference, and **Refresh preview** applies layout adjustments. Importing your own clip takes over the preview. Reference footage is optional, stays local and is not bundled in this repository or selected for export automatically.
 
 ## Build and try it
@@ -63,3 +65,5 @@ For subsequent updates to an existing installation, configure its path locally u
 | Public GitHub Pages site | [Home](index.html), [styles](style.css), [terms](terms.html), [privacy](privacy.html) and the TikTok verification file at the repository root |
 
 The repository contains application source and build inputs. Supply your own provider registrations and credentials through **Accounts**. Media, account files, developer secrets, logs and compiled applications are excluded. This repository has no software license file. Ask the owner before redistributing the code.
+
+The offline suite includes [targeted visual and recovery checks](desktop/tests/README.md). Generated footage tests crop placement, changing Valorant kill-feed rows, silent sources and frame-rate conversion. Mocked recovery tests verify status checks, account matching and explicit publication without sending real clips.
