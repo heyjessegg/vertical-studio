@@ -62,3 +62,5 @@ Run `desktop/deploy.ps1` to request graceful shutdown of a recognized unified in
 GitHub sync and local installation are separate steps. Complete both and report their results. Deployment does not launch the app or enable startup. It migrates existing shortcuts targeting this installation's retired watcher/helper in the desktop, Startup and Auto Export folders, with backups, while preserving whether startup was enabled. Restore background operation with `VerticalStudio.exe --background` when authorized by the owner. Older development snapshots may contain unique media or historical files; do not delete them as part of migration.
 
 Custom presets, copied images and per-game assignments in Layouts stay local and are preserved during deployment. Include Layouts when backing up or moving an installation.
+
+Saved editing sessions and automatic recovery in Projects also remain local and are preserved during deployment. Back up Projects together with Layouts/Images and the referenced recordings; project JSON contains private file locations and must not be committed.

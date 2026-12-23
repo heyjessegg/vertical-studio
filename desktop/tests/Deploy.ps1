@@ -5,7 +5,7 @@ $build = Join-Path $fixture 'build'
 $install = Join-Path $fixture 'installed'
 $files = @(Get-StudioProgramFiles)
 $retired = @(Get-StudioRetiredFiles)
-$preserved = @('Valorant\preset.txt','Rocket League\preset.txt','Exports\fixture.mp4','Source Clips\fixture.mp4','Folders.json','Auto Export\Processed.txt','Layouts\Preset-fixture.json','Layouts\Images\fixture.png','Layouts\AutoExport.json')
+$preserved = @('Valorant\preset.txt','Rocket League\preset.txt','Exports\fixture.mp4','Source Clips\fixture.mp4','Folders.json','Auto Export\Processed.txt','Layouts\Preset-fixture.json','Layouts\Images\fixture.png','Layouts\AutoExport.json','Projects\Example.vstudio.json','Projects\Recovery.vstudio.json','Projects\Recovery.vstudio.json.bak')
 foreach ($relative in $files) {
     foreach ($directory in @($build,$install)) {
         $target = Join-Path $directory $relative
