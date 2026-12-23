@@ -354,9 +354,10 @@ partial class Studio {
  IntPtr device;Process process;bool stopped,started,finished;double lastPosition;Stopwatch tail=new Stopwatch();
  public readonly Task Completion;public string Error="";
  static void Check(uint result){if(result!=0)throw new IOException("Preview audio device error "+result+".");}
- public PreviewAudio(string source,double start,int volume,bool muted){
+ public PreviewAudio(string source,double start,int volume,bool muted):this(source,start,volume,muted,0){}
+ public PreviewAudio(string source,double start,int volume,bool muted,double duration){
  var format=new Format{Tag=1,Channels=2,Rate=48000,Bytes=192000,Align=4,Bits=16};Check(waveOutOpen(out device,UInt32.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0));
- try{SetVolume(volume,muted);process=Run("ffmpeg7","-nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(source)+" -map 0:a:0 -vn -af aresample=48000:async=1:first_pts=0 -ac 2 -ar 48000 -f s16le pipe:1");Completion=Task.Run((Action)Decode);}catch{waveOutClose(device);device=IntPtr.Zero;throw;}
+ try{SetVolume(volume,muted);process=Run("ffmpeg7",Input(source,start,duration)+" -map 0:a:0 -vn -af aresample=48000:async=1:first_pts=0 -ac 2 -ar 48000 -f s16le pipe:1");Completion=Task.Run((Action)Decode);}catch{waveOutClose(device);device=IntPtr.Zero;throw;}
  }
  public void SetVolume(int volume,bool muted){lock(gate){if(device==IntPtr.Zero)return;uint value=(uint)(Math.Max(0,Math.Min(100,muted?0:volume))*65535/100);Check(waveOutSetVolume(device,value|(value<<16)));}}
  double ReadPosition(){var value=new Position{Type=4};Check(waveOutGetPosition(device,ref value,12));return value.Type==4?value.Value/192000.0:value.Type==2?value.Value/48000.0:value.Type==1?value.Value/1000.0:lastPosition;}
@@ -380,15 +381,18 @@ partial class Studio {
  Process process;Bitmap pending;double pendingTime;bool stopped,finished;string error="";PreviewAudio audio;int volume;bool muted;public string AudioStatus="";
  public readonly Task Completion;
  public LayoutPlayback(string source,double start):this(source,start,previewVolume,previewMuted){}
- public LayoutPlayback(string source,double start,int initialVolume,bool initialMuted){volume=initialVolume;muted=initialMuted;
- process=Run("ffmpeg7","-nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+" -i "+Q(source)+" -an -vf fps=30,scale=960:540 -pix_fmt bgr24 -f rawvideo pipe:1");
+ readonly double duration;
+ public LayoutPlayback(string source,double start,int initialVolume,bool initialMuted):this(source,start,initialVolume,initialMuted,0){}
+ public LayoutPlayback(string source,double start,double length):this(source,start,previewVolume,previewMuted,length){}
+ public LayoutPlayback(string source,double start,int initialVolume,bool initialMuted,double length){duration=length;volume=initialVolume;muted=initialMuted;
+ process=Run("ffmpeg7",Input(source,start,duration)+" -an -vf fps=30,scale=960:540 -pix_fmt bgr24 -f rawvideo pipe:1");
  Completion=Task.Run(()=>Decode(source,start));
  }
  public void SetVolume(int value,bool mute){lock(gate){volume=value;muted=mute;if(audio!=null)try{audio.SetVolume(value,mute);}catch(Exception ex){AudioStatus="Preview volume unavailable. "+ex.Message;}}}
  void Decode(string source,double start){
  var current=process;var errors=current.StandardError.ReadToEndAsync();
  try{
-  try{bool hasAudio=Probe(source,"-select_streams a:0 -show_entries stream=index").Trim()!="";lock(gate){if(!stopped&&hasAudio)audio=new PreviewAudio(source,start,volume,muted);else AudioStatus="No audio track.";}}catch(Exception ex){AudioStatus="Audio unavailable. "+ex.Message;}
+  try{bool hasAudio=Probe(source,"-select_streams a:0 -show_entries stream=index").Trim()!="";lock(gate){if(!stopped&&hasAudio)audio=new PreviewAudio(source,start,volume,muted,duration);else AudioStatus="No audio track.";}}catch(Exception ex){AudioStatus="Audio unavailable. "+ex.Message;}
  var clock=Stopwatch.StartNew();byte[] pixels=new byte[960*540*3];int index=0;
  while(true){int used=0;while(used<pixels.Length){int count=current.StandardOutput.BaseStream.Read(pixels,used,pixels.Length-used);if(count==0)break;used+=count;}if(used==0)break;if(used!=pixels.Length)throw new IOException("Incomplete preview frame.");
   while(true){lock(gate){if(stopped)return;double position=audio==null?clock.Elapsed.TotalSeconds:audio.Ready?audio.Seconds:-1;if(position>=index/30.0)break;}System.Threading.Thread.Sleep(3);}
@@ -511,18 +515,20 @@ partial class Studio {
  try{var image=await ReadPreviewBitmap(path,at);if(IsDisposed||revision!=frameRevision||busy||playback!=null||path!=PreviewSource){image.Dispose();return;}HideExactPreview();if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;canvas.Invalidate();crop.Invalidate();}
  catch(Exception ex){if(!IsDisposed&&revision==frameRevision)message.Text="Preview could not refresh. "+ex.Message;}finally{frameReading=false;if(!IsDisposed&&refreshRequested&&!busy&&playback==null&&PreviewSource!="")frameRefreshTimer.Start();}
  }
- void PausePlayback(){CancelFrameRefresh();playbackTimer.Stop();if(playback!=null){playback.Dispose();playback=null;}if(playButton!=null)playButton.Text="Play";}
+ void PausePlayback(){playingSections=null;CancelFrameRefresh();playbackTimer.Stop();if(playback!=null){playback.Dispose();playback=null;}if(playButton!=null)playButton.Text="Play";}
  void TogglePlayback(){
  if(busy)return;if(playback!=null){PausePlayback();message.Text="Paused. Drag the timeline to seek, or edit the layout.";return;}
  batchPanel.Visible=false;
  if(PreviewSource==""||clipLength<=0){message.Text="Choose a preset reference or open a clip to play.";return;}
  HideExactPreview();CancelFrameRefresh();
+ try{if(StartCutPlayback())return;}catch(Exception ex){PausePlayback();message.Text=ex.Message;return;}
  double at=(double)seek.Value;if(at>=Math.Max(0,clipLength-.05)){seek.Value=0;at=0;}
  try{playback=new LayoutPlayback(PreviewSource,at);playButton.Text="Pause";playbackTimer.Start();message.Text="Playing preview with audio. Blur and feed edges are approximate; Preview export checks the exact result.";}catch(Exception ex){PausePlayback();message.Text="Playback unavailable. "+ex.Message;}
  }
  void PlaybackTick(){
  if(playback==null)return;if(playback.AudioStatus!="")message.Text=playback.AudioStatus+" Video preview continues.";double at;bool done;string error;var image=playback.Take(out at,out done,out error);
  if(image!=null){if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;playbackPosition=true;seek.Value=(decimal)Math.Min(Math.Max(0,clipLength-.001),at);playbackPosition=false;UpdateTimeline();canvas.Invalidate();crop.Invalidate();}
+ if(done&&error==""&&playingSections!=null){NextCutSegment();return;}
  if(done){PausePlayback();message.Text=error!=""?error:"End of preview. Press Play to replay.";if(error==""){playbackPosition=true;seek.Value=(decimal)Math.Min(clipLength,(double)seek.Maximum);playbackPosition=false;UpdateTimeline();}}
  }
  void SeekTimeline(){if(busy)return;PausePlayback();seek.Value=(decimal)(timeline.Value/10000.0*Math.Max(0,clipLength-.05));UpdateTimeline();if(!scrubbing)RefreshFrame();else RequestFrameRefresh();}
@@ -556,7 +562,7 @@ partial class Studio {
  }}finally{for(int left=index;left<paths.Length;left++)batchJobs.Items[left]="Not started / "+Path.GetFileName(paths[left]);busy=false;toolbar.Enabled=footer.Enabled=workspace.Enabled=true;AllowDrop=true;batchStop.Text="Back to editing";message.Text=completed+" completed / "+failed+" failed / "+(paths.Length-index)+" not started. Open exports to find saved clips.";}
  }
  async Task LoadClip(string path){
- if(busy)return;PausePlayback();busy=true;Enabled=false;try{double length=await Task.Run(()=>BatchDuration(path));double at=Math.Min(1,length/2);var image=await ReadPreviewBitmap(path,at);clip=Path.GetFullPath(path);sourceIdentity=HighlightIdentity(clip);reference="";clipLength=length;ClearFrame();frame=image;canvas.Frame=crop.Frame=frame;trimIn.Enabled=trimOut.Enabled=true;seek.Value=(decimal)at;trimIn.Value=trimOut.Value=0;fileLabel.Text=Path.GetFileName(path);message.Text="Drag elements on the portrait. Drag crop handles on the source. Preview export checks the exact result.";}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;UpdateTimeline();}
+ if(busy)return;PausePlayback();busy=true;Enabled=false;try{double length=await Task.Run(()=>BatchDuration(path));double at=Math.Min(1,length/2);var image=await ReadPreviewBitmap(path,at);ClearCuts();clip=Path.GetFullPath(path);sourceIdentity=HighlightIdentity(clip);reference="";clipLength=length;ClearFrame();frame=image;canvas.Frame=crop.Frame=frame;trimIn.Enabled=trimOut.Enabled=true;seek.Value=(decimal)at;trimIn.Value=trimOut.Value=0;fileLabel.Text=Path.GetFileName(path);message.Text="Drag elements on the portrait. Drag crop handles on the source. Preview export checks the exact result.";}catch(Exception ex){message.Text=ex.Message;}finally{busy=false;Enabled=true;UpdateTimeline();}
  }
  async Task ReadFrame(){
  if(PreviewSource=="")return;double at=Math.Min((double)seek.Value,Math.Max(0,clipLength-.05));string path=PreviewSource;
@@ -569,11 +575,11 @@ partial class Studio {
  batchPanel.Visible=false;if(modernUI)SaveRecovery();
  PausePlayback();string output=null;busy=true;Enabled=false;try{
  if(clip!=""&&sourceIdentity!="")ProjectStore.CheckSource(clip,sourceIdentity);
- var copy=LayoutLibrary.Copy(model);copy.Validate();double start=still?Math.Min((double)seek.Value,Math.Max(0,clipLength-.05)):(double)trimIn.Value,end=still?clipLength:trimOut.Value==0?clipLength:(double)trimOut.Value;if(start>=end||end>clipLength)throw new IOException("Choose In and Out times inside this recording.");
+ var sections=ClipCuts.Copy(cutSections);var copy=LayoutLibrary.Copy(model);copy.Validate();double start=still?Math.Min((double)seek.Value,Math.Max(0,clipLength-.05)):(double)trimIn.Value,end=still?clipLength:trimOut.Value==0?clipLength:(double)trimOut.Value;if(start>=end||end>clipLength)throw new IOException("Choose In and Out times inside this recording.");
  int originalGame=builtIn>=0&&Snapshot()==saved?builtIn:-1;
  output=still?Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png"):originalGame>=0?OutputName(FolderSettings.Load().Exports,clip,originalGame):LayoutLibrary.Output(FolderSettings.Load().Exports,clip,copy,copy.Game);
- progress.Value=0;message.Text=still?"Rendering an exact preview...":"Exporting 1080p60...";string source=PreviewSource;bool useGpu=gpu.Checked;
- await Task.Run(()=>{Action<int> report=p=>BeginInvoke(new Action(()=>progress.Value=p));if(originalGame>=0)Render(source,originalGame,projectLegacy??Read(originalGame),start,end-start,output,still,useGpu,report);else RenderLayout(source,copy,start,end-start,output,still,useGpu,report);});
+ progress.Value=0;message.Text=still?"Rendering an exact preview...":sections.Count>0?"Exporting kept sections into one 1080p60 video...":"Exporting 1080p60...";string source=PreviewSource;bool useGpu=gpu.Checked;
+ await Task.Run(()=>{Action<int> report=p=>BeginInvoke(new Action(()=>progress.Value=p));if(!still&&sections.Count>0)RenderCuts(source,sourceIdentity,sections,clipLength,start,end,copy,originalGame,originalGame<0?null:projectLegacy??Read(originalGame),output,useGpu,report);else if(originalGame>=0)Render(source,originalGame,projectLegacy??Read(originalGame),start,end-start,output,still,useGpu,report);else RenderLayout(source,copy,start,end-start,output,still,useGpu,report);});
  if(still){HideExactPreview();using(var image=Image.FromFile(output))exactPreview.Image=new Bitmap(image);exactPreview.Visible=true;exactPreview.BringToFront();message.Text="Exact export preview. Click the portrait, edit an element or press Play to return to editing.";}
  else{lastOutput=output;message.Text="Saved "+Path.GetFileName(output)+". Open exports to find it.";}
  }catch(Exception ex){message.Text=ex.Message;MessageBox.Show(this,ex.Message,"Layout export");}finally{if(still&&output!=null&&File.Exists(output))File.Delete(output);busy=false;Enabled=true;}
@@ -658,7 +664,7 @@ partial class Studio {
  elementName.TextChanged+=(o,e)=>Edit(()=>Selected.Name=elementName.Text,true);words.TextChanged+=(o,e)=>Edit(()=>Selected.Text=words.Text);visible.CheckedChanged+=(o,e)=>Edit(()=>Selected.Visible=visible.Checked,true);locked.CheckedChanged+=(o,e)=>Edit(()=>Selected.Locked=locked.Checked,true);fit.CheckedChanged+=(o,e)=>Edit(()=>Selected.Fit=fit.Checked);blur.ValueChanged+=(o,e)=>Edit(()=>Selected.Blur=(int)blur.Value);dark.ValueChanged+=(o,e)=>Edit(()=>Selected.Darkness=(int)dark.Value);fontSize.ValueChanged+=(o,e)=>Edit(()=>Selected.FontSize=(int)fontSize.Value);
  foreach(var view in new[]{canvas,crop}){view.SelectElement=Select;view.BeginEdit=Checkpoint;view.Edited=()=>{Changed(false);Inspect();};}
  canvas.KeyDown+=(o,e)=>{if(simpleUI&&!editingLayout)return;if(e.KeyCode==Keys.Delete){DeleteElement();e.Handled=true;}else if(Selected!=null&&!Selected.Locked&&new[]{Keys.Left,Keys.Right,Keys.Up,Keys.Down}.Contains(e.KeyCode)){int step=e.Shift?10:1;Edit(()=>{Selected.X=Math.Max(0,Math.Min(1080-Selected.Width,Selected.X+(e.KeyCode==Keys.Left?-step:e.KeyCode==Keys.Right?step:0)));Selected.Y=Math.Max(0,Math.Min(1920-Selected.Height,Selected.Y+(e.KeyCode==Keys.Up?-step:e.KeyCode==Keys.Down?step:0)));});Inspect();e.Handled=true;}};
- KeyDown+=(o,e)=>{if(IsWorking){e.SuppressKeyPress=true;return;}if(modernUI&&section!="Editor"&&!(e.Control&&e.KeyCode==Keys.S))return;if(e.Control&&e.KeyCode==Keys.S){if(modernUI)SaveProject(e.Shift);else SavePreset(e.Shift);e.SuppressKeyPress=true;}else if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)&&!(ActiveControl is TextBox)){Undo(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;}};
+ KeyDown+=(o,e)=>{if(IsWorking){e.SuppressKeyPress=true;return;}if(modernUI&&section!="Editor"&&!(e.Control&&e.KeyCode==Keys.S))return;if(visualTimeline!=null&&visualTimeline.Focused&&e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)){UndoCut(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;return;}if(e.Control&&e.KeyCode==Keys.S){if(modernUI)SaveProject(e.Shift);else SavePreset(e.Shift);e.SuppressKeyPress=true;}else if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)&&!(ActiveControl is TextBox)){Undo(e.KeyCode==Keys.Y);e.SuppressKeyPress=true;}};
  AllowDrop=true;DragEnter+=(o,e)=>{if(!IsWorking&&e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};DragDrop+=async(o,e)=>{try{if(IsWorking)return;if(modernUI)await NavigateSection("Editor");await ImportClips((string[])e.Data.GetData(DataFormats.FileDrop));}catch(Exception ex){message.Text=ex.Message;}};
  FormClosing+=(o,e)=>{if(!AppClosing&&hideToTray!=null&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;hideToTray();return;}if(IsWorking){e.Cancel=true;return;}StopPreview();if(!AppClosing)e.Cancel=!PreserveProjectOnExit()||!CloseSections();};FormClosed+=(o,e)=>{PausePlayback();HideExactPreview();frameRefreshTimer.Dispose();playbackTimer.Dispose();if(frame!=null)frame.Dispose();};
  RefreshPresets();Changed(true);UpdateTimeline();message.Text="Drag to arrange. Use source handles to crop. Save as makes an independent preset.";
@@ -922,7 +928,7 @@ partial class Studio {
    if(appPause!=null){navBottom.Controls.Add(appPause);appPause.SetBounds(8,64,116,36);appPause.Visible=true;navBottom.Controls.Add(appState);appState.SetBounds(10,0,112,58);appState.Anchor=AnchorStyles.Top|AnchorStyles.Left;if(appState.Font.Size!=8)appState.Font=new Font("Segoe UI",8);var tray=navBottom.Controls.OfType<Button>().First(b=>b.Text=="Hide to tray");tray.Enabled=true;}
    canvas.Invalidate();ArrangeInspector();ArrangeModern();
   }
-  void ArrangeModern(){if(!modernUI||shell==null)return;int w=shell.ClientSize.Width;if(visualTimeline!=null){visualTimeline.SetBounds(112,72,Math.Max(100,w-124),92);playbackTime.SetBounds(Math.Max(380,w-220),170,208,30);}timeline.SetBounds(112,76,Math.Max(100,w-264),30);if(visualTimeline==null)playbackTime.SetBounds(Math.Max(230,w-145),76,133,30);if(publishSection!=null&&!publishSection.IsDisposed)publishSection.Size=new Size(Math.Max(1273,sectionHost.ClientSize.Width),Math.Max(741,sectionHost.ClientSize.Height));if(highlightSection!=null&&!highlightSection.IsDisposed)highlightSection.Size=new Size(Math.Max(1040,sectionHost.ClientSize.Width),Math.Max(720,sectionHost.ClientSize.Height));}
+  void ArrangeModern(){if(!modernUI||shell==null)return;int w=shell.ClientSize.Width;if(visualTimeline!=null){visualTimeline.SetBounds(112,72,Math.Max(100,w-124),92);playbackTime.SetBounds(Math.Max(380,w-220),0,208,30);fileLabel.Width=Math.Max(100,w-250);}timeline.SetBounds(112,76,Math.Max(100,w-264),30);if(visualTimeline==null)playbackTime.SetBounds(Math.Max(230,w-145),76,133,30);if(publishSection!=null&&!publishSection.IsDisposed)publishSection.Size=new Size(Math.Max(1273,sectionHost.ClientSize.Width),Math.Max(741,sectionHost.ClientSize.Height));if(highlightSection!=null&&!highlightSection.IsDisposed)highlightSection.Size=new Size(Math.Max(1040,sectionHost.ClientSize.Width),Math.Max(720,sectionHost.ClientSize.Height));}
   public async void Navigate(string target){await NavigateSection(target);}
   async Task NavigateSection(string target){
    if(!modernUI||IsWorking)return;if(!navigation.ContainsKey(target))return;StopPreview();sectionChanging=true;sidebar.Enabled=false;shell.Enabled=false;
@@ -949,14 +955,14 @@ partial class Studio {
 partial class Studio {
  // Projects contain editing decisions, never account state, media bytes or publication jobs.
  public class EditProject {
-  public int Version=1,BuiltIn=-1;public string Source="",Identity="",PresetBaseline="",Selected="",ProjectFile="";
+  public int Version=2,BuiltIn=-1;public string Source="",Identity="",PresetBaseline="",Selected="",ProjectFile="";
   public CanvasPreset Layout;public int[] Legacy;public double Duration,Start,End,Position;public bool Gpu=true;
-  public HighlightProject Highlights;
+  public HighlightProject Highlights;public List<ClipSection> Sections=new List<ClipSection>();
   public void Validate(){
-   if(Version!=1)throw new IOException("This project version is not supported. Update Vertical Studio before opening it.");
+   if(Version!=1&&Version!=2)throw new IOException("This project version is not supported. Update Vertical Studio before opening it.");
    if(Layout==null)throw new IOException("Project layout is missing.");Layout.Validate();
    if(BuiltIn< -1||BuiltIn>1)throw new IOException("Invalid project preset.");
-   ProjectStore.CheckTimes(Source,Identity,Duration,Start,End,Position);
+   ProjectStore.CheckTimes(Source,Identity,Duration,Start,End,Position);ClipCuts.Validate(Sections,Duration);if(Version==1&&Sections.Count>0||Source==""&&Sections.Count>0)throw new IOException("Timeline cuts require a version 2 project with an imported recording.");
    if(BuiltIn>=0)ProjectStore.CheckLegacy(BuiltIn,Legacy);
    if(PresetBaseline==null||PresetBaseline.Length>200000||Selected==null||ProjectFile==null)throw new IOException("Invalid project metadata.");
    if(Highlights!=null)Highlights.Validate();
@@ -998,8 +1004,9 @@ partial class Studio {
  }
  public class ClipTimeline:Control {
   public double Duration,Start,End,Position;public bool CanTrim;
+  public List<ClipSection> Sections=new List<ClipSection>();public int SectionSelected=-1;
   public Action<double,double,double> Change;public Bitmap[] Frames=new Bitmap[0];public List<HighlightMoment> Markers=new List<HighlightMoment>();int drag;
-  public ClipTimeline(){SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.Selectable,true);TabStop=true;BackColor=Color.FromArgb(22,29,40);ForeColor=Color.Aquamarine;AccessibleName="Clip timeline. Drag turquoise start and end handles. Left and right seek; Shift adjusts start; Control adjusts end.";Cursor=Cursors.Hand;}
+  public ClipTimeline(){SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.Selectable,true);TabStop=true;BackColor=Color.FromArgb(22,29,40);ForeColor=Color.Aquamarine;AccessibleName="Clip timeline. Drag turquoise start and end handles. Left and right seek; Shift adjusts start; Control adjusts end. S splits; Delete removes or restores the selected section; Ctrl Z/Y undo or redo cuts.";Cursor=Cursors.Hand;}
   public static double Clamp(double value,double lo,double hi){return Math.Max(lo,Math.Min(hi,value));}
   public int Pixel(double time){return 12+(int)(Math.Max(1,Width-24)*Clamp(time/Math.Max(.001,Duration),0,1));}
   public double TimeAt(int x){return Clamp((x-12)/(double)Math.Max(1,Width-24)*Duration,0,Duration);}
@@ -1013,6 +1020,7 @@ partial class Studio {
   protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);var g=e.Graphics;int y=19,h=Math.Max(8,Height-37),a=Pixel(Start),b=Pixel(End==0?Duration:End);g.Clear(BackColor);
    for(int i=0;i<Frames.Length;i++)g.DrawImage(Frames[i],new Rectangle(12+i*(Width-24)/Frames.Length,y,(Width-24)/Frames.Length+1,h));
    using(var shade=new SolidBrush(Color.FromArgb(185,10,14,20))){g.FillRectangle(shade,12,y,Math.Max(0,a-12),h);g.FillRectangle(shade,b,y,Math.Max(0,Width-12-b),h);}
+   for(int i=0;i<Sections.Count;i++){var section=Sections[i];int left=Pixel(section.Start),right=Pixel(section.End);if(!section.Keep)using(var brush=new SolidBrush(Color.FromArgb(210,65,20,28)))g.FillRectangle(brush,left,y,Math.Max(1,right-left),h);using(var pen=new Pen(i==SectionSelected?Color.Gold:Color.White, i==SectionSelected?2:1))g.DrawRectangle(pen,left,y,Math.Max(1,right-left),h);if(right-left>32)TextRenderer.DrawText(g,(i+1)+(section.Keep?"":" X"),Font,new Rectangle(left+3,y+3,right-left-6,18),section.Keep?Color.White:Color.Salmon,TextFormatFlags.Left);}
    foreach(var m in Markers)using(var pen=new Pen(m.Keep?Color.Gold:Color.Gray,3))g.DrawLine(pen,Pixel(m.Start),y+h-3,Pixel(m.End),y+h-3);
    if(CanTrim){using(var pen=new Pen(Color.Aquamarine,2))g.DrawRectangle(pen,a,y,Math.Max(1,b-a),h);g.FillRectangle(Brushes.Aquamarine,a-4,y,8,h);g.FillRectangle(Brushes.Aquamarine,b-4,y,8,h);}
    using(var pen=new Pen(Color.White,2))g.DrawLine(pen,Pixel(Position),y-3,Pixel(Position),y+h+3);
@@ -1032,12 +1040,12 @@ partial class Studio {
    trimIn.ValueChanged+=(o,e)=>UpdateTimeline();trimOut.ValueChanged+=(o,e)=>UpdateTimeline();
    projectButton=ButtonAt(sidebar,"Project",8,310,116,ProjectMenu);projectButton.Height=42;
    recoveryPending=File.Exists(ProjectStore.Recovery)||File.Exists(ProjectStore.Recovery+".bak");projectButton.Text=recoveryPending?"Continue editing":"Project";
-   recoveryTimer.Tick+=(o,e)=>SaveRecovery();recoveryTimer.Start();projectReady=true;
+   recoveryTimer.Tick+=(o,e)=>SaveRecovery();recoveryTimer.Start();projectReady=true;SetupCuts();
    FormClosed+=(o,e)=>{recoveryTimer.Dispose();thumbRevision++;if(thumbnailCancel!=null)thumbnailCancel.Cancel();};
   }
-  void UpdateVisualTimeline(){if(visualTimeline==null)return;visualTimeline.Duration=clipLength;visualTimeline.Start=clip==""?0:(double)trimIn.Value;visualTimeline.End=clip==""?0:(double)trimOut.Value;visualTimeline.Position=(double)seek.Value;visualTimeline.CanTrim=clip!=""&&clipLength>=.1;visualTimeline.Markers=highlightSection!=null&&!highlightSection.IsDisposed&&highlightSection.ProjectSource==clip?highlightSection.ProjectMarkers:new List<HighlightMoment>();visualTimeline.Enabled=!IsWorking&&clipLength>0;visualTimeline.Invalidate();if(thumbSource!=PreviewSource){thumbSource=PreviewSource;thumbRevision++;if(thumbnailCancel!=null)thumbnailCancel.Cancel();visualTimeline.ClearFrames();LoadThumbnails();}}
+  void UpdateVisualTimeline(){if(visualTimeline==null)return;UpdateCutControls();visualTimeline.Duration=clipLength;visualTimeline.Start=clip==""?0:(double)trimIn.Value;visualTimeline.End=clip==""?0:(double)trimOut.Value;visualTimeline.Position=(double)seek.Value;visualTimeline.CanTrim=clip!=""&&clipLength>=.1;visualTimeline.Markers=highlightSection!=null&&!highlightSection.IsDisposed&&highlightSection.ProjectSource==clip?highlightSection.ProjectMarkers:new List<HighlightMoment>();visualTimeline.Enabled=!IsWorking&&clipLength>0;visualTimeline.Invalidate();if(thumbSource!=PreviewSource){thumbSource=PreviewSource;thumbRevision++;if(thumbnailCancel!=null)thumbnailCancel.Cancel();visualTimeline.ClearFrames();LoadThumbnails();}}
   async void LoadThumbnails(){if(thumbReading||visualTimeline==null||IsDisposed)return;thumbReading=true;thumbnailCancel=new System.Threading.CancellationTokenSource();var cancel=thumbnailCancel;int version=thumbRevision;string path=thumbSource;double length=clipLength;var images=new List<Bitmap>();try{if(path!="")for(int i=0;i<8;i++){using(var image=await ProjectStore.ReadTimelineBitmap(path,Math.Min(Math.Max(0,length-.05),(i+.5)*length/8),cancel.Token))images.Add(new Bitmap(image,160,90));if(IsDisposed||version!=thumbRevision)return;}if(!IsDisposed&&version==thumbRevision){visualTimeline.ClearFrames();visualTimeline.Frames=images.ToArray();images.Clear();visualTimeline.Invalidate();}}catch{ /* Seeking and trimming remain usable if thumbnails cannot be decoded. */ }finally{foreach(var image in images)image.Dispose();cancel.Dispose();thumbnailCancel=null;thumbReading=false;if(!IsDisposed&&version!=thumbRevision)LoadThumbnails();}}
-  EditProject CaptureProject(){return new EditProject{Source=clip,Identity=sourceIdentity,Duration=clip==""?0:clipLength,Start=clip==""?0:(double)trimIn.Value,End=clip==""?0:(double)trimOut.Value,Position=clip==""?0:(double)seek.Value,Layout=LayoutLibrary.Copy(model),BuiltIn=builtIn,Legacy=builtIn<0?null:(projectLegacy??Read(builtIn)).ToArray(),PresetBaseline=saved,Selected=selectedId,Gpu=gpu.Checked,ProjectFile=projectPath,Highlights=highlightSection==null||highlightSection.IsDisposed?null:highlightSection.CaptureProject()};}
+  EditProject CaptureProject(){return new EditProject{Sections=ClipCuts.Copy(cutSections),Source=clip,Identity=sourceIdentity,Duration=clip==""?0:clipLength,Start=clip==""?0:(double)trimIn.Value,End=clip==""?0:(double)trimOut.Value,Position=clip==""?0:(double)seek.Value,Layout=LayoutLibrary.Copy(model),BuiltIn=builtIn,Legacy=builtIn<0?null:(projectLegacy??Read(builtIn)).ToArray(),PresetBaseline=saved,Selected=selectedId,Gpu=gpu.Checked,ProjectFile=projectPath,Highlights=highlightSection==null||highlightSection.IsDisposed?null:highlightSection.CaptureProject()};}
   bool SaveRecovery(){if(!projectReady||projectRestoring||recoveryPending||IsWorking)return false;try{var project=CaptureProject();string json=ProjectStore.Encode(project);if(json!=recoverySaved){ProjectStore.Save(ProjectStore.Recovery,project);recoverySaved=json;}return true;}catch(Exception ex){message.Text="Recovery could not save: "+ex.Message+" Use Project > Save project after correcting the settings.";return false;}}
   bool PreserveProjectOnExit(){if(!modernUI)return LeaveLayout();if(recoveryPending)return LeaveProject();if(!SaveRecovery())return LeaveProject();if(highlightSection!=null)highlightSection.ProjectStored();return true;}
   void ProjectMenu(){if(IsWorking)return;StopPreview();var menu=new ContextMenuStrip();menu.Items.Add("Save project (Ctrl+S)",null,(o,e)=>SaveProject(false));menu.Items.Add("Save project as...",null,(o,e)=>SaveProject(true));menu.Items.Add("Open project...",null,(o,e)=>OpenProject(false));if(recoveryPending)menu.Items.Add("Continue recovered session",null,(o,e)=>OpenProject(true));menu.Items.Add("Start new project",null,(o,e)=>NewProject());menu.Closed+=(o,e)=>menu.Dispose();menu.Show(projectButton,new Point(0,projectButton.Height));}
@@ -1056,7 +1064,7 @@ partial class Studio {
     if(project.Highlights!=null){ProjectStore.CheckSource(project.Highlights.Source,project.Highlights.Identity);double length=await Task.Run(()=>BatchDuration(project.Highlights.Source));if(Math.Abs(length-project.Highlights.Duration)>.1)throw new IOException("Highlight source duration changed.");restored=new HighlightWindow(null);restored.RestoreProject(project.Highlights);}
     // All validation and decoding finish before replacing the current session.
     if(highlightSection!=null){highlightSection.ProjectStored();highlightSection.Close();highlightSection.Dispose();highlightSection=null;}highlightSection=restored;restored=null;if(highlightSection!=null)Embed(highlightSection);
-    model=LayoutLibrary.Copy(project.Layout);builtIn=project.BuiltIn;projectLegacy=project.Legacy;selectedId=project.Selected;saved=project.PresetBaseline;clip=project.Source;sourceIdentity=project.Identity;reference="";clipLength=project.Duration;projectPath=path;ClearFrame();frame=image;image=null;canvas.Frame=crop.Frame=frame;seek.Value=(decimal)project.Position;trimIn.Value=(decimal)project.Start;trimOut.Value=(decimal)project.End;trimIn.Enabled=trimOut.Enabled=clip!="";gpu.Checked=project.Gpu;undo.Clear();redo.Clear();RefreshPresets();Changed(true);fileLabel.Text=clip==""?"Project layout / open a clip to export":Path.GetFileName(clip);recoveryPending=false;projectButton.Text="Project";projectSaved=ProjectStore.Encode(CaptureProject());projectPresetSnapshot=Snapshot();recoverySaved="";
+    ClearCuts();cutSections=ClipCuts.Copy(project.Sections);model=LayoutLibrary.Copy(project.Layout);builtIn=project.BuiltIn;projectLegacy=project.Legacy;selectedId=project.Selected;saved=project.PresetBaseline;clip=project.Source;sourceIdentity=project.Identity;reference="";clipLength=project.Duration;projectPath=path;ClearFrame();frame=image;image=null;canvas.Frame=crop.Frame=frame;seek.Value=(decimal)project.Position;trimIn.Value=(decimal)project.Start;trimOut.Value=(decimal)project.End;trimIn.Enabled=trimOut.Enabled=clip!="";gpu.Checked=project.Gpu;undo.Clear();redo.Clear();RefreshPresets();Changed(true);fileLabel.Text=clip==""?"Project layout / open a clip to export":Path.GetFileName(clip);recoveryPending=false;projectButton.Text="Project";projectSaved=ProjectStore.Encode(CaptureProject());projectPresetSnapshot=Snapshot();recoverySaved="";
    }finally{if(image!=null)image.Dispose();if(restored!=null)restored.Dispose();busy=false;projectRestoring=false;Enabled=true;UpdateTimeline();}
    await NavigateSection("Editor");SaveRecovery();if(clip=="")await ShowReference();
   }
@@ -1068,5 +1076,68 @@ partial class Studio {
   public HighlightProject CaptureProject(){if(source=="")return null;for(int i=0;i<4;i++)crops[cropMode][i]=(int)detection[i].Value;return new HighlightProject{Source=source,Identity=identity,Duration=duration,Position=position,Selection=grid.CurrentRow==null?-1:grid.CurrentRow.Index,Cue=cue.SelectedIndex,Sensitivity=sensitivity.SelectedIndex,Before=(int)before.Value,After=(int)after.Value,Crops=crops.Select(c=>c.ToArray()).ToArray(),Moments=Moments.Select(m=>new HighlightMoment(m.Start,m.End,m.Events){Keep=m.Keep}).ToList(),Layout=presets.SelectedItem is CanvasPreset?LayoutLibrary.Copy((CanvasPreset)presets.SelectedItem):null,Legacy=(projectLegacy??Read(0)).ToArray()};}
   public void ProjectStored(){dirty=false;}
   public void RestoreProject(HighlightProject p){p.Validate();ProjectStore.CheckSource(p.Source,p.Identity);Stop();loading=true;try{source=p.Source;identity=p.Identity;duration=p.Duration;position=p.Position;projectLegacy=p.Legacy;before.Value=p.Before;after.Value=p.After;sensitivity.SelectedIndex=p.Sensitivity;cue.SelectedIndex=p.Cue;cropMode=p.Cue;for(int k=0;k<2;k++)for(int i=0;i<4;i++)crops[k][i]=p.Crops[k][i];for(int i=0;i<4;i++)detection[i].Value=crops[cropMode][i];if(p.Layout!=null){var layout=LayoutLibrary.Copy(p.Layout);presets.Items.Add(layout);presets.SelectedItem=layout;}else presets.SelectedIndex=0;grid.Rows.Clear();foreach(var m in p.Moments)Row(new HighlightMoment(m.Start,m.End,m.Events){Keep=m.Keep});if(p.Selection>=0)grid.CurrentCell=grid.Rows[p.Selection].Cells[0];if(Selected!=null){start.Value=(decimal)Selected.Start;end.Value=(decimal)Selected.End;}dirty=false;}finally{loading=false;}UpdateLayout();UpdateClock();SetBusy(false);Summary();ShowFrame();}
+ }
+}
+
+partial class Studio {
+ public class ClipSection {
+  public double Start,End;public bool Keep=true;
+  public ClipSection(){}public ClipSection(double start,double end,bool keep=true){Start=start;End=end;Keep=keep;}
+ }
+ public static class ClipCuts {
+  public static List<ClipSection> Copy(IEnumerable<ClipSection> sections){return sections.Select(s=>new ClipSection(s.Start,s.End,s.Keep)).ToList();}
+  public static void Validate(List<ClipSection> sections,double duration){
+   if(!ProjectStore.Finite(duration)||duration<0)throw new IOException("Invalid recording duration.");if(sections==null||sections.Count>200)throw new IOException("Use up to 200 timeline sections.");if(sections.Count==0)return;
+   double end=0;foreach(var s in sections){if(s==null||!ProjectStore.Finite(s.Start)||!ProjectStore.Finite(s.End)||s.Start<0||s.End>duration+.000001||Math.Abs(s.Start-end)>.000001||s.End-s.Start<.1-.000001)throw new IOException("Timeline sections must cover the recording in order, without gaps or overlaps, and be at least 0.1 seconds long.");end=s.End;}
+   if(Math.Abs(end-duration)>.000001)throw new IOException("Timeline sections do not match the recording length.");
+  }
+  public static int At(List<ClipSection> sections,double position){int index=sections.FindIndex(s=>position>=s.Start&&position<s.End);return index<0&&sections.Count>0&&Math.Abs(position-sections.Last().End)<.000001?sections.Count-1:index;}
+  public static List<ClipSection> Split(List<ClipSection> sections,double duration,double at){
+   Validate(sections,duration);var result=sections.Count==0?new List<ClipSection>{new ClipSection(0,duration)}:Copy(sections);if(result.Count>=200)throw new IOException("This clip already has 200 sections.");
+   int index=At(result,at);if(index<0||at-result[index].Start<.1-.000001||result[index].End-at<.1-.000001)throw new IOException("Move the playhead at least 0.1 seconds from a section edge before splitting.");var current=result[index];double end=current.End;current.End=at;result.Insert(index+1,new ClipSection(at,end,current.Keep));return result;
+  }
+  public static List<ClipSection> Kept(List<ClipSection> sections,double duration,double start,double end){
+   Validate(sections,duration);end=end==0?duration:end;if(!ProjectStore.Finite(start)||!ProjectStore.Finite(end)||start<0||end>duration||end-start<.1-.000001)throw new IOException("Choose Start and End inside the recording, at least 0.1 seconds apart.");
+   var result=new List<ClipSection>();foreach(var s in sections.Count==0?new List<ClipSection>{new ClipSection(0,duration)}:sections){double a=Math.Max(start,s.Start),b=Math.Min(end,s.End);if(!s.Keep||b-a<.000001)continue;var last=result.LastOrDefault();if(last!=null&&Math.Abs(last.End-a)<.000001)last.End=b;else result.Add(new ClipSection(a,b));}return result;
+  }
+ }
+ // Render each retained source interval with the existing compositor. Only the completed join is committed.
+ static void RenderCuts(string source,string identity,List<ClipSection> sections,double duration,double start,double end,CanvasPreset layout,int game,int[] settings,string destination,bool gpu,Action<int> progress){
+  var ranges=ClipCuts.Kept(sections,duration,start,end);if(ranges.Count==0)throw new IOException("No sections remain inside the trim range. Restore a section or reset cuts before exporting.");
+  using(var hold=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read)){
+   ProjectStore.CheckSource(source,identity);if(Math.Abs(BatchDuration(source)-duration)>.1)throw new IOException("The recording duration changed. Reopen the clip.");
+   string folder=Path.GetDirectoryName(Path.GetFullPath(destination));Directory.CreateDirectory(folder);string work=Path.Combine(Path.GetTempPath(),"VerticalStudio-Cuts-"+Guid.NewGuid().ToString("N")),scratch=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");Directory.CreateDirectory(work);
+   try{
+    double total=ranges.Sum(r=>r.End-r.Start),finished=0;var parts=new List<string>();var concat=new List<string>();
+    foreach(var range in ranges){string part=Path.Combine(work,"part-"+parts.Count+".mp4");double offset=finished;Action<int> report=p=>progress((int)Math.Min(94,95*(offset+(range.End-range.Start)*p/100)/total));
+     bool hardware=ranges.Count==1&&gpu;if(game>=0)Render(source,game,settings,range.Start,range.End-range.Start,part,false,hardware,report);else RenderLayout(source,layout,range.Start,range.End-range.Start,part,false,hardware,report);
+     parts.Add(part);concat.Add("file '"+Path.GetFileName(part)+"'");concat.Add("duration "+Probe(part,"-select_streams v:0 -show_entries stream=duration"));finished+=range.End-range.Start;
+    }
+    string joined=parts[0];if(parts.Count>1){string list=Path.Combine(work,"parts.txt");File.WriteAllLines(list,concat,new UTF8Encoding(false));joined=Path.Combine(work,"joined.mp4");
+     using(var process=Run("ffmpeg7","-nostdin -loglevel error -f concat -safe 1 -i "+Q(list)+" -map 0:v:0 -map 0:a:0? -c:v copy -c:a aac -ar 48000 -b:a 256k -movflags +faststart "+Q(joined))){var error=process.StandardError.ReadToEndAsync();process.StandardOutput.ReadToEnd();process.WaitForExit();if(process.ExitCode!=0)throw new IOException("Could not join the kept sections. "+error.Result);}
+    }
+    if(!File.Exists(joined)||new FileInfo(joined).Length==0)throw new IOException("The joined video is empty.");ProjectStore.CheckSource(source,identity);File.Copy(joined,scratch);CommitRender(scratch,destination);progress(100);
+   }finally{if(File.Exists(scratch))File.Delete(scratch);Directory.Delete(work,true);}
+  }
+ }
+ partial class LayoutDesigner {
+  List<ClipSection> cutSections=new List<ClipSection>();readonly List<List<ClipSection>> cutUndo=new List<List<ClipSection>>(),cutRedo=new List<List<ClipSection>>();
+  Button splitSection,deleteSection,undoCut,redoCut,resetCuts;List<ClipSection> playingSections;int playingSection;
+  void SetupCuts(){
+   splitSection=ButtonAt(footer,"Split",380,170,82,SplitSection);deleteSection=ButtonAt(footer,"Delete section",470,170,116,ToggleSection);undoCut=ButtonAt(footer,"Undo cut",594,170,82,()=>UndoCut(false));redoCut=ButtonAt(footer,"Redo cut",684,170,82,()=>UndoCut(true));resetCuts=ButtonAt(footer,"Reset cuts",774,170,92,ResetCuts);
+   visualTimeline.KeyDown+=(o,e)=>{if(e.KeyCode==Keys.Delete){ToggleSection();e.Handled=true;}else if(e.KeyCode==Keys.S&&!e.Control&&!e.Alt){SplitSection();e.Handled=true;}};
+   trimIn.ValueChanged+=(o,e)=>{if(cutSections.Count>0)PausePlayback();};trimOut.ValueChanged+=(o,e)=>{if(cutSections.Count>0)PausePlayback();};UpdateCutControls();
+  }
+  void UpdateCutControls(){if(splitSection==null)return;bool ready=clip!=""&&!IsWorking;int selected=ClipCuts.At(cutSections,(double)seek.Value);splitSection.Enabled=deleteSection.Enabled=ready;deleteSection.Text=selected>=0&&!cutSections[selected].Keep?"Restore section":"Delete section";undoCut.Enabled=ready&&cutUndo.Count>0;redoCut.Enabled=ready&&cutRedo.Count>0;resetCuts.Enabled=ready&&cutSections.Count>0;visualTimeline.Sections=cutSections;visualTimeline.SectionSelected=selected;}
+  void CutCheckpoint(){cutUndo.Add(ClipCuts.Copy(cutSections));if(cutUndo.Count>60)cutUndo.RemoveAt(0);cutRedo.Clear();}
+  void CutsChanged(){HideExactPreview();UpdateTimeline();SaveRecovery();try{var kept=ClipCuts.Kept(cutSections,clipLength,(double)trimIn.Value,(double)trimOut.Value);message.Text="Timeline: "+cutSections.Count+" sections / "+kept.Sum(s=>s.End-s.Start).ToString("0.00")+" seconds to export. Click a section to select; Split (S), Delete or Restore. Originals stay unchanged.";}catch(Exception ex){message.Text=ex.Message;}}
+  void SplitSection(){if(IsWorking||clip=="")return;PausePlayback();try{var next=ClipCuts.Split(cutSections,clipLength,(double)seek.Value);CutCheckpoint();cutSections=next;CutsChanged();}catch(Exception ex){message.Text=ex.Message;}}
+  void ToggleSection(){if(IsWorking||clip=="")return;PausePlayback();if(cutSections.Count==0){CutCheckpoint();cutSections.Add(new ClipSection(0,clipLength,false));}else{int index=ClipCuts.At(cutSections,(double)seek.Value);if(index<0)return;CutCheckpoint();cutSections[index].Keep=!cutSections[index].Keep;}CutsChanged();}
+  void UndoCut(bool forward){if(IsWorking||clip=="")return;var from=forward?cutRedo:cutUndo;var to=forward?cutUndo:cutRedo;if(from.Count==0)return;PausePlayback();to.Add(ClipCuts.Copy(cutSections));cutSections=from.Last();from.RemoveAt(from.Count-1);CutsChanged();}
+  void ResetCuts(){if(IsWorking||clip==""||cutSections.Count==0)return;PausePlayback();CutCheckpoint();cutSections.Clear();CutsChanged();}
+  void ClearCuts(){cutSections=new List<ClipSection>();cutUndo.Clear();cutRedo.Clear();}
+  bool StartCutPlayback(){if(clip==""||cutSections.Count==0)return false;playingSections=ClipCuts.Kept(cutSections,clipLength,(double)trimIn.Value,(double)trimOut.Value);if(playingSections.Count==0)throw new IOException("Nothing remains to preview. Restore a section or reset cuts.");double at=(double)seek.Value;playingSection=playingSections.FindIndex(s=>s.End>at+.001);if(playingSection<0){playingSection=0;at=playingSections[0].Start;}StartCutSegment(Math.Max(at,playingSections[playingSection].Start));message.Text="Playing kept sections. Removed footage is skipped; joins may briefly pause in the editing preview.";return true;}
+  void StartCutSegment(double at){playbackPosition=true;seek.Value=(decimal)at;playbackPosition=false;UpdateTimeline();playback=new LayoutPlayback(clip,at,playingSections[playingSection].End-at);playButton.Text="Pause";playbackTimer.Start();}
+  void NextCutSegment(){double end=playingSections[playingSection].End;playback.Dispose();playback=null;playingSection++;if(playingSection<playingSections.Count){try{StartCutSegment(playingSections[playingSection].Start);}catch(Exception ex){PausePlayback();message.Text=ex.Message;}}else{PausePlayback();playbackPosition=true;seek.Value=(decimal)end;playbackPosition=false;UpdateTimeline();message.Text="End of kept sections. Play to replay the edit.";}}
  }
 }

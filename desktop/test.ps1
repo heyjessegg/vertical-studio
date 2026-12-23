@@ -36,6 +36,10 @@ try {
     if ($LASTEXITCODE) {throw 'Project fixture build failed'}
     & "$run\Projects.exe" $run "$bin\ffmpeg7.exe" "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Project and timeline checks failed'}
+    & $cc /nologo /main:CutQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Cuts.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Cuts.cs
+    if ($LASTEXITCODE) {throw 'Cut fixture build failed'}
+    & "$run\Cuts.exe" $run "$bin\ffmpeg7.exe"
+    if ($LASTEXITCODE) {throw 'Timeline split/delete checks failed'}
     . .\tests\layouts.ps1
     & $cc /nologo /main:HighlightQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Highlights.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Highlights.cs
     if ($LASTEXITCODE) {throw 'Highlight fixture build failed'}
