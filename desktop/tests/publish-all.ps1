@@ -1,7 +1,7 @@
 # Only replace modal interaction and the browser handoff in this isolated assembly.
 $allSource=Get-Content src\Publish.cs -Raw
 $browser='var type=System.Reflection.Assembly.GetExecutingAssembly().GetType("StudioWindow",true);'
-$window='var window=(Form)Activator.CreateInstance(type,new object[]{selected,caption});window.Show(this);'
+$window='var window=(Form)Activator.CreateInstance(type,new object[]{selected,caption});window.Show(TopLevelControl??this);'
 $review='return dialog.ShowDialog(this)==DialogResult.OK;'
 $notice='MessageBox.Show(this,status.Text,"Publish selected platforms");'
 foreach($hook in @($browser,$window,$review,$notice,'const int intervalMs=60000;')){if(!$allSource.Contains($hook)){throw 'Review combined publishing test hooks'}}

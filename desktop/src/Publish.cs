@@ -400,6 +400,8 @@ static class CaptionSuggestions {
  }
 }
 class Publish:Form{
+ public bool Working{get{return busy;}}
+ public string LibraryFolder{get{return root;}}
  static Color ink=Color.FromArgb(19,24,34),surface=Color.FromArgb(30,38,51),accent=Color.FromArgb(108,238,208);
  static string db=Path.Combine(Social.Storage,"Posts");
  string root,ff,file="",key="";PostDraft current;bool loading,busy;
@@ -562,7 +564,7 @@ class Publish:Form{
  void StartStudio(string selected,string caption){
  if(!File.Exists(selected)||!String.Equals(Path.GetExtension(selected),".mp4",StringComparison.OrdinalIgnoreCase))throw new IOException("Choose an existing MP4.");
  var type=System.Reflection.Assembly.GetExecutingAssembly().GetType("StudioWindow",true);
- var window=(Form)Activator.CreateInstance(type,new object[]{selected,caption});window.Show(this);
+ var window=(Form)Activator.CreateInstance(type,new object[]{selected,caption});window.Show(TopLevelControl??this);
  }
  async void Browser(){
  if(busy)return;try{

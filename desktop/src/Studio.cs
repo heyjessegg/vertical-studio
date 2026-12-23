@@ -290,7 +290,7 @@ partial class Studio:Form {
  public void Loop(){
  Log("Auto export started");
  while(!quit){
- try{Scan();string status=paused?"Paused":waitStatus.Length>0?waitStatus:pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status,"");}
+ try{Scan();string status=paused?"Paused":waitStatus.Length>0?waitStatus:pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status+(pending.Count>0?" / "+pending.Count+" queued":""),"");}
  catch(Exception ex){Log(ex.Message);SaveActivity("Check clips folder: "+ex.Message,true);report("Check the clips folder","");System.Threading.Thread.Sleep(15000);}
  System.Threading.Thread.Sleep(2500);
  }
@@ -315,7 +315,7 @@ partial class Studio:Form {
  var startupItem=new ToolStripMenuItem("Start when I sign in"){Checked=File.Exists(startup)};
  startupItem.Click+=(o,e)=>{try{if(File.Exists(startup))File.Delete(startup);else WriteStartupShortcut();startupItem.Checked=File.Exists(startup);}catch(Exception ex){MessageBox.Show(ex.Message,"Startup setting");}};menu.Items.Add(startupItem);
  menu.Items.Add("Exit Vertical Studio",null,async(o,e)=>await Quit(false));icon.Icon=StudioIcon(SystemInformation.SmallIconSize);icon.Text="Vertical Studio";icon.ContextMenuStrip=menu;icon.DoubleClick+=(o,e)=>ShowEditor();icon.Visible=true;
- signals.Tick+=async(o,e)=>{if(shutdown.WaitOne(0)){await Quit(false);return;}if(quitting||configuring)return;if(activate.WaitOne(0))ShowEditor();if(publish.WaitOne(0)){ShowEditor();OpenPublisher();}if(settings.WaitOne(0)){ShowEditor();if(editor.Enabled)await Configure(editor,()=>EditFolders(editor));else Status("Close the open tool before changing Settings.");}};signals.Start();
+ signals.Tick+=async(o,e)=>{if(shutdown.WaitOne(0)){await Quit(false);return;}if(quitting||configuring)return;if(activate.WaitOne(0))ShowEditor();if(publish.WaitOne(0)){ShowEditor();OpenPublisher();}if(settings.WaitOne(0)){ShowEditor();if(editor.Enabled&&!editor.IsWorking)await Configure(editor,()=>EditFolders(editor));else Status("Close the open tool before changing Settings.");}};signals.Start();
  if(startWorker)StartWorker();else Status("Auto Export is stopped");if(!background)ShowEditor();
  }
  System.Threading.EventWaitHandle Signal(string name){return new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,applicationMutexName+name);}
@@ -326,7 +326,10 @@ partial class Studio:Form {
  void Status(string text){header.Text=text;icon.Text=("Vertical Studio - "+text).Substring(0,Math.Min(63,18+text.Length));pause.Text=worker==null?"Start Auto Export":worker.paused?"Resume Auto Export":"Pause Auto Export";if(editor!=null&&!editor.IsDisposed)editor.AppStatus(text,pause.Text);}
  public void ShowEditor(){if(quitting)return;if(editor==null||editor.IsDisposed){editor=CreateWorkspace();editor.ConnectApp(HideEditor,ToggleWorker);editor.FormClosing+=(o,e)=>{if(closingForms||e.Cancel)return;e.Cancel=true;dispatch.BeginInvoke(new Action(async()=>await Quit(true)));};}editor.Show();if(editor.WindowState==FormWindowState.Minimized)editor.WindowState=FormWindowState.Normal;editor.Activate();Status(header.Text);}
  void HideEditor(){if(editor!=null&&!editor.IsDisposed){editor.StopPreview();editor.Hide();}}
- void OpenPublisher(){if(editor==null||!editor.Enabled)return;try{EnsureTools();editor.StopPreview();using(var window=new Publish(FolderSettings.Load().Exports,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(editor);}catch(Exception ex){Status(ex.Message);}}
+ void OpenPublisher(){if(editor==null||!editor.Enabled)return;editor.Navigate("Publishing");}
+ bool highlightSuspended,highlightResume,highlightPaused;
+ public async Task SuspendForHighlights(){if(highlightSuspended)return;highlightResume=worker!=null;highlightPaused=worker!=null&&worker.paused;highlightSuspended=true;configuring=true;try{Status("Finishing Auto Export before highlight review...");await StopWorker();Status("Auto Export paused while reviewing highlights");}finally{configuring=false;}}
+ public void ResumeAfterHighlights(){if(!highlightSuspended)return;highlightSuspended=false;if(highlightResume){StartWorker();if(worker!=null)worker.paused=highlightPaused;}Status(worker==null?"Auto Export is stopped":highlightPaused?"Paused":"Watching for new clips");}
  void StartWorker(){
  if(worker!=null||quitting)return;try{
  workerMutex=new System.Threading.Mutex(false,watcherMutexName);bool held;try{held=workerMutex.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}if(!held){workerMutex.Dispose();workerMutex=null;Status("Another Auto Export is running. Close the old watcher, then choose Start Auto Export.");return;}
@@ -335,15 +338,15 @@ partial class Studio:Form {
  }
  void ReleaseWorkerMutex(){if(workerMutex!=null){if(ownsWorkerMutex)workerMutex.ReleaseMutex();ownsWorkerMutex=false;workerMutex.Dispose();workerMutex=null;}}
  async Task StopWorker(){if(worker!=null){worker.quit=true;try{await workerTask;}finally{worker=null;workerTask=null;ReleaseWorkerMutex();}}}
- void ToggleWorker(){if(quitting||configuring)return;if(worker==null)StartWorker();else{worker.paused=!worker.paused;pause.Text=worker.paused?"Resume Auto Export":"Pause Auto Export";Status(worker.paused?"Pausing after current clip":"Watching for new clips");}}
+ void ToggleWorker(){if(quitting||configuring)return;if(highlightSuspended){Status("Leave Highlights to resume Auto Export");return;}if(worker==null)StartWorker();else{worker.paused=!worker.paused;pause.Text=worker.paused?"Resume Auto Export":"Pause Auto Export";Status(worker.paused?"Pausing after current clip":"Watching for new clips");}}
  public async Task Configure(Form owner,Action action){
  if(quitting||configuring)return;configuring=true;bool resume=worker!=null,wasPaused=worker!=null&&worker.paused;
- try{owner.Enabled=false;Status("Finishing Auto Export before changing settings...");await StopWorker();owner.Enabled=true;action();}catch(Exception ex){MessageBox.Show(owner,ex.Message,"Settings");}finally{owner.Enabled=true;configuring=false;if(resume){StartWorker();if(worker!=null)worker.paused=wasPaused;}Status(worker==null?"Auto Export is stopped":wasPaused?"Paused":"Watching for new clips");}
+ try{owner.Enabled=false;Status("Finishing Auto Export before changing settings...");await StopWorker();owner.Enabled=true;action();}catch(Exception ex){MessageBox.Show(owner,ex.Message,"Settings");}finally{owner.Enabled=true;configuring=false;if(resume){StartWorker();if(worker!=null)worker.paused=wasPaused;}Status(highlightSuspended?"Auto Export paused while reviewing highlights":worker==null?"Auto Export is stopped":wasPaused?"Paused":"Watching for new clips");}
  }
  public async Task<bool> Quit(bool editorApproved){
  if(quitting||configuring)return false;if(editor!=null&&!editor.IsDisposed&&(editor.IsWorking||(!editorApproved&&!editor.CanExitApp()))){Status("Finish editing or exporting before exiting.");return false;}
  // Each tool can veto close (busy publication, sign-in or an unfinished TikTok upload).
- foreach(Form window in Application.OpenForms.Cast<Form>().Reverse().ToArray()){if(window==editor)continue;window.Close();if(!window.IsDisposed&&window.Visible){Status("Finish or close the open tool before exiting.");return false;}}
+ foreach(Form window in Application.OpenForms.Cast<Form>().Reverse().ToArray()){if(window==editor)continue;window.Close();if(!window.IsDisposed){Status("Finish or close the open tool before exiting.");return false;}}
  quitting=true;closingForms=true;if(editor!=null&&!editor.IsDisposed){editor.AppClosing=true;editor.Close();}
  Status("Finishing current automatic export, then exiting...");await StopWorker();signals.Stop();icon.Visible=false;icon.Dispose();dispatch.Dispose();activate.Dispose();publish.Dispose();settings.Dispose();shutdown.Dispose();signals.Dispose();currentApp=null;ExitThread();return true;
  }
