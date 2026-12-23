@@ -64,3 +64,5 @@ GitHub sync and local installation are separate steps. Complete both and report 
 Custom presets, copied images and per-game assignments in Layouts stay local and are preserved during deployment. Include Layouts when backing up or moving an installation.
 
 Saved editing sessions and automatic recovery in Projects also remain local and are preserved during deployment. Back up Projects together with Layouts/Images and the referenced recordings; project JSON contains private file locations and must not be committed.
+
+Reviews caches contain private source paths and remain local alongside Projects. Preserve Reviews, Demo and managed Tools when moving an installation. Portable packages must be built from the checked-out allowlist with desktop/package.ps1, never from the owner's installed app folder.

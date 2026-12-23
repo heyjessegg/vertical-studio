@@ -37,9 +37,9 @@ class SettingsQA {
  File.WriteAllText(Path.Combine(root,"Folders.json"),"{broken");Fails(()=>load.Invoke(null,null),"Cannot read folder settings");
  var find=studio.GetMethod("FindTools",flags);string local=Path.Combine(root,"Tools"),medal=Path.Combine(root,"Medal");
  Directory.CreateDirectory(local);
- Fails(()=>find.Invoke(null,new object[]{local,medal}),"both ffmpeg7.exe and ffprobe.exe");
+ Fails(()=>find.Invoke(null,new object[]{local,medal}),"Welcome / setup");
  File.WriteAllText(Path.Combine(local,"ffmpeg7.exe"),"");
- Fails(()=>find.Invoke(null,new object[]{local,medal}),"both ffmpeg7.exe and ffprobe.exe");
+ Fails(()=>find.Invoke(null,new object[]{local,medal}),"Welcome / setup");
  string complete=Path.Combine(medal,"recorder-complete"),incomplete=Path.Combine(medal,"recorder-incomplete");
  Directory.CreateDirectory(complete);Directory.CreateDirectory(incomplete);
  foreach(string tool in new[]{"ffmpeg7.exe","ffprobe.exe"})File.WriteAllText(Path.Combine(complete,tool),"");

@@ -571,6 +571,7 @@ class Publish:Form{
  CheckClip();SaveDraft();if(!current.selected[page])return;
  if(!String.IsNullOrEmpty(current.status[page])&&!Confirm(current.status[page]+"\n\nOpen the uploader again?"))return;
  int n=page;string selected=file;
+ if(n==2&&!ReviewSelected(new List<PublishTarget>{new PublishTarget{Platform=2,User="Confirm the signed-in account in TikTok Studio",Caption=body.Text.Trim()}})){status.Text="Review cancelled. No video sent.";return;}
  busy=true;Enabled=false;status.Text="Preparing "+FormatFor(n)+"...";
  using(var source=File.OpenRead(file)){
  CheckClip();
@@ -693,7 +694,8 @@ class Publish:Form{
  bool Review(int n,string who,string description,out DateTime? planned){
  planned=null;
  using(var f=new Form()){
- Style(f);f.Text="Review upload";f.ClientSize=new Size(560,488);
+ Style(f);f.Text="Review upload";f.ClientSize=new Size(840,560);
+ f.Controls.Add(new Studio.ReviewPreview(file){Left=580,Top=18});
  L(f,platforms[n]+"   /   "+who,20,12,520,42,true);
  L(f,Path.GetFileName(file),20,54,520,24);
  L(f,"Upload format   /   "+FormatFor(n),20,79,520,24,true);
@@ -770,7 +772,8 @@ class Publish:Form{
  return targets;
  }
  bool ReviewSelected(List<PublishTarget> targets){
- using(var dialog=new Form()){Style(dialog);dialog.Text="Review selected platforms";dialog.ClientSize=new Size(760,650);
+ using(var dialog=new Form()){Style(dialog);dialog.Text="Review selected platforms";dialog.ClientSize=new Size(1040,650);
+ dialog.Controls.Add(new Studio.ReviewPreview(file){Left=780,Top=90});
  L(dialog,Path.GetFileName(file),20,14,720,30,true);
  L(dialog,"One clip. Only the ready destinations below will run after confirmation.",20,48,720,32);
  var details=new TextBox{ReadOnly=true};Field(dialog,details,20,90,720,420);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -255,7 +255,7 @@ class LayoutTests {
  Check(!((Control)field("inspectorPanel")).Visible&&((Panel)field("toolbar")).Height==54,"Default screen exposed advanced controls");
  using(var screenshot=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(screenshot,new Rectangle(Point.Empty,form.Size));screenshot.Save(Path.Combine(root,"simple-workspace.png"));}
  string beforeView=(string)call("Snapshot",new object[0]);((Button)field("layoutToggle")).PerformClick();((Button)field("toolsToggle")).PerformClick();Check(((Control)field("inspectorPanel")).Visible&&(string)call("Snapshot",new object[0])==beforeView,"Editing view changed the preset or failed to reveal controls");
- var toolbar=(Panel)field("toolbar");foreach(string name in new[]{"Open clips","Export MP4"})Check(toolbar.Controls.OfType<Button>().Any(b=>b.Text==name&&b.Visible),"Workspace action missing: "+name);
+ var toolbar=(Panel)field("toolbar");foreach(string name in new[]{"Open clips","Save video (MP4)"})Check(toolbar.Controls.OfType<Button>().Any(b=>b.Text==name&&b.Visible),"Workspace action missing: "+name);
  var nav=(Dictionary<string,Button>)field("navigation");Check(new[]{"Clips","Editor","Highlights","Publishing"}.All(n=>nav[n].Visible),"Navigation section missing");
  Check(((Control)field("shell")).Left==132,"Editor covered the sidebar");
  var cards=(FlowLayoutPanel)field("presetCards");Check(cards.Controls.OfType<Button>().Count()>=2,"Visual preset cards missing");call("ToggleFavourite",new object[0]);Check(Studio.PresetFavourites.Load().Contains("builtin-1"),"Favourite not persisted");var filter=(ComboBox)field("presetFilter");filter.SelectedIndex=3;Check(cards.Controls.OfType<Button>().Count()==1,"Favourite filter failed");filter.SelectedIndex=0;var search=(TextBox)field("presetSearch");search.Text="no such preset";Check(cards.Controls.OfType<Button>().Count()==0,"Search failed");search.Text="";
@@ -270,7 +270,7 @@ class LayoutTests {
  var gameName=(TextBox)field("gameName");string gameBefore=gameName.Text;gameName.Text="..";await (Task)call("ImportClips",new object[]{new[]{input,input}});Check(!((bool)field("busy"))&&((Label)field("message")).Text.StartsWith("Cannot start import"),"Invalid batch layout escaped error recovery");call("Undo",new object[]{false});Check(gameName.Text==gameBefore,"Invalid batch changed layout recovery");
  // Invalid imports preserve the valid source, frame and trim rather than leaving partial state.
  var frame=field("frame");await (Task)call("LoadClip",new object[]{Path.Combine(root,"missing-video.mp4")});Check((string)field("clip")==input&&Object.ReferenceEquals(frame,field("frame"))&&trim.Value==.2M&&end.Value==.8M,"Invalid import changed editor state");
- call("AddCropPreset",new object[]{"Rocket League boost meter"});((TextBox)field("presetName")).Text="Unified workspace fixture";Check((bool)call("SavePreset",new object[]{false}),"Workspace save failed");
+ call("AddCropPreset",new object[]{"Rocket League boost meter"});((TextBox)field("presetName")).Text="Unified workspace fixture";Check(((Studio.CanvasPreset)field("model")).Name=="Unified workspace fixture","Preset name edit ignored; loading="+field("loading")+" busy="+field("busy"));Check((bool)call("SavePreset",new object[]{false}),"Workspace save failed");
  var model=(Studio.CanvasPreset)field("model");Check(((ComboBox)field("presets")).SelectedItem is Studio.CanvasPreset&&Studio.LayoutLibrary.Load(model.Id).Elements.Any(x=>x.Name.Contains("boost")),"Saved preset not selected in shared library");
  call("Export",new object[]{true});await WaitDesigner(form);Check(((PictureBox)field("exactPreview")).Visible&&Application.OpenForms.Cast<Form>().Count(f=>f.TopLevel)==1,"Exact preview opened separate window");
  call("AddCropPreset",new object[]{"Rocket League boost meter"});Check(!((PictureBox)field("exactPreview")).Visible,"Editing left stale exact preview visible");call("Undo",new object[]{false});
@@ -278,8 +278,9 @@ class LayoutTests {
  // A custom batch uses the selected layout even for files with no known game name.
  await (Task)call("ImportClips",new object[]{new[]{input,input}});var jobs=(ListBox)field("batchJobs");Check(jobs.Items.Cast<string>().All(x=>x.StartsWith("Completed")),"Custom batch failed on unknown game");Check((string)field("clip")==input&&trim.Value==.2M&&end.Value==.8M,"Batch changed editing source/trim");((Button)field("batchStop")).PerformClick();
  var choices=(ComboBox)field("presets");choices.SelectedIndex=1;call("ChoosePreset",new object[0]);await WaitDesigner(form);
+ Check((int)field("builtIn")==1,"Built-in selection ignored; loading="+field("loading")+" busy="+field("busy"));Check((string)call("Snapshot",new object[0])==(string)field("saved"),"Preset changed while loading. Saved: "+field("saved")+" Current: "+call("Snapshot",new object[0]));
  string rocket=Path.Combine(root,"RocketLeague-batch.mp4");File.Copy(input,rocket,true);
- await (Task)call("ImportClips",new object[]{new[]{rocket,input}});Check(jobs.Items[0].ToString().StartsWith("Completed")&&jobs.Items[1].ToString().Contains("Unknown game"),"Built-in batch lost game detection");((Button)field("batchStop")).PerformClick();
+ await (Task)call("ImportClips",new object[]{new[]{rocket,input}});Check(jobs.Items[0].ToString().StartsWith("Completed")&&jobs.Items[1].ToString().Contains("Unknown game"),"Built-in batch lost game detection: "+String.Join(" | ",jobs.Items.Cast<string>()));((Button)field("batchStop")).PerformClick();
  Task pending=(Task)call("ImportClips",new object[]{new[]{rocket,rocket}});((Button)field("batchStop")).PerformClick();await pending;Check(jobs.Items[0].ToString().StartsWith("Completed")&&jobs.Items[1].ToString().StartsWith("Not started"),"Stop after current clip did not preserve current export");((Button)field("batchStop")).PerformClick();
  using(var screenshot=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(screenshot,new Rectangle(Point.Empty,form.Size));screenshot.Save(Path.Combine(root,"unified-workspace.png"));}
  Check(Application.OpenForms.Cast<Form>().Count(f=>f.TopLevel)==1&&trim.Value==.2M&&end.Value==.8M,"Unified workflow opened a second editor or changed trim");

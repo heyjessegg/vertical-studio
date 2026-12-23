@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Diagnostics;
 using System.Linq;
@@ -50,14 +50,16 @@ partial class Studio:Form {
  }}
  }
  static string FindTools(string local,string medal){
- Func<string,bool> complete=d=>File.Exists(Path.Combine(d,"ffmpeg7.exe"))&&File.Exists(Path.Combine(d,"ffprobe.exe"));
+ Func<string,bool> complete=d=>(File.Exists(Path.Combine(d,"ffmpeg7.exe"))||File.Exists(Path.Combine(d,"ffmpeg.exe")))&&File.Exists(Path.Combine(d,"ffprobe.exe"));
  if(complete(local))return local;
+ string managed=Path.Combine(local,"Tools","ffmpeg-9.1","bin");if(complete(managed))return managed;
  if(Directory.Exists(medal)){
  var found=Directory.GetDirectories(medal,"recorder-*").Where(complete).OrderByDescending(Directory.GetLastWriteTime).FirstOrDefault();
  if(found!=null)return found;
  }
- throw new IOException("Video tools are missing. Vertical Studio needs both ffmpeg7.exe and ffprobe.exe in the same folder. Open or repair Medal, then try again. Tools are checked beside Vertical Studio and in "+medal+".");
+ throw new IOException("Video tools are missing. Open Welcome / setup to download FFmpeg, or place ffmpeg.exe and ffprobe.exe beside VerticalStudio.exe. Existing Medal tools are also supported.");
  }
+ static string VideoTool(){return Path.Combine(bin,File.Exists(Path.Combine(bin,"ffmpeg7.exe"))?"ffmpeg7.exe":"ffmpeg.exe");}
  static void EnsureTools(){bin=FindTools(home,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Medal"));}
  static bool EditFolders(IWin32Window owner){
  using(var guard=new System.Threading.Mutex(false,watcherMutexName)){
@@ -358,7 +360,7 @@ partial class Studio:Form {
  static string Preset(int n){return Path.Combine(home,n==0?"Valorant":"Rocket League",names[n]+".txt");}
  static int[] Read(int n){return File.Exists(Preset(n))?File.ReadAllLines(Preset(n)).Select(l=>int.Parse(l.Split('=')[1])).ToArray():Default(n);}
  static Process Run(string exe,string args){
- EnsureTools();var p=new Process();p.StartInfo=new ProcessStartInfo(Path.Combine(bin,exe+".exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};try{if(autoRenderGuard==null)p.Start();else autoRenderGuard.Start(p);return p;}catch{p.Dispose();throw;}}
+ EnsureTools();var p=new Process();p.StartInfo=new ProcessStartInfo(exe=="ffmpeg7"?VideoTool():Path.Combine(bin,exe+".exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};try{if(autoRenderGuard==null)p.Start();else autoRenderGuard.Start(p);return p;}catch{p.Dispose();throw;}}
  static string Probe(string f,string what){
  using(var p=Run("ffprobe","-v error "+what+" -of csv=p=0 "+Q(f))){string a=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();if(p.ExitCode!=0)throw new Exception("Cannot open video. "+p.StandardError.ReadToEnd());return a;}}
  static string Input(string f,double start,double duration){return "-hide_banner -nostdin -loglevel error -ss "+start.ToString("0.###",CultureInfo.InvariantCulture)+(duration>0?" -t "+duration.ToString("0.###",CultureInfo.InvariantCulture):"")+" -i "+Q(f)+" ";}
@@ -606,7 +608,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  panel.SetBounds(0,0,490,620);Controls.Add(panel);
  pic.SetBounds(500,18,360,640);pic.SizeMode=PictureBoxSizeMode.Zoom;pic.BackColor=Color.Black;Controls.Add(pic);SetupBatch();
  status=L("Drop a 16:9 Medal clip to begin.",20,650,470);Controls.Add(status);bar.SetBounds(20,632,454,7);Controls.Add(bar);
- L("Drop clips here",20,12,160).ForeColor=Color.Aquamarine;B("Layout designer",180,6,134,OpenDesigner,true);B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,Path.Combine(bin,"ffmpeg7.exe")))window.ShowDialog(this);},true);
+ L("Drop clips here",20,12,160).ForeColor=Color.Aquamarine;B("Layout designer",180,6,134,OpenDesigner,true);B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,VideoTool()))window.ShowDialog(this);},true);
  B("Open clips",20,47,110,()=>{using(var dialog=new OpenFileDialog(){Multiselect=true,Title="One clip previews. Two or more export in full automatically.",Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips,RestoreDirectory=true})if(dialog.ShowDialog()==DialogResult.OK)ImportFiles(dialog.FileNames);},true);
  source=L("or drop a video anywhere",145,40,333);info=L("16:9 Medal footage",145,63,333);
  Put(choice,20,100,305,30);choice.DropDownStyle=ComboBoxStyle.DropDownList;choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
@@ -641,7 +643,54 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  if(args.Length>=5){int n=int.Parse(args[0]);if(n==4)n=0;else if(n==6)n=1;else if(n!=0&&n!=1)throw new ArgumentException("Choose Valorant or Rocket League.");int[] a=Read(n);if(args.Length>5)a[0]=int.Parse(args[5]);Console.WriteLine(Render(args[1],n,a,double.Parse(args[2],CultureInfo.InvariantCulture),double.Parse(args[3],CultureInfo.InvariantCulture),args[4],args[4].EndsWith(".png"),args.Length<7,x=>{}));return 0;}
  bool first;using(var instance=new System.Threading.Mutex(true,applicationMutexName,out first)){
  if(!first){if(!args.Contains("--background"))SendAppSignal(args.Contains("--settings")?"Settings":args.Contains("--publish")?"Publish":"Activate");return 0;}
- Application.EnableVisualStyles();try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}
+ Application.EnableVisualStyles();if(!File.Exists(FolderSettings.FilePath)&&!args.Contains("--background")){if(!Welcome(null))return 0;}try{FolderSettings.Load();}catch{if(!EditFolders(null))return 1;}
  using(var app=new AppHost(args.Contains("--background"),true)){if(args.Contains("--settings"))SendAppSignal("Settings");if(args.Contains("--publish"))SendAppSignal("Publish");Application.Run(app);}GC.KeepAlive(instance);return 0;}
  }catch(Exception ex){if(args.Length>=5)Console.Error.WriteLine(ex);else MessageBox.Show(ex.Message);return 1;}}
+}
+
+partial class Studio {
+ const string ToolVersion="9.1";
+ const string ToolHash="b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd";
+ static async Task InstallVideoTools(){
+  string root=Path.Combine(home,"Tools"),destination=Path.Combine(root,"ffmpeg-"+ToolVersion);if(Directory.Exists(destination))throw new IOException("Managed tools already exist. Keep them or move that version out of Tools before repairing it.");
+  Directory.CreateDirectory(root);string staging=Path.Combine(root,"download-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(staging);
+  try{string archive=Path.Combine(staging,"tools.zip");System.Net.ServicePointManager.SecurityProtocol|=System.Net.SecurityProtocolType.Tls12;
+   using(var client=new System.Net.WebClient())await client.DownloadFileTaskAsync(new Uri("https://github.com/GyanD/codexffmpeg/releases/download/"+ToolVersion+"/ffmpeg-"+ToolVersion+"-essentials_build.zip"),archive);
+   await Task.Run(()=>InstallToolArchive(archive,staging,destination));
+  }finally{try{Directory.Delete(staging,true);}catch{}}
+ }
+ static void InstallToolArchive(string archive,string staging,string destination){
+  using(var stream=File.OpenRead(archive))using(var sha=System.Security.Cryptography.SHA256.Create())if(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!=ToolHash)throw new IOException("Tool download did not match the pinned checksum. Nothing installed.");
+  string unpack=Path.Combine(staging,"unpacked");var zip=System.Reflection.Assembly.LoadFrom(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),"System.IO.Compression.FileSystem.dll")).GetType("System.IO.Compression.ZipFile",true);zip.GetMethod("ExtractToDirectory",new[]{typeof(string),typeof(string)}).Invoke(null,new object[]{archive,unpack});
+  string package=Path.Combine(unpack,"ffmpeg-"+ToolVersion+"-essentials_build");foreach(string file in new[]{"bin/ffmpeg.exe","bin/ffprobe.exe","LICENSE"})if(!File.Exists(Path.Combine(package,file)))throw new IOException("Tool package is incomplete. Nothing installed.");
+  Directory.Move(package,destination);
+ }
+ static string ComponentStatus(){string video;try{EnsureTools();video="Video tools: ready";}catch{video="Video tools: needed for previews and exports";}
+  string web="TikTok browser: WebView2 runtime not detected (editing still works)";try{var core=System.Reflection.Assembly.LoadFrom(Path.Combine(home,"Microsoft.Web.WebView2.Core.dll")).GetType("Microsoft.Web.WebView2.Core.CoreWebView2Environment");var version=core.GetMethod("GetAvailableBrowserVersionString",new[]{typeof(string)}).Invoke(null,new object[]{null});if(version!=null)web="TikTok browser: WebView2 runtime ready";}catch{}
+  return video+"\n"+web+"\nWindows 10/11 x64 and .NET Framework 4.8 required. Install in a writable folder.";
+ }
+ static bool Welcome(IWin32Window owner){
+  var settings=FolderSettings.Load();using(var f=new Form{Text="Welcome to Vertical Studio",ClientSize=new Size(760,580),StartPosition=FormStartPosition.CenterParent,BackColor=Color.FromArgb(20,26,35),ForeColor=Color.White,Font=new Font("Segoe UI",10),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+   L(f,"Turn recordings into vertical clips. Edit locally, then choose whether to publish.",20,18,710);
+   L(f,"Recordings folder",20,64,690);var clips=new TextBox{Bounds=new Rectangle(20,90,600,28),Text=settings.Clips};f.Controls.Add(clips);
+   L(f,"Saved videos folder (separate from recordings)",20,132,690);var exports=new TextBox{Bounds=new Rectangle(20,158,600,28),Text=settings.Exports};f.Controls.Add(exports);
+   Action<TextBox> browse=box=>{using(var picker=new FolderBrowserDialog{SelectedPath=box.Text})if(picker.ShowDialog(f)==DialogResult.OK)box.Text=picker.SelectedPath;};B(f,"Browse",632,88,106,()=>browse(clips));B(f,"Browse",632,156,106,()=>browse(exports));
+   L(f,"Pause Auto Export while these games are running:",20,201,710);var valorant=new CheckBox{Text="Valorant",Checked=settings.GameProcesses.IndexOf("VALORANT",StringComparison.OrdinalIgnoreCase)>=0,Bounds=new Rectangle(20,230,180,28)};var rocket=new CheckBox{Text="Rocket League",Checked=settings.GameProcesses.IndexOf("RocketLeague",StringComparison.OrdinalIgnoreCase)>=0,Bounds=new Rectangle(210,230,180,28)};f.Controls.Add(valorant);f.Controls.Add(rocket);
+   var state=new Label{Bounds=new Rectangle(20,272,716,80),Text=ComponentStatus()};f.Controls.Add(state);bool working=false;
+   var download=B(f,"Download video tools",20,364,224,()=>{});download.Click+=async(o,e)=>{if(working)return;working=true;f.Enabled=false;state.Text="Downloading verified FFmpeg 9.1 from Gyan's GitHub release (about 113 MB). Please wait...";try{await InstallVideoTools();state.Text=ComponentStatus();}catch(Exception ex){state.Text="Download failed: "+ex.Message;}finally{working=false;f.Enabled=true;}};
+   B(f,"WebView2 help",256,364,180,()=>Process.Start("https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution"));
+   B(f,"FFmpeg licensing",448,364,190,()=>Process.Start("https://ffmpeg.org/legal.html"));
+   L(f,"The optional tool download needs internet; editing has no ongoing service cost.\nSocial platforms require their own accounts and setup. No accounts connect here.\nTry the original demo from Clips > Open demo. It contains no gameplay or personal footage.",20,411,710).Height=76;
+   var done=B(f,"Save and open Studio",420,520,318,()=>{try{settings.Clips=FolderSettings.Absolute(clips.Text);settings.Exports=FolderSettings.Absolute(exports.Text);FolderSettings.CheckSeparate(settings.Clips,settings.Exports);var names=ParseGameProcesses(settings.GameProcesses).Where(n=>!n.StartsWith("VALORANT",StringComparison.OrdinalIgnoreCase)&&!n.Equals("RocketLeague",StringComparison.OrdinalIgnoreCase)).ToList();if(valorant.Checked){names.Add("VALORANT-Win64-Shipping");names.Add("VALORANT");}if(rocket.Checked)names.Add("RocketLeague");settings.GameProcesses=String.Join("; ",names);Directory.CreateDirectory(settings.Clips);settings.Save();f.DialogResult=DialogResult.OK;}catch(Exception ex){state.Text=ex.Message;}});
+   var cancel=B(f,"Cancel",20,520,180,()=>f.DialogResult=DialogResult.Cancel);f.CancelButton=cancel;f.FormClosing+=(o,e)=>{if(working)e.Cancel=true;};return f.ShowDialog(owner)==DialogResult.OK;
+  }
+ }
+ static string CreateDemo(){
+  EnsureTools();string folder=Path.Combine(home,"Demo");Directory.CreateDirectory(folder);string path=Path.Combine(folder,"Original demo.mp4");if(File.Exists(path))return path;string temp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".mp4");
+  try{using(var p=Run("ffmpeg7","-nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 8 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -movflags +faststart "+Q(temp))){var error=p.StandardError.ReadToEnd();p.WaitForExit();if(p.ExitCode!=0)throw new IOException("Could not create demo. "+error);}File.Move(temp,path);return path;}finally{if(File.Exists(temp))File.Delete(temp);}
+ }
+}
+partial class Studio {
+ static Label L(Control parent,string text,int x,int y,int width){var label=new Label{Text=text,Bounds=new Rectangle(x,y,width,28)};parent.Controls.Add(label);return label;}
+ static Button B(Control parent,string text,int x,int y,int width,Action action){var button=new Button{Text=text,Bounds=new Rectangle(x,y,width,34),BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};button.Click+=(o,e)=>action();parent.Controls.Add(button);return button;}
 }

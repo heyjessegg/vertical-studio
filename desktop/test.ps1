@@ -43,6 +43,10 @@ try {
     . .\tests\layouts.ps1
     & $cc /nologo /main:HighlightQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Highlights.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Highlights.cs
     if ($LASTEXITCODE) {throw 'Highlight fixture build failed'}
+    & $cc /nologo /main:RoadmapQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Roadmap.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Roadmap.cs
+    if ($LASTEXITCODE) {throw 'Roadmap fixture build failed'}
+    & "$run\Roadmap.exe" $run "$run\fixture.mp4"
+    if ($LASTEXITCODE) {throw 'Review/setup checks failed'}
     & "$run\Highlights.exe" $run "$bin\ffmpeg7.exe"
     if ($LASTEXITCODE) {throw 'Local highlight checks failed'}
     & "$run\Watcher.exe" "$PSScriptRoot\out\VerticalStudio.exe" $bin "$PSScriptRoot\out" $run "$run\fixture.mp4" "$run\fixture.mp4"
