@@ -6,6 +6,7 @@ $expected = @((Get-StudioProgramFiles | ForEach-Object { $_.Replace('\','/') }),
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Archive).Path)
 try {
     $entries = @($zip.Entries | Where-Object { $_.Name })
+    if (@($entries | Where-Object { $_.FullName.Contains('\') }).Count) { throw 'ZIP paths must use forward slashes for in-app updates.' }
     $names = @($entries | ForEach-Object { $_.FullName.Replace('\','/') })
     $wanted = @($expected | ForEach-Object { 'Vertical Studio/' + $_ })
     if ($names.Count -ne $wanted.Count -or (Compare-Object ($names | Sort-Object) ($wanted | Sort-Object))) { throw 'Package inventory differs from the exact public allowlist.' }

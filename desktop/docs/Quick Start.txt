@@ -115,3 +115,15 @@ Export video (MP4) shows the destination, approximate size, progress and Cancel 
 
 ROCKET LEAGUE BUILT-IN
 Rocket League w/ Boost replaces the old no-boost built-in. The lower-right boost meter is included in preview and default manual, batch and Auto Export output. Saved custom presets and per-game assignments are unchanged. Old saved no-boost projects keep their original output; select the current built-in to add boost.
+
+UPDATES AND TRIMMING
+Home > Check for updates checks official GitHub releases, including previews.
+Choose Download and restart to install a verified release in the same folder.
+Presets, projects, recovery, videos, accounts, settings and video tools stay put.
+Finish publishing or busy editing first. Current Auto Export work finishes before
+exit; an unresolved close prompt postpones the update. Program backups stay in
+Update Backups. Nothing downloads unless you request it.
+
+Drag either turquoise trim handle to move the playhead and preview the cut.
+Frames refresh while dragging and settle on the final boundary. The thumbnail
+strip stays aligned to the original recording; shaded areas are excluded.

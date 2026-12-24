@@ -66,3 +66,5 @@ Custom presets, copied images and per-game assignments in Layouts stay local and
 Saved editing sessions and automatic recovery in Projects also remain local and are preserved during deployment. Back up Projects together with Layouts/Images and the referenced recordings; project JSON contains private file locations and must not be committed.
 
 Reviews caches contain private source paths and remain local alongside Projects. Preserve Reviews, Demo and managed Tools when moving an installation. Portable packages must be built from the checked-out allowlist with desktop/package.ps1, never from the owner's installed app folder.
+
+The public app now has Home > Check for updates for official portable releases. This user-facing updater is separate from git studio-save and the maintainer deploy script. Every published app update must advance Studio.Updates.Version, use the matching release tag, include the ZIP/checksum, and pass clean-manifest packaging. A GitHub source push alone does not make an app update available. The updater accepts the fixed portable file allowlist; extend and test it deliberately if package contents change.

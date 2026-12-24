@@ -6,7 +6,7 @@ clean-machine certification or ready-to-use social API onboarding.
 ## Repeatable maintainer checks
 
 1. Start from the official clean checkout with `git studio-start`.
-2. Run `desktop/build.ps1` and `desktop/test.ps1` in a Windows desktop session.
+2. Advance `Studio.Updates.Version` for each published app release and use the matching GitHub tag. Keep the updater/package allowlists synchronized. Run `desktop/build.ps1` and `desktop/test.ps1` in a Windows desktop session.
 3. Run `desktop/package.ps1 -SkipChecks` only after those checks pass for the
    same runtime sources. Omit the switch to build and test automatically.
    The bundled demo is generated silent synthetic video. Personal recordings
@@ -84,3 +84,9 @@ The updated build and complete offline suite passed. The candidate ZIP passed th
 ## Preview 3 verification - 2026-12-24
 
 Build and complete offline suite passed with the Rocket League boost default. The candidate archive passed the exact 19-file inventory/manifest checks and all four negative fixtures. Fresh extracted-executable setup, verified managed tools without Medal, demo import, three window sizes and portrait export passed. Finishing.cs passed timeline/export checks, and VisualRegression.cs verified the boost crop at the expected output coordinates and retained old no-boost project rendering. Synthetic editor image inspected. Final packaging uses a clean reviewed revision followed by repeated archive/extracted checks and upload/download hash verification. No personal footage or real provider transfers; cancelled clean-PC/actual-DPI checks remain outstanding.
+
+## Preview 4 updater checks
+
+Updates.cs uses mocked HTTP and isolated synthetic installations to verify official release selection, checksums, ZIP/manifest validation, cancellation, backups, rollback and preservation. Its helper runs with a fixture-only application mutex, and the restarted payload writes a marker without starting Auto Export. Existing AppHost checks cover busy editor/publication vetoes and finishing a current worker job. Projects.cs verifies continuous trim refresh and the final decoded boundary frame.
+
+Package paths must use forward slashes. PackageGuards now rejects backslash entries as well as unexpected, duplicate, modified and missing files. Validate packages under Windows PowerShell and PowerShell 7 after changes to the archive writer; run Framework app/reflection fixtures on .NET Framework. Keep public preview limitations above until separately verified.

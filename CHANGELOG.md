@@ -278,3 +278,15 @@ Verification: Windows build, focused rendered-placement/old-project checks, comp
 ## Portable preview 3: Rocket League boost - 2026-12-24
 
 Refreshed the portable download and guide for the Rocket League boost built-in. Existing custom presets and older saved projects retain their layouts. Windows build/full offline suite, archive allowlist/hashes and negative fixtures passed. Fresh extracted-app setup, managed tools without Medal, demo export, window-size checks, timeline/export workflow and rendered boost/old-project compatibility checks passed using synthetic footage. Publish the clean-revision ZIP with its checksum as preview 3; preserve previous releases. The installed app and Auto Export remain running. Unsigned-build, clean-PC and actual-DPI limitations remain.
+
+## In-app GitHub updates and live trim preview - 2026-12-24
+
+Added Home > Check for updates with explicit Download and restart for official portable releases, including previews. Downloads and manifests are verified, replaced program files are backed up, and safe shutdown preserves ongoing work. Presets, projects/recovery, videos, settings, accounts and managed tools stay in place. Failed installation attempts rollback; no forced shutdown or background update downloads.
+
+Dragging either trim handle now moves the playhead and refreshes the preview throughout the drag, settling on the final cut boundary. The source-time filmstrip and saved edit formats are preserved. Added offline updater preservation/failure/lifecycle coverage and continuous-drag/final-frame regression checks.
+
+Made portable ZIP paths consistent across Windows PowerShell and PowerShell 7 for updater compatibility; added a noncanonical-path package regression check.
+
+Verification: Windows build and complete offline suite passed, with final focused lifecycle checks confirming the pre-exit update hand-off. Updater tests cover mocked downloads, verification, preservation, locked-file rollback, cancelled shutdown and real helper restart using synthetic executable targets. Continuous-drag and final decoded-frame checks passed. The candidate portable passed the 19-file manifest, five negative archive fixtures (both PowerShell runtimes), fresh extracted setup/managed tools, portrait export, timeline workflows and boost/old-project rendering. Synthetic Home/update-dialog screenshots were inspected. No personal footage or live social uploads were used.
+
+Local deployment was attempted but safely refused because the installed app remained open after its shutdown request. No program files were replaced; await the owner closing the app before rerunning desktop/deploy.ps1. The public preview remains unsigned, with clean-PC/actual-DPI checks outstanding.

@@ -14,6 +14,14 @@ try {
         & $cc /nologo /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$run\$test.exe" "tests\$test.cs"
         if ($LASTEXITCODE) {throw "Compile failed for $test"}
     }
+    & $cc /nologo /main:UpdateQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$run\Updates.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Updates.cs
+    if ($LASTEXITCODE) {throw 'Update fixture build failed'}
+    $helperSource = Join-Path $run 'UpdateHelper.cs'
+    (Get-Content src\Studio.cs -Raw).Replace('Local\heyjesseVerticalStudioApplication', ('Local\VerticalStudioUpdateQA-' + [guid]::NewGuid())) | Set-Content $helperSource
+    & $cc /nologo /target:winexe /main:Studio /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\UpdateHelper.exe" $helperSource src\Layouts.cs src\Publish.cs
+    if ($LASTEXITCODE) {throw 'Isolated update helper build failed'}
+    & "$run\Updates.exe" $run "$PSScriptRoot\out" "$run\UpdateHelper.exe"
+    if ($LASTEXITCODE) {throw 'Update safety checks failed'}
     & "$run\Settings.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
     if ($LASTEXITCODE) {throw 'Settings checks failed'}
     & "$run\Activity.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run

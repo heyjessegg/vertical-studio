@@ -41,7 +41,20 @@ $manifest = [ordered]@{
 }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $package 'Build manifest.json') -Encoding UTF8
 $archive = Join-Path $PSScriptRoot '.cache\Vertical-Studio-Windows-x64.zip'
-Compress-Archive -LiteralPath $package -DestinationPath $archive -Force
+# Windows PowerShell 5 Compress-Archive can emit backslashes. Keep one canonical
+# ZIP path format for both the package validator and the in-app updater.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$stream = [IO.File]::Create($archive)
+try {
+    $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in Get-ChildItem -LiteralPath $package -Recurse -File | Sort-Object FullName) {
+            $entryName = 'Vertical Studio/' + $file.FullName.Substring($package.Length+1).Replace('\','/')
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    } finally { $zip.Dispose() }
+} finally { $stream.Dispose() }
 & "$PSScriptRoot\tests\Package.ps1" -Archive $archive
 ((Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($archive)) | Set-Content -LiteralPath ($archive + '.sha256') -Encoding ASCII
 Write-Output "Portable package: $archive. No accounts, presets, logs, FFmpeg binaries or startup shortcuts included."

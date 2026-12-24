@@ -528,7 +528,7 @@ partial class Studio {
  static string ClockText(double seconds){var span=TimeSpan.FromSeconds(Math.Max(0,seconds));return ((int)span.TotalMinutes).ToString()+":"+span.Seconds.ToString("00");}
  void UpdateTimeline(){double at=(double)seek.Value;timeline.Enabled=playButton.Enabled=PreviewSource!=""&&clipLength>0;timeline.Value=clipLength>0?Math.Max(0,Math.Min(10000,(int)Math.Round(at/clipLength*10000))):0;playbackTime.Text=ClockText(at)+" / "+ClockText(clipLength);UpdateVisualTimeline();}
  void CancelFrameRefresh(){refreshRequested=false;frameRevision++;frameRefreshTimer.Stop();}
- void RequestFrameRefresh(){if(busy||playback!=null||playbackPosition||PreviewSource==""||IsDisposed)return;refreshRequested=true;frameRevision++;frameRefreshTimer.Stop();frameRefreshTimer.Start();}
+ void RequestFrameRefresh(){if(busy||playback!=null||playbackPosition||PreviewSource==""||IsDisposed)return;refreshRequested=true;if(!frameRefreshTimer.Enabled&&!frameReading)frameRefreshTimer.Start();}
  async Task AutoRefreshFrame(){
  frameRefreshTimer.Stop();if(IsDisposed||busy||playback!=null||PreviewSource=="")return;if(frameReading){frameRefreshTimer.Start();return;}frameReading=true;refreshRequested=false;int revision=frameRevision;string path=PreviewSource;double at=PreviewFrameTime;
  try{var image=await ReadPreviewBitmap(path,at);if(IsDisposed||revision!=frameRevision||busy||playback!=null||path!=PreviewSource){image.Dispose();return;}HideExactPreview();if(frame!=null)frame.Dispose();frame=image;canvas.Frame=crop.Frame=frame;canvas.Invalidate();crop.Invalidate();}
@@ -935,7 +935,7 @@ partial class Studio {
    homeContinue=actions.Controls[2].Controls.OfType<Button>().First();homeResumeHint=new Label{Bounds=new Rectangle(30,346,880,48),ForeColor=Color.Aquamarine};homeSection.Controls.Add(homeResumeHint);
    LabelAt(homeSection,"TRY YOUR FIRST EXPORT",30,420,850);
    LabelAt(homeSection,"1. Open a clip or the demo     2. Choose a preset and trim     3. Export video (MP4)",30,456,880);
-   ButtonAt(homeSection,"Try the demo",30,504,190,OpenDemo);ButtonAt(homeSection,"Browse recent clips",232,504,200,()=>Navigate("Clips"));ButtonAt(homeSection,"Welcome / setup",444,504,190,()=>ConfigureApp(()=>Welcome(this)));
+   ButtonAt(homeSection,"Check for updates",646,504,190,()=>ShowUpdates(this));ButtonAt(homeSection,"Try the demo",30,504,190,OpenDemo);ButtonAt(homeSection,"Browse recent clips",232,504,200,()=>Navigate("Clips"));ButtonAt(homeSection,"Welcome / setup",444,504,190,()=>ConfigureApp(()=>Welcome(this)));
    var help=new Label{Text="Save project keeps this editing session. Save preset keeps a reusable layout.\nExport video creates your finished MP4. Publishing is a separate, optional step.",Bounds=new Rectangle(30,568,880,64),ForeColor=Color.Silver};homeSection.Controls.Add(help);
   }
   bool HasCurrentSession{get{return clip!=""||projectPath!=""||!MatchesSnapshot(saved)||(highlightSection!=null&&!highlightSection.IsDisposed&&highlightSection.ProjectSource!="");}}
@@ -1091,7 +1091,7 @@ partial class Studio {
   public static double Clamp(double value,double lo,double hi){return Math.Max(lo,Math.Min(hi,value));}
   public int Pixel(double time){return 12+(int)(Math.Max(1,Width-24)*(time-ViewStart)/Math.Max(.001,ViewDuration));}
   public double TimeAt(int x){return Clamp(ViewStart+(x-12)/(double)Math.Max(1,Width-24)*ViewDuration,0,Duration);}
-  public void MoveTo(int kind,double time){if(Duration<=0)return;double min=Math.Min(.1,Duration),end=Clamp(End==0?Duration:End,min,Duration);Start=Clamp(Start,0,end-min);if(kind==1&&CanTrim)Start=Clamp(time,0,end-min);else if(kind==2&&CanTrim)End=Clamp(time,Start+min,Duration);else Position=Clamp(time,0,Duration);if(Change!=null)Change(Start,End,Position);Invalidate();}
+  public void MoveTo(int kind,double time){if(Duration<=0)return;double min=Math.Min(.1,Duration),end=Clamp(End==0?Duration:End,min,Duration);Start=Clamp(Start,0,end-min);if(kind==1&&CanTrim){Start=Clamp(time,0,end-min);Position=Start;}else if(kind==2&&CanTrim){End=Clamp(time,Start+min,Duration);Position=End;}else Position=Clamp(time,0,Duration);if(Change!=null)Change(Start,End,Position);Invalidate();}
   protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button!=MouseButtons.Left||Duration<=0)return;Focus();double end=End==0?Duration:End;int a=Math.Abs(e.X-Pixel(Start)),b=Math.Abs(e.X-Pixel(end));drag=CanTrim&&Math.Min(a,b)<=12?(a<=b?1:2):3;Capture=true;MoveTo(drag,TimeAt(e.X));}
   protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);if(drag!=0)MoveTo(drag,TimeAt(e.X));}
   protected override void OnMouseWheel(MouseEventArgs e){base.OnMouseWheel(e);ZoomAt(Zoom*(e.Delta>0?2:.5),TimeAt(e.X));}
@@ -1118,7 +1118,7 @@ partial class Studio {
   bool projectReady,recoveryPending,projectRestoring,thumbReading;string projectPath="",projectSaved="",projectPresetSnapshot="",recoverySaved="",sourceIdentity="",thumbSource="";int thumbRevision;System.Threading.CancellationTokenSource thumbnailCancel;int[] projectLegacy;
   void SetupProjects(){
    visualTimeline=new ClipTimeline{Font=new Font("Segoe UI",8)};footer.Controls.Add(visualTimeline);timeline.Visible=false;footer.Height=210;sound.Top=170;playbackTime.Top=170;
-   visualTimeline.Change=(a,b,p)=>{if(IsWorking)return;PausePlayback();trimIn.Value=(decimal)a;trimOut.Value=(decimal)b;seek.Value=(decimal)p;UpdateTimeline();RequestFrameRefresh();};
+   visualTimeline.Change=(a,b,p)=>{if(IsWorking)return;if(playback!=null)PausePlayback();trimIn.Value=(decimal)a;trimOut.Value=(decimal)b;seek.Value=(decimal)p;UpdateTimeline();RequestFrameRefresh();};
    trimIn.ValueChanged+=(o,e)=>UpdateTimeline();trimOut.ValueChanged+=(o,e)=>UpdateTimeline();
    projectButton=ButtonAt(sidebar,"Project",8,318,116,ProjectMenu);projectButton.Height=42;
    recoveryPending=File.Exists(ProjectStore.Recovery)||File.Exists(ProjectStore.Recovery+".bak");projectButton.Text=recoveryPending?"Continue editing":"Project";

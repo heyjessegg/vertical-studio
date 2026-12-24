@@ -1,6 +1,6 @@
 # Vertical Studio
 
-**Windows preview 3:** [download the latest portable ZIP](https://github.com/heyjessegg/vertical-studio/releases/tag/v0.1.0-preview.3).
+**Windows preview 4:** [download the latest portable ZIP](https://github.com/heyjessegg/vertical-studio/releases/tag/v0.1.0-preview.4).
 Extract the ZIP and open VerticalStudio.exe. Free to use; Windows x64 and .NET
 Framework 4.8 required. The unsigned preview supports local editing/export;
 first-time video-tool download and optional social publishing have separate
@@ -46,11 +46,13 @@ The publishing library shows a status for each destination and **View recovery**
 
 Before importing footage, the editor can show a reference for the selected preset from local videos in `Source Clips` beside the app. Use game names such as `RocketLeague.mp4` and `Valorant.mp4`. Selecting a preset updates the reference. Importing your own clip takes over the preview. Reference footage is optional, stays local and is not bundled in this repository or selected for export automatically.
 
-The editor has **Play/Pause**, a timeline, **Mute/Unmute** and a preview volume slider below the canvas. Changing **Time** or dragging the timeline automatically refreshes the paused picture; rapid changes are combined and stale frames are discarded. Layout changes update immediately. Play remains explicit so editing does not unexpectedly start audio. Preview volume starts at 50% for the current app session and does not change Windows system volume, saved presets or exported audio. Clips without audio still play; if the audio device is unavailable, the preview explains the fallback.
+The editor has **Play/Pause**, a timeline, **Mute/Unmute** and a preview volume slider below the canvas. Changing **Time** or dragging the timeline automatically refreshes the paused picture; rapid requests are combined without waiting for dragging to stop, and results from cancelled or replaced sources are discarded. Layout changes update immediately. Play remains explicit so editing does not unexpectedly start audio. Preview volume starts at 50% for the current app session and does not change Windows system volume, saved presets or exported audio. Clips without audio still play; if the audio device is unavailable, the preview explains the fallback.
+
+On **Home**, choose **Check for updates** to check official GitHub releases, including previews. **Download and restart** verifies the ZIP and its file manifest, backs up replaced program files, and waits for a safe app exit before installation. Presets, projects, recovery, videos, accounts, settings and managed video tools stay in place. Busy editing or publishing postpones installation; nothing is forced closed. This is an explicit check, with no background update downloads.
 
 ## Timeline and projects
 
-The thumbnail timeline shows the whole source. Drag the turquoise start/end handles to choose the export range; the shaded portions are excluded. Click elsewhere to seek. Start/End numbers stay synchronized (End 0 means the full recording). With the timeline focused, Left/Right seeks by 0.1 seconds; Shift adjusts Start and Ctrl adjusts End. Before splitting, playback covers the whole source. Gold/grey bars mark kept/unkept highlight ranges when the editor and Highlights use the same recording. References can be previewed but cannot be trimmed or exported as a clip.
+The thumbnail timeline shows the whole source. Drag the turquoise start/end handles to choose the export range; the shaded portions are excluded. Click elsewhere to seek. Start/End numbers and the playhead stay synchronized (End 0 means the full recording). Dragging either trim handle refreshes the picture at that boundary while you drag; the final picture settles on your selected cut. The filmstrip keeps source-time positions so trimming does not stretch or misalign its thumbnails. With the timeline focused, Left/Right seeks by 0.1 seconds; Shift adjusts Start and Ctrl adjusts End. Before splitting, playback covers the whole source. Gold/grey bars mark kept/unkept highlight ranges when the editor and Highlights use the same recording. References can be previewed but cannot be trimmed or exported as a clip.
 
 To remove unwanted footage, place the playhead at the first cut and click **Split**, then split at the other end. Click inside the unwanted section and choose **Delete section**. Removed sections stay shaded red on the source timeline with an X; select one and choose **Restore section** to bring it back. **Undo cut**, **Redo cut** and **Reset cuts** are available. With the timeline focused, S splits, Delete toggles removal, and Ctrl+Z/Y undo/redo cuts; layout undo remains separate. You can make up to 200 sections, with at least 0.1 seconds between cuts.
 
