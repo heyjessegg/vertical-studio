@@ -714,7 +714,7 @@ partial class Studio {
 partial class Studio {
  // Only these bundled files may be replaced. User data is never enumerated.
  public static class Updates {
-  public const string Version="0.1.0-preview.4",Repository="https://github.com/heyjessegg/vertical-studio",ArchiveName="Vertical-Studio-Windows-x64.zip";
+  public const string Version="0.1.0-preview.5",Repository="https://github.com/heyjessegg/vertical-studio",ArchiveName="Vertical-Studio-Windows-x64.zip";
   public static readonly string[] Files={"VerticalStudio.exe","VerticalStudio.ico","Share Clips.html","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll","WebView2Loader.dll","WebView2-LICENSE.txt","WebView2-NOTICE.txt","Instructions/Studio.cs","Instructions/Layouts.cs","Instructions/Publish.cs","Instructions/TikTokStudio.cs","Instructions/Quick Start.txt","Instructions/Auto Export Guide.txt","Instructions/Publishing.txt","Demo/Original demo.mp4","Read me first.md","LICENSE.txt","Build manifest.json"};
   public class Asset {public string name {get;set;} public string browser_download_url {get;set;} public string digest {get;set;} public long size {get;set;}}
   public class Release {public string tag_name {get;set;} public string body {get;set;} public bool draft {get;set;} public bool prerelease {get;set;} public Asset[] assets {get;set;}}

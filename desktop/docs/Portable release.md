@@ -5,7 +5,9 @@ social API publishing still needs separate developer-account setup. Clean-PC and
 high-DPI acceptance are not yet complete. Download only from the official
 [GitHub releases](https://github.com/heyjessegg/vertical-studio/releases).
 
-Preview 4 adds Home > Check for updates and live trim-boundary preview while dragging. It includes the Rocket League built-in change from preview 3, which replaces the old Rocket League built-in with **Rocket League w/ Boost**, including the lower-right boost-meter crop in default previews and exports. Older saved projects and custom presets retain their layouts. It also includes the simpler Home screen, visual preset library, unified editor, timeline zoom and frame stepping, edited/source playback choice, and export progress, cancellation and completion actions. See Instructions/Quick Start.txt for controls.
+Preview 5 adds Settings > Auto Export games: choose Valorant, Rocket League and assigned custom games, or uncheck all to stop automatic exports. Existing installations retain their previous behavior until the checklist is saved. Clips discovered while unchecked are ignored without later backfill.
+
+It includes verified in-app updates, live trim-boundary previews, Rocket League w/ Boost, the unified editor, visual presets, saved projects/recovery, timeline zoom and frame stepping, and export progress/cancellation. Older saved projects and custom presets retain their layouts. See Instructions/Quick Start.txt for controls.
 
 Extract the whole ZIP into a writable folder, then open VerticalStudio.exe. Do not run it inside the ZIP or Program Files. Windows 10/11 x64 with .NET Framework 4.8 is required.
 
