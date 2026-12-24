@@ -108,7 +108,7 @@ partial class Studio:Form {
  }
  static void CommitRender(string source,string destination){if(autoRenderGuard==null)File.Move(source,destination);else autoRenderGuard.Commit(()=>File.Move(source,destination));}
 
- static string[] labels={"Valorant - Square","Rocket League - Tall (4x5)"};
+ static string[] labels={"Valorant - Square","Rocket League - Boost (4x5)"};
  static string FriendlyName(string input,int n){
  DateTime when=File.GetLastWriteTime(input),stamp;
  var match=System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(input),@"(?<!\d)(20\d{12})(?:\d{3})?(?!\d)");
@@ -387,7 +387,15 @@ partial class Studio:Form {
  if(layout!=null)Array.Clear(mask,1480*rows,1480*(5-rows));if(layout!=null&&last!=rows){int height=outputHeight>0?outputHeight:2*(int)Math.Round(layout[7]*layout[6]/(2.0*layout[5]));int top=layout[9]+height/2-(int)Math.Round(height*Math.Max(rows,1)/5.0);commands.WriteLine((frame/60.0).ToString("0.000000",CultureInfo.InvariantCulture)+" overlay@"+target+" y "+top+";");last=rows;}output.Write(mask,0,7400);if(++frame%30==0)progress((int)Math.Min(28,frame*28/(60*length)));
  }p.WaitForExit();if(frame==0||p.ExitCode!=0)throw new Exception("Feed scan failed. "+err.Result);
  }}
+ // New built-in Rocket League exports use the same layout as the visual editor.
  static string Render(string f,int n,int[] a,double start,double duration,string dest,bool still,bool gpu,Action<int> progress){
+ return n==1?RenderLayout(f,LayoutLibrary.FromLegacy(n,a),start,duration,dest,still,gpu,progress):RenderLegacy(f,n,a,start,duration,dest,still,gpu,progress);
+ }
+ // Projects retain their saved no-boost layout; selecting the current built-in opts into boost.
+ static string RenderSavedBuiltIn(string f,int n,int[] a,CanvasPreset layout,double start,double duration,string dest,bool still,bool gpu,Action<int> progress){
+ return n==1&&!layout.Elements.Any(e=>e.Name=="Rocket League boost meter")?RenderLegacy(f,n,a,start,duration,dest,still,gpu,progress):Render(f,n,a,start,duration,dest,still,gpu,progress);
+ }
+ static string RenderLegacy(string f,int n,int[] a,double start,double duration,string dest,bool still,bool gpu,Action<int> progress){
  bool val=n==0,auto=val&&a[10]>0;
  if(a[3]+a[5]>1920||a[4]+a[6]>1080)throw new Exception("Crop exceeds the 1920 x 1080 reference.");
 
@@ -611,7 +619,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  L("Drop clips here",20,12,160).ForeColor=Color.Aquamarine;B("Layout designer",180,6,134,OpenDesigner,true);B("Publish clips",324,6,150,()=>{EnsureTools();using(var window=new Publish(folder,VideoTool()))window.ShowDialog(this);},true);
  B("Open clips",20,47,110,()=>{using(var dialog=new OpenFileDialog(){Multiselect=true,Title="One clip previews. Two or more export in full automatically.",Filter="Video|*.mp4;*.mov;*.mkv;*.webm",InitialDirectory=FolderSettings.Load().Clips,RestoreDirectory=true})if(dialog.ShowDialog()==DialogResult.OK)ImportFiles(dialog.FileNames);},true);
  source=L("or drop a video anywhere",145,40,333);info=L("16:9 Medal footage",145,63,333);
- Put(choice,20,100,305,30);choice.DropDownStyle=ComboBoxStyle.DropDownList;choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
+ Put(choice,20,100,305,30);choice.DropDownStyle=ComboBoxStyle.DropDownList;choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League w/ Boost (222%)"});
  savePresetButton=B("Edit",335,96,65,OpenDesigner);resetPresetButton=B("Reload",405,96,68,()=>{if(SelectedCustom==null)LoadLayout();else RefreshPresetChoices(SelectedCustom.Id);GoStill();});
  L("GAMEPLAY   /   BACKGROUND",20,142,412).ForeColor=Color.Aquamarine;
  Field(0,20,174,260,100);Field(1,255,174,100);Field(2,20,207,80);

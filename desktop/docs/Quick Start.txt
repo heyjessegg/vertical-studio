@@ -112,3 +112,6 @@ TIMELINE AND EXPORT
 Choose Preview finished edit to play your trims and kept sections, or Preview whole source to compare. Seeking uses source time. < frame / frame > pause and step; variable-rate footage uses nominal frame timing. Zoom or mouse-wheel the timeline, pan with its bar, and choose Fit timeline to see everything again. These controls never change cuts or trims.
 More tools > Keyboard help lists shortcuts. Space plays/pauses and comma/period step when you are outside fields and buttons.
 Export video (MP4) shows the destination, approximate size, progress and Cancel export. When done, Play video, Open folder or Review & share. Review & share opens that video's local publishing draft; you still review and explicitly publish each destination.
+
+ROCKET LEAGUE BUILT-IN
+Rocket League w/ Boost replaces the old no-boost built-in. The lower-right boost meter is included in preview and default manual, batch and Auto Export output. Saved custom presets and per-game assignments are unchanged. Old saved no-boost projects keep their original output; select the current built-in to add boost.

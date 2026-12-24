@@ -409,3 +409,11 @@ Verification: final Windows build, complete offline suite and deployment preserv
 ## Portable preview 2 verification - 2026-12-24
 
 The portable refresh includes the runtime at 94f6bdf plus release documentation. Run package.ps1 with full build/offline tests, PackageGuards.ps1, and Portable.cs against a fresh extraction. Finishing.cs also ran against the shipped executable with isolated storage and synthetic footage; this verifies the newly added controls in the distribution. All checks passed and synthetic editor/completion images were inspected. Repackage after the documentation commit, require SourceRevision to match the clean release revision and rerun extracted/archive checks before publishing ZIP and checksum. The release upload verifies GitHub asset size/digest before changing the draft to a prerelease. Preserve preview 1. No runtime or installed-app change is required for this packaging-only refresh; leave the current worker running. Clean-VM and actual-DPI acceptance remain open.
+
+## Rocket League built-in promotion - 2026-12-24
+
+LayoutLibrary.FromLegacy(1) adds the existing Rocket League boost-meter crop; built-in key/index 1 is retained and relabelled throughout the legacy and modern libraries. Render routes new Rocket League built-ins through RenderLayout, matching the visual preset. The former renderer is RenderLegacy; RenderSavedBuiltIn retains it for old built-in Rocket League project snapshots without the named boost layer. Editor Export and RenderCuts use that snapshot-aware route. Saved custom presets and game rules need no migration or deletion.
+
+VisualRegression now places a synthetic magenta block in the source boost crop and verifies its position and boundary in 24/59.94-to-60 fps exports, plus an older saved no-boost snapshot. BuiltInLibrary checks three layers and preserved gameplay geometry. No personal footage is used.
+
+Verification: focused boost placement and old-project rendering tests plus the full Windows offline suite passed. Deployment/rollback fixtures passed; all 15 installed program files, four source snapshots and Quick Start were verified. All 17 audited local state files were preserved before restarting the installed background app. Synthetic output inspected; no owner recordings or real provider actions used. Public preview-2 download has not been rebuilt for this change.

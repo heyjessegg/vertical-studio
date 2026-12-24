@@ -47,7 +47,7 @@ partial class Studio {
  string previousId=SelectedCustom==null?null:SelectedCustom.Id;int previousIndex=choice.SelectedIndex;
  try{
  var savedPresets=LayoutLibrary.List();string id=preferredId??previousId;
- refreshingPresets=true;choice.Items.Clear();choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League - Tall (222%)"});
+ refreshingPresets=true;choice.Items.Clear();choice.Items.AddRange(new[]{"Valorant - Square (178%)","Rocket League w/ Boost (222%)"});
  foreach(var preset in savedPresets)choice.Items.Add(preset);
  var selected=savedPresets.FirstOrDefault(p=>p.Id==id);
  if(selected!=null)choice.SelectedItem=selected;else choice.SelectedIndex=previousIndex==0?0:1;
@@ -185,6 +185,7 @@ partial class Studio {
  p.Elements[0].Blur=Math.Min(50,values[1]);p.Elements[0].Darkness=values[2];
  var main=p.Elements[1];int scaledWidth=values[0]==222?2400:values[0]==178?1920:2*(int)Math.Round(5.4*values[0]);
  double scale=scaledWidth/1920.0;int height=Math.Min(1920,(int)Math.Round(1080*scale));main.Y=(1920-height)/2;main.Height=height;main.CropWidth=Math.Min(1920,(int)Math.Round(1080/scale));main.CropX=(1920-main.CropWidth)/2;main.CropHeight=Math.Min(1080,(int)Math.Round(height/scale));main.CropY=(1080-main.CropHeight)/2;
+ if(game==1)p.Elements.Add(CropPreset("Rocket League boost meter"));
  if(game==0){int heightHud=2*(int)Math.Round(values[7]*values[6]/(2.0*values[5]));p.Elements.Add(new LayoutElement{Name="Valorant kill feed",AutoFeed=values[10]>0,X=values[8]-values[7]/2,Y=values[9]-heightHud/2,Width=values[7],Height=heightHud,CropX=values[3],CropY=values[4],CropWidth=values[5],CropHeight=values[6]});}
  return p;
  }
@@ -340,7 +341,7 @@ partial class Studio {
  protected override void Dispose(bool disposing){if(disposing)foreach(var image in images.Values)image.Dispose();base.Dispose(disposing);}
  }
 
- class BuiltInLayout {public int Game;public override string ToString(){return Game==0?"Valorant - Square (178%) [built-in]":"Rocket League - Tall (222%) [built-in]";}}
+ class BuiltInLayout {public int Game;public override string ToString(){return Game==0?"Valorant - Square (178%) [built-in]":"Rocket League w/ Boost (222%) [built-in]";}}
  static int previewVolume=50;
  static bool previewMuted;
  class PreviewSoundControls:FlowLayoutPanel {
@@ -599,7 +600,7 @@ partial class Studio {
  if(modernUI&&!still){double kept=ClipCuts.Kept(sections,clipLength,start,end).Sum(r=>r.End-r.Start);exportDetails.Text="1080 x 1920 / 60 fps / "+kept.ToString("0.00")+" seconds / roughly "+(kept*18.256/8).ToString("0.0")+" MB (size varies)\n"+output;}
  progress.Value=0;message.Text=still?"Rendering an exact preview...":sections.Count>0?"Exporting kept sections into one 1080p60 video...":"Exporting 1080p60...";string source=PreviewSource;bool useGpu=gpu.Checked;
  var token=manualExportCancel==null?System.Threading.CancellationToken.None:manualExportCancel.Token;
- await Task.Run(()=>{Action<int> report=p=>BeginInvoke(new Action(()=>{progress.Value=Math.Max(0,Math.Min(100,p));if(modernUI&&!still)exportStatus.Text="Exporting video... "+p+"%";}));Action render=()=>{if(!still&&sections.Count>0)RenderCuts(source,sourceIdentity,sections,clipLength,start,end,copy,originalGame,originalGame<0?null:projectLegacy??Read(originalGame),output,useGpu,report);else if(originalGame>=0)Render(source,originalGame,projectLegacy??Read(originalGame),start,end-start,output,still,useGpu,report);else RenderLayout(source,copy,start,end-start,output,still,useGpu,report);};if(modernUI&&!still){using(var guard=new AutoRenderGuard(()=>token.IsCancellationRequested?"Export cancelled.":""))render();}else render();});
+ await Task.Run(()=>{Action<int> report=p=>BeginInvoke(new Action(()=>{progress.Value=Math.Max(0,Math.Min(100,p));if(modernUI&&!still)exportStatus.Text="Exporting video... "+p+"%";}));Action render=()=>{if(!still&&sections.Count>0)RenderCuts(source,sourceIdentity,sections,clipLength,start,end,copy,originalGame,originalGame<0?null:projectLegacy??Read(originalGame),output,useGpu,report);else if(originalGame>=0)RenderSavedBuiltIn(source,originalGame,projectLegacy??Read(originalGame),copy,start,end-start,output,still,useGpu,report);else RenderLayout(source,copy,start,end-start,output,still,useGpu,report);};if(modernUI&&!still){using(var guard=new AutoRenderGuard(()=>token.IsCancellationRequested?"Export cancelled.":""))render();}else render();});
  if(still){HideExactPreview();using(var image=Image.FromFile(output))exactPreview.Image=new Bitmap(image);exactPreview.Visible=true;exactPreview.BringToFront();message.Text="Exact export preview. Click the portrait, edit an element or press Play to return to editing.";}
  else{lastOutput=output;message.Text="Saved "+Path.GetFileName(output)+". Open exports to find it.";if(modernUI){exportStatus.Text="Video ready / "+(new FileInfo(output).Length/1000000.0).ToString("0.0")+" MB";foreach(var action in exportActions)action.Visible=true;}}
  }catch(Exception ex){message.Text=manualExportCancel!=null&&manualExportCancel.IsCancellationRequested?"Export cancelled. No unfinished video was saved.":ex.Message;if(modernUI&&!still)exportStatus.Text=message.Text;else MessageBox.Show(this,ex.Message,"Layout export");}finally{if(still&&output!=null&&File.Exists(output))File.Delete(output);busy=false;Enabled=true;if(modernUI&&!still){manualExportCancel.Dispose();manualExportCancel=null;SetManualExportBusy(false);exportCancel.Text="Back to editing";}}
@@ -943,7 +944,7 @@ partial class Studio {
   void ToggleFavourite(){var next=new List<string>(favourites);string key=CurrentPresetKey;if(builtIn<0&&SavedPresetId==null){message.Text="Save this preset before adding it to favourites.";return;}if(next.Contains(key))next.Remove(key);else next.Add(key);PresetFavourites.Save(next);favourites=next;RefreshCards();}
   void RefreshCards(){
    if(!modernUI||presetCards==null)return;if(presetAssignment!=null)presetAssignment.Text=AutoPresetSummary();if(renamePresetButton!=null)renamePresetButton.Enabled=builtIn<0;if(deletePresetButton!=null)deletePresetButton.Enabled=builtIn<0;presetCards.SuspendLayout();foreach(Control c in presetCards.Controls.Cast<Control>().ToArray())c.Dispose();string lastGame="";int count=0;Control currentCard=null;
-   foreach(object item in presets.Items.Cast<object>().OrderBy(value=>value is BuiltInLayout?(((BuiltInLayout)value).Game==0?"Valorant":"Rocket League"):((CanvasPreset)value).Game).ThenBy(value=>value is BuiltInLayout?0:1)){var builtin=item as BuiltInLayout;var p=builtin!=null?LayoutLibrary.FromLegacy(builtin.Game,Read(builtin.Game)):LayoutLibrary.Copy((CanvasPreset)item);if(builtin!=null)p.Name=builtin.Game==0?"Valorant / Square":"Rocket League / Tall";string key=builtin!=null?"builtin-"+builtin.Game:p.Id;bool star=favourites.Contains(key);int filter=presetFilter.SelectedIndex;
+   foreach(object item in presets.Items.Cast<object>().OrderBy(value=>value is BuiltInLayout?(((BuiltInLayout)value).Game==0?"Valorant":"Rocket League"):((CanvasPreset)value).Game).ThenBy(value=>value is BuiltInLayout?0:1)){var builtin=item as BuiltInLayout;var p=builtin!=null?LayoutLibrary.FromLegacy(builtin.Game,Read(builtin.Game)):LayoutLibrary.Copy((CanvasPreset)item);if(builtin!=null)p.Name=builtin.Game==0?"Valorant / Square":"Rocket League w/ Boost";string key=builtin!=null?"builtin-"+builtin.Game:p.Id;bool star=favourites.Contains(key);int filter=presetFilter.SelectedIndex;
     if((filter==1&&builtin==null)||(filter==2&&builtin!=null)||(filter==3&&!star)||(p.Name+" "+p.Game).IndexOf(presetSearch.Text,StringComparison.OrdinalIgnoreCase)<0)continue;
     if(lastGame!=p.Game){presetCards.Controls.Add(new Label{Text=p.Game,Width=276,Height=28,Margin=new Padding(0),ForeColor=Color.Silver,Padding=new Padding(3,6,0,0)});lastGame=p.Game;}
     var card=new PresetCard{Preset=p,Key=key,Current=key==CurrentPresetKey,Favourite=star,BuiltIn=builtin!=null,AccessibleName="Use preset: "+p.Name+" / "+p.Game};object choice=item;card.Click+=(o,e)=>{if(IsWorking)return;presets.SelectedItem=choice;ChoosePreset();};presetCards.Controls.Add(card);if(card.Current)currentCard=card;count++;
@@ -1191,7 +1192,7 @@ partial class Studio {
    try{
     double total=ranges.Sum(r=>r.End-r.Start),finished=0;var parts=new List<string>();var concat=new List<string>();
     foreach(var range in ranges){string part=Path.Combine(work,"part-"+parts.Count+".mp4");double offset=finished;Action<int> report=p=>progress((int)Math.Min(94,95*(offset+(range.End-range.Start)*p/100)/total));
-     bool hardware=ranges.Count==1&&gpu;if(game>=0)Render(source,game,settings,range.Start,range.End-range.Start,part,false,hardware,report);else RenderLayout(source,layout,range.Start,range.End-range.Start,part,false,hardware,report);
+     bool hardware=ranges.Count==1&&gpu;if(game>=0)RenderSavedBuiltIn(source,game,settings,layout,range.Start,range.End-range.Start,part,false,hardware,report);else RenderLayout(source,layout,range.Start,range.End-range.Start,part,false,hardware,report);
      parts.Add(part);concat.Add("file '"+Path.GetFileName(part)+"'");concat.Add("duration "+Probe(part,"-select_streams v:0 -show_entries stream=duration"));finished+=range.End-range.Start;
     }
     string joined=parts[0];if(parts.Count>1){string list=Path.Combine(work,"parts.txt");File.WriteAllLines(list,concat,new UTF8Encoding(false));joined=Path.Combine(work,"joined.mp4");

@@ -268,3 +268,9 @@ Final Windows build, complete offline suite and deployment preservation/rollback
 Refreshed the portable distribution with all current editor improvements: simpler Home, visual presets, unified editing, timeline zoom/frame stepping, edited/source playback, export progress/cancellation/completion actions and keyboard help. Updated the download link and portable guide; retain preview 1 and publish preview 2 as an unsigned prerelease with a matching ZIP checksum.
 
 Windows build/full offline suite, 19-file package inventory and hashes, four negative archive checks, fresh extracted setup and managed-tool discovery without Medal, three window sizes and trimmed portrait export passed. The extracted executable also passed timeline/export workflow tests, including cancellation/retry and the local review handoff. Synthetic screenshots inspected; no real uploads or private files included. Clean-PC/actual-DPI and public social onboarding remain separate work. Installed app and Auto Export are unchanged.
+
+## Rocket League boost built-in - 2026-12-24
+
+Replaced the no-boost Rocket League built-in with Rocket League w/ Boost. Default previews, manual/batch exports and Auto Export now include the existing lower-right boost-meter crop. Custom presets, assignments and older saved-project layouts remain intact. Added rendered boost placement and no-boost project compatibility regression checks.
+
+Verification: Windows build, focused rendered-placement/old-project checks, complete offline suite and deployment preservation/rollback fixtures passed. Synthetic output was inspected. All 15 installed program files and source/guide snapshots match the final build/checkout; all 17 audited local data files, including saved presets and game rules, retained their hashes before restarting Auto Export. No personal clips or live providers were used. The public preview-2 ZIP is unchanged by this source/install update.

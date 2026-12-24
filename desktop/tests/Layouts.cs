@@ -126,12 +126,12 @@ class LayoutTests {
  Action<int> select=game=>{Check((string)type.GetField("saved",inst).GetValue(form)==(string)type.GetMethod("Snapshot",inst).Invoke(form,null),"Built-in fixture unexpectedly has unsaved edits: "+type.GetMethod("Snapshot",inst).Invoke(form,null)+" saved: "+type.GetField("saved",inst).GetValue(form));choices.SelectedIndex=game;type.GetMethod("ChoosePreset",inst).Invoke(form,null);};
  Check(choices.Items[0].ToString().StartsWith("Valorant")&&choices.Items[1].ToString().StartsWith("Rocket League"),"Built-ins missing from designer library");
  select(0);Check(current().Game=="Valorant"&&current().Elements.Last().AutoFeed,"Valorant library copy lost automatic feed");string first=current().Id;
- select(1);Check(current().Game=="Rocket League"&&current().Elements.Count==2&&current().Elements[1].Height==1350,"Rocket League library copy changed geometry");
+ select(1);Check(current().Game=="Rocket League"&&current().Elements.Count==3&&current().Elements.Last().Name=="Rocket League boost meter"&&current().Elements[1].Height==1350,"Rocket League library copy changed geometry");
  select(0);Check(current().Id!=first,"Built-in selection reused a saved-copy identity");
  var name=(TextBox)type.GetField("presetName",inst).GetValue(form);name.Text="Library Valorant copy";Check((bool)type.GetMethod("SavePreset",inst).Invoke(form,new object[]{false}),"Cannot save built-in as an independent layout");
  Check(choices.Items[0].ToString().StartsWith("Valorant")&&choices.Items[1].ToString().StartsWith("Rocket League")&&choices.SelectedItem is Studio.CanvasPreset,"Saving removed built-ins or selected the wrong entry");
  Check(!Directory.Exists(Path.Combine(root,"Valorant"))&&!Directory.Exists(Path.Combine(root,"Rocket League")),"Designer save modified original preset files");
- select(1);Check(current().Elements.Count==2,"Saved edits contaminated built-in template");
+ select(1);Check(current().Elements.Count==3,"Saved edits contaminated built-in template");
  }catch(Exception ex){failure=ex;}finally{type.GetField("saved",inst).SetValue(form,type.GetMethod("Snapshot",inst).Invoke(form,null));form.Close();}};Application.Run(form);if(failure!=null)throw failure;
  }
  Console.WriteLine("Designer built-in library, switching, fresh copy IDs, independent save and original preservation passed.");

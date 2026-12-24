@@ -7,7 +7,7 @@ first-time video-tool download and optional social publishing have separate
 setup requirements. Read [the preview guide](desktop/docs/Portable%20release.md)
 before installing.
 
-Vertical Studio is a Windows desktop app for turning landscape gaming recordings into portrait videos and sharing selected highlights. One editor combines preset selection, visual layout editing, playback, trimming and export. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
+Vertical Studio is a Windows desktop app for turning landscape gaming recordings into portrait videos and sharing selected highlights. One editor combines preset selection, visual layout editing, playback, trimming and export. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action with its boost meter repositioned at the lower right. Both sit over a blurred version of the same footage, so the output fills a phone screen.
 
 Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto Export starts inside the app; TikTok Studio opens from publishing in the same application. The main window's **X** (or Alt+F4) and **Hide to tray** keep automatic exports running and retain your editing session. Double-click the tray icon or reopen the shortcut to restore the same window. To fully quit, right-click the tray icon and choose **Exit Vertical Studio**; it protects unsaved layouts and busy tools and finishes the current automatic export.
 
@@ -155,3 +155,5 @@ In Editor, choose **Preview finished edit** to play only the trimmed, kept secti
 Zoom from 1x to 64x, or use the mouse wheel over the timeline. The pan bar moves the visible range; **Fit timeline** restores the whole recording without changing trims or cuts. Section labels distinguish Keep and Removed; gold marks the selected section. **More tools > Keyboard help** lists shortcuts.
 
 A manual MP4 export shows its destination, duration, approximate size and progress. **Cancel export** stops that export and discards unfinished output; completed files remain safe. Afterward, **Play video**, **Open folder** and **Review & share** let you inspect the result. Review & share selects the new file in Publishing without uploading it. Size estimates are approximate, not a storage guarantee.
+
+The Rocket League built-in is now **Rocket League w/ Boost**. It replaces the old no-boost built-in in the preset library and is used for default manual, batch and Auto Export rendering. Existing custom presets and per-game assignments remain unchanged. Older saved projects retain their no-boost layout until you explicitly select the current built-in.
