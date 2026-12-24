@@ -81,6 +81,8 @@ Presets, copied images and assignments live in the ignored `Layouts` folder besi
 
 The workflow takes inspiration from StreamLadder's [custom layouts](https://www.streamladder.com/clip-editor/custom-layouts) and [named templates](https://guides.streamladder.com/en/articles/19-how-to-create-a-template), with an original local Windows implementation. Keyframes, captions and platform safe-zone guides remain future work.
 
+Unchanged built-in presets keep per-file game detection even after long editing sessions or restoring older projects. Differences in JSON field order/formatting do not count as edits. Actual layout changes and saved custom presets still apply the selected layout to every clip in a batch; unknown games are skipped only when using an unchanged built-in.
+
 ## Build and try it
 
 Use a writable checkout on Windows x64 with a desktop session, .NET Framework 4.8 and PowerShell. The current full developer suite uses Medal recorder tools for its fixtures; the installed app can use standard FFmpeg without Medal. Tool discovery checks complete app-local tools, managed `Tools/ffmpeg-9.1/bin`, then the newest complete recorder folder under `%LOCALAPPDATA%\Medal`. Missing tools point to Welcome / setup. Editing does not need WebView2 Runtime; TikTok Studio does. The first build downloads the pinned WebView2 SDK from NuGet and checks its SHA-256 digest.

@@ -90,6 +90,21 @@ partial class Studio {
  var rule=new List<GameRule>{new GameRule{Game=game}};
  return Directory.GetFiles(dir,"*",SearchOption.AllDirectories).Where(f=>new[]{".mp4",".mov",".mkv",".webm"}.Contains(Path.GetExtension(f).ToLowerInvariant())&&LayoutLibrary.Match(f,rule)!=null).OrderBy(f=>f,StringComparer.OrdinalIgnoreCase).FirstOrDefault();
  }
+ // Reflection member order can change after GC on .NET Framework. It is not editing state.
+ public static class SnapshotJson {
+  static object Ordered(object value){
+   var map=value as IDictionary<string,object>;
+   if(map!=null){var result=new SortedDictionary<string,object>(StringComparer.Ordinal);foreach(var pair in map)result[pair.Key]=Ordered(pair.Value);return result;}
+   var list=value as System.Collections.IList;
+   return list==null?value:list.Cast<object>().Select(Ordered).ToArray();
+  }
+  public static string Normalize(string json){var serializer=new JavaScriptSerializer{MaxJsonLength=2097152};return serializer.Serialize(Ordered(serializer.DeserializeObject(json)));}
+  public static string Encode(object value){return Normalize(new JavaScriptSerializer{MaxJsonLength=2097152}.Serialize(value));}
+  public static bool Equivalent(string left,string right){
+   if(left==right)return true;if(String.IsNullOrEmpty(left)||String.IsNullOrEmpty(right))return false;
+   try{return Normalize(left)==Normalize(right);}catch(ArgumentException){return false;}catch(InvalidOperationException){return false;}
+  }
+ }
  public class LayoutElement {
  public string Id=Guid.NewGuid().ToString("N"),Name="Gameplay",Kind="Video",Text="Your text",Asset="";
  public int X=0,Y=420,Width=1080,Height=1080,CropX=420,CropY=0,CropWidth=1080,CropHeight=1080;
@@ -457,10 +472,11 @@ partial class Studio {
  readonly Label message=new Label{Dock=DockStyle.Bottom,Height=44,ForeColor=Color.Aquamarine,Padding=new Padding(12,5,8,0)},fileLabel=new Label{AutoEllipsis=true};
  readonly ProgressBar progress=new ProgressBar{Dock=DockStyle.Bottom,Height=5};
  static readonly Color surface=Color.FromArgb(28,35,47);
- string Snapshot(){return new JavaScriptSerializer().Serialize(model);}
+ string Snapshot(){return SnapshotJson.Encode(model);}
+ bool MatchesSnapshot(string baseline){return SnapshotJson.Equivalent(Snapshot(),baseline);}
  LayoutElement Selected {get{return model.Elements.FirstOrDefault(e=>e.Id==selectedId);}}
  void Checkpoint(){undo.Add(Snapshot());if(undo.Count>60)undo.RemoveAt(0);redo.Clear();}
- void Changed(bool refreshList){HideExactPreview();canvas.Model=crop.Model=model;canvas.Selected=simpleUI&&!editingLayout?-1:model.Elements.FindIndex(e=>e.Id==selectedId);crop.Selected=model.Elements.FindIndex(e=>e.Id==selectedId);canvas.Invalidate();crop.Invalidate();if(refreshList)RefreshElements();Text="Vertical Studio / Editor"+(Snapshot()!=saved?" *":"");}
+ void Changed(bool refreshList){HideExactPreview();canvas.Model=crop.Model=model;canvas.Selected=simpleUI&&!editingLayout?-1:model.Elements.FindIndex(e=>e.Id==selectedId);crop.Selected=model.Elements.FindIndex(e=>e.Id==selectedId);canvas.Invalidate();crop.Invalidate();if(refreshList)RefreshElements();Text="Vertical Studio / Editor"+(!MatchesSnapshot(saved)?" *":"");}
  void HideExactPreview(){exactPreview.Visible=false;if(exactPreview.Image!=null){exactPreview.Image.Dispose();exactPreview.Image=null;}}
  void Edit(Action change,bool list=false){if(loading||Selected==null)return;Checkpoint();change();Changed(list);}
  Button ButtonAt(Control host,string text,int x,int y,int w,Action click){var button=new Button{Text=text,Left=x,Top=y,Width=w,Height=32,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(45,58,74),ForeColor=Color.WhiteSmoke};button.FlatAppearance.BorderSize=0;button.Click+=(o,e)=>{try{click();}catch(Exception ex){message.Text=ex.Message;MessageBox.Show(this,ex.Message,"Layout designer");}};host.Controls.Add(button);return button;}
@@ -494,7 +510,7 @@ partial class Studio {
  else{elementName.Text="Select an element";words.Text="";}
  loading=false;if(modernUI)ArrangeInspector();
  }
- bool LeaveLayout(){if(Snapshot()==saved)return true;if(projectPath!=""&&Snapshot()==projectPresetSnapshot)return true;var answer=MessageBox.Show(this,"Save changes to this preset before continuing?","Unsaved layout",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);return answer==DialogResult.No||(answer==DialogResult.Yes&&SavePreset(false));}
+ bool LeaveLayout(){if(MatchesSnapshot(saved))return true;if(projectPath!=""&&MatchesSnapshot(projectPresetSnapshot))return true;var answer=MessageBox.Show(this,"Save changes to this preset before continuing?","Unsaved layout",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);return answer==DialogResult.No||(answer==DialogResult.Yes&&SavePreset(false));}
  string AskName(string title,string value){using(var dialog=new Form{Text=title,ClientSize=new Size(420,125),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){var text=new TextBox{Text=value,Left=16,Top=18,Width=385,MaxLength=60};dialog.Controls.Add(text);var ok=ButtonAt(dialog,"Save",208,72,92,()=>dialog.DialogResult=DialogResult.OK);var cancel=ButtonAt(dialog,"Cancel",310,72,92,()=>dialog.DialogResult=DialogResult.Cancel);dialog.AcceptButton=ok;dialog.CancelButton=cancel;dialog.Shown+=(o,e)=>text.SelectAll();return dialog.ShowDialog(this)==DialogResult.OK?text.Text.Trim():null;}}
  bool SavePreset(bool copy){
  var value=LayoutLibrary.Copy(model);if(copy){string name=AskName("Save a new preset",model.Name+" copy");if(name==null)return false;value.Id=Guid.NewGuid().ToString("N");value.Name=name;}
@@ -552,7 +568,7 @@ partial class Studio {
  async Task ExportBatch(string[] paths){
  if(busy)return;PausePlayback();HideExactPreview();
  // Unedited built-ins keep per-file game detection. Edited or saved layouts apply one snapshot to the batch.
- bool detectGames=builtIn>=0&&Snapshot()==saved,useGpu=gpu.Checked;var copy=LayoutLibrary.Copy(model);copy.Validate();string destination=FolderSettings.Load().Exports;
+ bool detectGames=builtIn>=0&&MatchesSnapshot(saved),useGpu=gpu.Checked;var copy=LayoutLibrary.Copy(model);copy.Validate();string destination=FolderSettings.Load().Exports;
  busy=true;batchStopping=false;toolbar.Enabled=footer.Enabled=workspace.Enabled=false;AllowDrop=false;batchPanel.Visible=true;batchPanel.BringToFront();batchJobs.Items.Clear();batchStop.Text="Stop after current clip";
  foreach(string path in paths)batchJobs.Items.Add("Waiting / "+Path.GetFileName(path));int completed=0,failed=0,index=0;
  try{for(;index<paths.Length&&!batchStopping;index++){
@@ -578,7 +594,7 @@ partial class Studio {
  PausePlayback();string output=null;busy=true;Enabled=false;try{
  if(clip!=""&&sourceIdentity!="")ProjectStore.CheckSource(clip,sourceIdentity);
  var sections=ClipCuts.Copy(cutSections);var copy=LayoutLibrary.Copy(model);copy.Validate();double start=still?Math.Min((double)seek.Value,Math.Max(0,clipLength-.05)):(double)trimIn.Value,end=still?clipLength:trimOut.Value==0?clipLength:(double)trimOut.Value;if(start>=end||end>clipLength)throw new IOException("Choose In and Out times inside this recording.");
- int originalGame=builtIn>=0&&Snapshot()==saved?builtIn:-1;
+ int originalGame=builtIn>=0&&MatchesSnapshot(saved)?builtIn:-1;
  output=still?Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".png"):originalGame>=0?OutputName(FolderSettings.Load().Exports,clip,originalGame):LayoutLibrary.Output(FolderSettings.Load().Exports,clip,copy,copy.Game);
  progress.Value=0;message.Text=still?"Rendering an exact preview...":sections.Count>0?"Exporting kept sections into one 1080p60 video...":"Exporting 1080p60...";string source=PreviewSource;bool useGpu=gpu.Checked;
  await Task.Run(()=>{Action<int> report=p=>BeginInvoke(new Action(()=>progress.Value=p));if(!still&&sections.Count>0)RenderCuts(source,sourceIdentity,sections,clipLength,start,end,copy,originalGame,originalGame<0?null:projectLegacy??Read(originalGame),output,useGpu,report);else if(originalGame>=0)Render(source,originalGame,projectLegacy??Read(originalGame),start,end-start,output,still,useGpu,report);else RenderLayout(source,copy,start,end-start,output,still,useGpu,report);});
@@ -631,7 +647,7 @@ partial class Studio {
  toolbar=new Panel{Dock=DockStyle.Top,Height=96};Controls.Add(toolbar);
  ButtonAt(toolbar,"Open clips",12,10,110,OpenClip);ButtonAt(toolbar,"Undo",132,10,72,()=>Undo(false));ButtonAt(toolbar,"Redo",212,10,72,()=>Undo(true));ButtonAt(toolbar,"Preview export",296,10,146,()=>Export(true));var export=ButtonAt(toolbar,"Export MP4",452,10,140,()=>Export(false));export.BackColor=Color.FromArgb(65,195,170);export.ForeColor=Color.Black;
  ButtonAt(toolbar,"Open exports",602,10,136,()=>{string folder=FolderSettings.Load().Exports;Directory.CreateDirectory(folder);Process.Start("explorer.exe",lastOutput!=""&&File.Exists(lastOutput)?"/select,"+Q(lastOutput):Q(folder));});ButtonAt(toolbar,"Auto Export games",748,10,190,()=>ConfigureApp(AssignGames));
- ButtonAt(toolbar,"Create highlight reel",946,10,194,()=>ConfigureApp(()=>{using(var reel=new HighlightWindow(model.Game=="Valorant"&&(builtIn<0||Snapshot()!=saved)?LayoutLibrary.Copy(model):null))reel.ShowDialog(this);}));
+ ButtonAt(toolbar,"Create highlight reel",946,10,194,()=>ConfigureApp(()=>{using(var reel=new HighlightWindow(model.Game=="Valorant"&&(builtIn<0||!MatchesSnapshot(saved))?LayoutLibrary.Copy(model):null))reel.ShowDialog(this);}));
  ButtonAt(toolbar,"Publish clips",12,52,138,()=>{if(modernUI){Navigate("Publishing");return;}PausePlayback();EnsureTools();using(var window=new Publish(FolderSettings.Load().Exports,VideoTool()))window.ShowDialog(this);});
  ButtonAt(toolbar,"Settings",160,52,110,()=>ConfigureApp(()=>{if(EditFolders(this))message.Text="Settings saved.";}));
  ButtonAt(toolbar,"Auto Export activity",280,52,190,()=>{PausePlayback();using(var window=new ActivityWindow(FolderSettings.Load().StateFolder()))window.ShowDialog(this);});
@@ -938,11 +954,11 @@ partial class Studio {
     if(publishSection!=null&&publishSection.IsDisposed)publishSection=null;if(highlightSection!=null&&highlightSection.IsDisposed)highlightSection=null;
     if(target=="Publishing"&&publishSection!=null&&!String.Equals(publishSection.LibraryFolder,FolderSettings.Load().Exports,StringComparison.OrdinalIgnoreCase)){publishSection.Close();if(!publishSection.IsDisposed)return;publishSection=null;}
     if(target=="Publishing"&&publishSection==null){EnsureTools();publishSection=new Publish(FolderSettings.Load().Exports,VideoTool());Embed(publishSection);}
-    if(target=="Highlights"&&highlightSection==null){highlightSection=new HighlightWindow(model.Game=="Valorant"&&(builtIn<0||Snapshot()!=saved)?LayoutLibrary.Copy(model):null);Embed(highlightSection);}
+    if(target=="Highlights"&&highlightSection==null){highlightSection=new HighlightWindow(model.Game=="Valorant"&&(builtIn<0||!MatchesSnapshot(saved))?LayoutLibrary.Copy(model):null);Embed(highlightSection);}
     if(target=="Highlights"&&section!="Highlights"&&currentApp!=null)await currentApp.SuspendForHighlights();
     if(section=="Highlights"&&target!="Highlights"&&currentApp!=null)currentApp.ResumeAfterHighlights();
     section=target;bool editor=target=="Editor";toolbar.Visible=footer.Visible=workspace.Visible=editor;batchPanel.Visible=false;sectionHost.Visible=!editor;if(!editor){sectionHost.BringToFront();foreach(Control c in sectionHost.Controls)c.Hide();if(target=="Publishing")publishSection.Show();else if(target=="Highlights")highlightSection.Show();else{if(clipsSection==null)BuildClips();clipsSection.Show();RefreshClips();}}else workspace.BringToFront();
-    foreach(var entry in navigation)entry.Value.BackColor=entry.Key==target?Color.FromArgb(39,91,85):Color.FromArgb(45,58,74);Text="Vertical Studio / "+target+(Snapshot()!=saved?" *":"");ArrangeModern();
+    foreach(var entry in navigation)entry.Value.BackColor=entry.Key==target?Color.FromArgb(39,91,85):Color.FromArgb(45,58,74);Text="Vertical Studio / "+target+(!MatchesSnapshot(saved)?" *":"");ArrangeModern();
    }catch(Exception ex){message.Text=ex.Message;}finally{sectionChanging=false;sidebar.Enabled=true;shell.Enabled=true;}
   }
   void Embed(Form form){form.TopLevel=false;form.FormBorderStyle=FormBorderStyle.None;form.MinimumSize=Size.Empty;form.StartPosition=FormStartPosition.Manual;form.Location=Point.Empty;sectionHost.Controls.Add(form);}
@@ -993,7 +1009,7 @@ partial class Studio {
    if(!Path.IsPathRooted(source)||source.StartsWith(@"\\")||identity==""||duration<=0||start>duration||end>duration||(end==0?duration:end)-start<.1-0.000001)throw new IOException("Keep project trims inside a local recording (at least 0.1 seconds).");
   }
   public static void CheckLegacy(int game,int[] values){if(values==null||values.Length!=11||values.Any(v=>v<0||v>10000)||values[0]<100||values[0]>400||values[1]>50||values[2]>90||values[10]>1)throw new IOException("Invalid built-in preset settings.");LayoutLibrary.FromLegacy(game,values).Validate();}
-  public static string Encode(EditProject project){project.Validate();return new JavaScriptSerializer{MaxJsonLength=2097152}.Serialize(project);}
+  public static string Encode(EditProject project){project.Validate();return SnapshotJson.Encode(project);}
   public static EditProject Load(string path){if(!File.Exists(path)||new FileInfo(path).Length>2097152)throw new IOException("Project is missing or too large.");var value=new JavaScriptSerializer{MaxJsonLength=2097152}.Deserialize<EditProject>(File.ReadAllText(path));if(value==null)throw new IOException("Project is empty.");value.Validate();return value;}
   public static EditProject Recover(){try{return Load(Recovery);}catch{if(File.Exists(Recovery+".bak"))return Load(Recovery+".bak");throw;}}
   public static void Save(string path,EditProject project){
@@ -1052,7 +1068,7 @@ partial class Studio {
   bool PreserveProjectOnExit(){if(!modernUI)return LeaveLayout();if(recoveryPending)return LeaveProject();if(!SaveRecovery())return LeaveProject();if(highlightSection!=null)highlightSection.ProjectStored();return true;}
   void ProjectMenu(){if(IsWorking)return;StopPreview();var menu=new ContextMenuStrip();menu.Items.Add("Save project (Ctrl+S)",null,(o,e)=>SaveProject(false));menu.Items.Add("Save project as...",null,(o,e)=>SaveProject(true));menu.Items.Add("Open project...",null,(o,e)=>OpenProject(false));if(recoveryPending)menu.Items.Add("Continue recovered session",null,(o,e)=>OpenProject(true));menu.Items.Add("Start new project",null,(o,e)=>NewProject());menu.Closed+=(o,e)=>menu.Dispose();menu.Show(projectButton,new Point(0,projectButton.Height));}
   bool SaveProject(bool copy){if(IsWorking)return false;try{string path=projectPath;if(copy||path==""){Directory.CreateDirectory(ProjectStore.Root);using(var dialog=new SaveFileDialog{Filter="Vertical Studio project|*.vstudio.json",DefaultExt="vstudio.json",AddExtension=true,InitialDirectory=ProjectStore.Root,FileName=path==""?"My project.vstudio.json":Path.GetFileName(path)}){if(dialog.ShowDialog(this)!=DialogResult.OK)return false;path=dialog.FileName;}}if(String.Equals(Path.GetFullPath(path),Path.GetFullPath(ProjectStore.Recovery),StringComparison.OrdinalIgnoreCase))throw new IOException("Choose another name; Recovery is reserved for automatic saves.");var project=CaptureProject();project.ProjectFile=path;ProjectStore.Save(path,project);projectPath=path;projectSaved=ProjectStore.Encode(project);projectPresetSnapshot=Snapshot();recoveryPending=false;projectButton.Text="Project";SaveRecovery();message.Text="Project saved: "+Path.GetFileName(path)+". Original recordings stay in place.";return true;}catch(Exception ex){MessageBox.Show(this,ex.Message,"Cannot save project");return false;}}
-  bool LeaveProject(){if(!projectReady)return true;try{if(CaptureProject().Source==""&&Snapshot()==saved&&(highlightSection==null||highlightSection.CaptureProject()==null))return true;if(ProjectStore.Encode(CaptureProject())==projectSaved)return true;}catch{}var result=MessageBox.Show(this,"Save this editing session as a project before replacing it?","Current project",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);return result==DialogResult.No||result==DialogResult.Yes&&SaveProject(false);}
+  bool LeaveProject(){if(!projectReady)return true;try{if(CaptureProject().Source==""&&MatchesSnapshot(saved)&&(highlightSection==null||highlightSection.CaptureProject()==null))return true;if(ProjectStore.Encode(CaptureProject())==projectSaved)return true;}catch{}var result=MessageBox.Show(this,"Save this editing session as a project before replacing it?","Current project",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);return result==DialogResult.No||result==DialogResult.Yes&&SaveProject(false);}
   async void OpenProject(bool recovery){if(IsWorking)return;StopPreview();try{EditProject project;string path="";if(recovery){project=ProjectStore.Recover();path=project.ProjectFile;}else{using(var picker=new OpenFileDialog{Filter="Vertical Studio projects|*.vstudio.json",InitialDirectory=ProjectStore.Root}){if(picker.ShowDialog(this)!=DialogResult.OK)return;path=picker.FileName;}project=ProjectStore.Load(path);}if(!LeaveProject())return;
     if(project.Source!="")project.Source=RelinkSource(project.Source,project.Identity);
     if(project.Highlights!=null)project.Highlights.Source=RelinkSource(project.Highlights.Source,project.Highlights.Identity);
