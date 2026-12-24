@@ -13,6 +13,9 @@ partial class Studio:Form {
 
  class FolderSettings {
  public string Clips=@"C:\Medal\Clips",Exports=Path.Combine(home,"Exports");
+ public string[] AutoExportGames=null;
+ public bool ExportsGame(string game){return AutoExportGames==null||AutoExportGames.Any(name=>LayoutLibrary.Key(name)==LayoutLibrary.Key(game));}
+ public void CheckAutoGames(){if(AutoExportGames==null)return;if(AutoExportGames.Length>64)throw new IOException("Choose at most 64 Auto Export games.");foreach(string game in AutoExportGames)LayoutLibrary.CheckGame(game);if(AutoExportGames.Select(LayoutLibrary.Key).Distinct().Count()!=AutoExportGames.Length)throw new IOException("Each Auto Export game can only be selected once.");}
  public string GameProcesses="VALORANT-Win64-Shipping.exe; VALORANT.exe; RocketLeague.exe";
  public static string FilePath {get{return Path.Combine(home,"Folders.json");}}
  public static string Absolute(string path){
@@ -26,11 +29,11 @@ partial class Studio:Form {
  public static FolderSettings Load(){
  if(!File.Exists(FilePath))return new FolderSettings();
  try{var value=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<FolderSettings>(File.ReadAllText(FilePath));
- if(value==null)throw new Exception("Empty settings.");value.Clips=Absolute(value.Clips);value.Exports=Absolute(value.Exports);CheckSeparate(value.Clips,value.Exports);ParseGameProcesses(value.GameProcesses);return value;
+ if(value==null)throw new Exception("Empty settings.");value.Clips=Absolute(value.Clips);value.Exports=Absolute(value.Exports);CheckSeparate(value.Clips,value.Exports);ParseGameProcesses(value.GameProcesses);value.CheckAutoGames();return value;
  }catch(Exception ex){throw new IOException("Cannot read folder settings. Open Settings to choose your folders again. "+ex.Message);}
  }
  public void Validate(){
- Clips=Absolute(Clips);Exports=Absolute(Exports);CheckSeparate(Clips,Exports);ParseGameProcesses(GameProcesses);
+ Clips=Absolute(Clips);Exports=Absolute(Exports);CheckSeparate(Clips,Exports);ParseGameProcesses(GameProcesses);CheckAutoGames();
  if(!Directory.Exists(Clips))throw new IOException("Clips folder unavailable. Connect the drive or choose an existing recordings folder.");
  try{Directory.GetFiles(Clips);Directory.GetDirectories(Clips);}catch(Exception ex){throw new IOException("Cannot read the clips folder. Check its permissions. "+ex.Message);}
  try{Directory.CreateDirectory(Exports);string probe=Path.Combine(Exports,Guid.NewGuid()+".tmp");using(File.Create(probe)){}File.Delete(probe);}
@@ -67,7 +70,7 @@ partial class Studio:Form {
  try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
  if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
  FolderSettings settings;try{settings=FolderSettings.Load();}catch{settings=new FolderSettings();}
- using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,405),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)}){
+ using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,605),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)}){
  var clips=new TextBox(){Text=settings.Clips,Left=18,Top=46,Width=480};
  var exports=new TextBox(){Text=settings.Exports,Left=18,Top=116,Width=480};
  dialog.Controls.Add(new Label(){Text="Clips folder",Left=18,Top=18,Width=400});
@@ -78,9 +81,13 @@ partial class Studio:Form {
  dialog.Controls.Add(new Label{Text="Auto Export waits for these games to close (.exe names separated by ;)",Left=18,Top=221,Width=580,Height=24});
  var games=new TextBox{Text=settings.GameProcesses,Left=18,Top=249,Width=580,Height=48,Multiline=true,ScrollBars=ScrollBars.Vertical,AccessibleName="Game executable names"};dialog.Controls.Add(games);
  dialog.Controls.Add(new Label{Text="Use the game names from Task Manager > Details. Minimized games still count. Add other games here; avoid launchers such as Steam or Riot Client.",Left=18,Top=306,Width=580,Height=44});
- var save=new Button(){Text="Save",Left=402,Top=360,Width=94};
- var cancel=new Button(){Text="Cancel",Left=506,Top=360,Width=94,DialogResult=DialogResult.Cancel};
- save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
+ dialog.Controls.Add(new Label{Text="Auto Export games - only checked games export automatically",Left=18,Top=356,Width=580,Height=24});
+ var exportGames=new CheckedListBox{Left=18,Top=384,Width=580,Height=108,CheckOnClick=true,AccessibleName="Auto Export games"};
+ var knownGames=new[]{"Valorant","Rocket League"}.Concat(LayoutLibrary.Rules().Select(r=>r.Game)).Concat(settings.AutoExportGames??new string[0]).GroupBy(LayoutLibrary.Key).Select(g=>g.First()).ToArray();foreach(string game in knownGames)exportGames.Items.Add(game,settings.ExportsGame(game));dialog.Controls.Add(exportGames);
+ dialog.Controls.Add(new Label{Text="Unchecked games are ignored, including clips already waiting. Check none to stop all automatic exports. Custom games need a preset assignment in Manage presets.",Left=18,Top=500,Width=580,Height=55});
+ var save=new Button(){Text="Save",Left=402,Top=560,Width=94};
+ var cancel=new Button(){Text="Cancel",Left=506,Top=560,Width=94,DialogResult=DialogResult.Cancel};
+ save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.AutoExportGames=exportGames.CheckedItems.Cast<string>().ToArray();settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
  dialog.Controls.Add(save);dialog.Controls.Add(cancel);dialog.AcceptButton=save;dialog.CancelButton=cancel;
  return dialog.ShowDialog(owner)==DialogResult.OK;
  }
@@ -174,6 +181,8 @@ partial class Studio:Form {
  class AutoQueue {
  readonly string sourceDir,destination,state,ledger;
  readonly System.Collections.Generic.List<GameRule> customRules;
+ readonly FolderSettings autoSettings;
+ bool ExportsClip(string path){var rule=LayoutLibrary.Match(path,customRules);int game=GameLayout(path);return autoSettings.ExportsGame(rule!=null?rule.Game:game==0?"Valorant":game==1?"Rocket League":"");}
  readonly System.Collections.Generic.HashSet<string> done=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
  class Pending{public DateTime ready;public int attempts;public string retryError="";}
  readonly System.Collections.Generic.Dictionary<string,Pending> pending=new System.Collections.Generic.Dictionary<string,Pending>(StringComparer.OrdinalIgnoreCase);
@@ -192,7 +201,7 @@ partial class Studio:Form {
  string activityError="";
  public AutoQueue(string src,string dir,string store){
  sourceDir=src;destination=dir;state=store;
- customRules=LayoutLibrary.Rules();
+ customRules=LayoutLibrary.Rules();autoSettings=FolderSettings.Load();
  Directory.CreateDirectory(state);ledger=Path.Combine(state,"Processed.txt");
  if(File.Exists(ledger))foreach(string k in File.ReadLines(ledger))done.Add(k);
  try{activity=ActivitySnapshot.Load(state);}catch(Exception ex){activity=new ActivitySnapshot();Log("Cannot load activity history: "+ex.Message);}
@@ -247,9 +256,11 @@ partial class Studio:Form {
  foreach(var f in clips){
  string k=Key(f);seen.Add(k);
  if(done.Contains(k)||f.Length==0)continue;
+ if(!ExportsClip(f.FullName)){Mark(k);pending.Remove(k);activity.Items.RemoveAll(x=>x.Key==k&&x.Status!="Completed");continue;}
  if(!pending.ContainsKey(k)){pending[k]=new Pending{ready=DateTime.UtcNow.AddSeconds(8)};Track(k,f.FullName,"Waiting",0,"","Waiting for the recording to finish.",default(DateTime),0);}
  }
  foreach(string stale in pending.Keys.Where(k=>!seen.Contains(k)).ToArray()){pending.Remove(stale);activity.Items.RemoveAll(x=>x.Key==stale);}
+ if(autoSettings.AutoExportGames!=null&&autoSettings.AutoExportGames.Length==0){SaveActivity("No games selected for Auto Export",true);report("No games selected for Auto Export","");return;}
  SaveActivity(paused?"Paused":"Watching for new clips",true);
  string waiting=GameWait();if(waiting.Length>0){WaitForGames(clips,waiting);return;}
  foreach(var f in clips){

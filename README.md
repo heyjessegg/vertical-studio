@@ -13,6 +13,8 @@ Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto E
 
 **Saving a clip can trigger a local export. It never triggers a social post.** The creator chooses a clip, destination and caption before sharing. No account is needed to edit or export.
 
+**Choose games in Settings → Auto Export games.** Only checked games export automatically. The list includes Valorant, Rocket League and custom games with assigned presets. Uncheck every game to stop automatic exports. Existing installations keep their previous choices until this checklist is saved. Clips discovered while unchecked, including waiting clips, are ignored rather than exported later. Manual exports remain available.
+
 **Auto Export waits until your games are closed.** Valorant and Rocket League are recognized by default, including minimized games. Clips remain queued while any listed game is running, then export after a short cooldown. If you reopen a game during an automatic export, its unfinished render stops and restarts from the beginning later. Settings lets you add other games' executable names from Task Manager. Manual exports remain under your control.
 
 Open **Auto Export activity** in the editor or **Auto Export activity** in the tray menu to see waiting, exporting, completed and failed clips. The view refreshes automatically and shows progress, retry times, failure details and saved-file locations. It keeps up to 200 recent historical entries plus the current queue. History starts with this update, and opening the view does not start Auto Export.

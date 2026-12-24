@@ -22,6 +22,10 @@ try {
     if ($LASTEXITCODE) {throw 'Isolated update helper build failed'}
     & "$run\Updates.exe" $run "$PSScriptRoot\out" "$run\UpdateHelper.exe"
     if ($LASTEXITCODE) {throw 'Update safety checks failed'}
+    & $cc /nologo /main:GameSelectionQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\GameSelection.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\GameSelection.cs
+    if ($LASTEXITCODE) {throw 'Game selection fixture build failed'}
+    & "$run\GameSelection.exe" $run
+    if ($LASTEXITCODE) {throw 'Game selection checks failed'}
     & "$run\Settings.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run
     if ($LASTEXITCODE) {throw 'Settings checks failed'}
     & "$run\Activity.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run

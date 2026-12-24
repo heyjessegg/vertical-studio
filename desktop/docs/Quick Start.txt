@@ -127,3 +127,15 @@ Update Backups. Nothing downloads unless you request it.
 Drag either turquoise trim handle to move the playhead and preview the cut.
 Frames refresh while dragging and settle on the final boundary. The thumbnail
 strip stays aligned to the original recording; shaded areas are excluded.
+
+CHOOSE AUTO EXPORT GAMES
+Open Settings > Auto Export games. Check only the games you want to export
+automatically, then Save. Check none to stop all automatic exports. The app
+finishes any active automatic export before Settings opens, and restarts its
+watcher after you close Settings. The separate executable-name list controls
+which running games pause exports to protect game performance.
+
+Custom games appear after you assign a saved preset in Manage presets. After
+saving an explicit game selection, check newly assigned games here to enable
+them. Clips discovered while unchecked are ignored, including waiting clips,
+and will not backfill when you re-enable the game. Manual export still works.

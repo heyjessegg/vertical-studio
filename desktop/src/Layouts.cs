@@ -609,7 +609,7 @@ partial class Studio {
  PausePlayback();
  using(var dialog=new Form{Text="Auto Export / Game presets",ClientSize=new Size(650,430),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor}){
  var rules=LayoutLibrary.Rules();var list=new ListBox();Place(dialog,list,16,75,618,190);var game=new TextBox();Place(dialog,game,16,280,220);var choices=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};Place(dialog,choices,246,280,388);foreach(var preset in LayoutLibrary.List())choices.Items.Add(preset);if(choices.Items.Count>0)choices.SelectedIndex=0;
- LabelAt(dialog,"One preset per game. Existing built-in layouts stay active unless overridden.",16,12,620);LabelAt(dialog,currentApp==null?"Quit Auto Export before saving assignments, then restart it.":"Auto Export restarts automatically after you close this window.",16,38,620);
+ LabelAt(dialog,"One preset per game. Choose which games export in Settings.",16,12,620);LabelAt(dialog,currentApp==null?"Quit Auto Export before saving assignments, then restart it.":"Auto Export restarts automatically after you close this window.",16,38,620);
  Action refresh=()=>{list.Items.Clear();foreach(var rule in rules)list.Items.Add(rule.Game+"  /  "+LayoutLibrary.Load(rule.PresetId).Name);};refresh();
  ButtonAt(dialog,"Assign / replace",16,320,180,()=>{if(choices.SelectedItem==null)throw new IOException("Save a preset first.");string name=game.Text.Trim();LayoutLibrary.CheckGame(name);rules.RemoveAll(r=>LayoutLibrary.Key(r.Game)==LayoutLibrary.Key(name));rules.Add(new GameRule{Game=name,PresetId=((CanvasPreset)choices.SelectedItem).Id});refresh();});
  ButtonAt(dialog,"Remove selected",210,320,180,()=>{if(list.SelectedIndex>=0){rules.RemoveAt(list.SelectedIndex);refresh();}});
@@ -917,7 +917,7 @@ partial class Studio {
   }
   string CurrentPresetKey{get{return builtIn>=0?"builtin-"+builtIn:model.Id;}}
   string AutoPresetSummary(){
-   try{var rules=LayoutLibrary.Rules();var rule=rules.FirstOrDefault(r=>LayoutLibrary.Key(r.Game)==LayoutLibrary.Key(model.Game));
+   try{if(!FolderSettings.Load().ExportsGame(model.Game))return "Auto Export / "+model.Game+": off in Settings";var rules=LayoutLibrary.Rules();var rule=rules.FirstOrDefault(r=>LayoutLibrary.Key(r.Game)==LayoutLibrary.Key(model.Game));
     if(rule!=null)return "Auto Export / "+model.Game+": "+LayoutLibrary.Load(rule.PresetId).Name;
     if(LayoutLibrary.Key(model.Game)==LayoutLibrary.Key("Valorant")||LayoutLibrary.Key(model.Game)==LayoutLibrary.Key("Rocket League"))return "Auto Export / "+model.Game+": built-in preset";
     return "Auto Export / "+model.Game+": not assigned";

@@ -47,6 +47,7 @@ class SettingsQA {
  Check((string)find.Invoke(null,new object[]{local,medal})==complete,"Skip incomplete recorder");
  File.WriteAllText(Path.Combine(local,"ffprobe.exe"),"");
  Check((string)find.Invoke(null,new object[]{local,medal})==local,"Prefer complete local tools");
+ exports.SetValue(value,output);save.Invoke(value,null);
  var queue=studio.GetNestedType("AutoQueue",BindingFlags.NonPublic);
  string game=Path.Combine(source,"Valorant");Directory.CreateDirectory(game);File.WriteAllText(Path.Combine(game,"old.mp4"),"fixture");
  var first=Activator.CreateInstance(queue,new object[]{source,output,sourceState});queue.GetMethod("Seed").Invoke(first,null);
