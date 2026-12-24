@@ -254,3 +254,11 @@ Added Home with clip/highlight/project starting actions, current-session/recover
 Added isolated usability regression coverage and updated user guides, project memory and handoff. Tests use synthetic footage and mocked providers; no live publication is part of this update.
 
 Final Windows build, complete offline suite and deployment preservation/rollback fixtures passed. The focused release-assembly check also verified the named built-in copy dialog and scrolled preset-management access at minimum window size; synthetic Home/editor/management screenshots were inspected. All 15 installed program files and source/guide snapshots match the final checkout/build. All 14 audited local data files retained their hashes before one background app restarted with Watching for new clips. Actual high-DPI and clean-machine acceptance remain outstanding.
+
+## Timeline navigation and clearer exports - 2026-12-24
+
+Added timeline zoom/pan/fit, frame-step buttons, Keep/Removed labels and explicit finished-edit versus source playback. Added keyboard help and control tooltips. Manual video export now displays destination, duration, estimated size, progress and cancellation, followed by Play video, Open folder and Review & share for the exact completed file. Existing trims, cuts, presets, saved projects and explicit social review remain supported.
+
+Focused Windows release-assembly checks passed using synthetic footage, including cancellation/retry and the local publishing handoff.
+
+Final Windows build, complete offline suite and deployment preservation/rollback fixtures passed. Updated the legacy UI wait helper to observe busy state while Cancel remains available. Synthetic timeline and completion-panel screenshots were reviewed; the focused tests cover the final-frame margin, panel stacking and cancellation/retry. All 15 installed program files, four source snapshots and Quick Start match the final build/checkout. All 14 audited local data files retained their hashes before one installed background app restarted. No real provider transfers or personal media tests were performed. The public portable ZIP, clean-PC/high-DPI acceptance and public provider onboarding remain separate work.

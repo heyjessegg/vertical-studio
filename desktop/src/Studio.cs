@@ -95,7 +95,7 @@ partial class Studio:Form {
  static Func<string,bool> gameProcessRunning=name=>{var processes=Process.GetProcessesByName(name);try{return processes.Length>0;}finally{foreach(var process in processes)process.Dispose();}};
  static string RunningGameReason(){foreach(string name in ParseGameProcesses(FolderSettings.Load().GameProcesses))if(gameProcessRunning(name))return "Waiting for game to close: "+name+".exe";return "";}
  [ThreadStatic] static AutoRenderGuard autoRenderGuard;
- // Applies only to the watcher thread. Manual renders and previews never register here.
+ // Thread-scoped ownership: watcher game deferral or explicit manual-export cancellation. Unrelated previews never register here.
  class AutoRenderGuard:IDisposable {
  readonly object gate=new object();readonly Func<string> check;readonly System.Collections.Generic.List<Process> children=new System.Collections.Generic.List<Process>();readonly System.Threading.Timer timer;bool disposed;string reason="";
  public string Reason{get{lock(gate)return reason;}}

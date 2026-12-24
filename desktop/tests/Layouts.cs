@@ -136,7 +136,7 @@ class LayoutTests {
  }
  Console.WriteLine("Designer built-in library, switching, fresh copy IDs, independent save and original preservation passed.");
  }
- static async Task WaitDesigner(Form form){var watch=Stopwatch.StartNew();while(!form.Enabled){await Task.Delay(25);if(watch.Elapsed.TotalSeconds>60)throw new Exception("Designer reference timed out");}}
+ static async Task WaitDesigner(Form form){var watch=Stopwatch.StartNew();while(!form.Enabled||(bool)form.GetType().GetField("busy",inst).GetValue(form)){await Task.Delay(25);if(watch.Elapsed.TotalSeconds>60)throw new Exception("Designer reference timed out");}}
  static void DesignerReferences(){
  string samples=Path.Combine(root,"Source Clips");Directory.CreateDirectory(samples);string valorant=Path.Combine(samples,"Valorant.mp4"),rocket=Path.Combine(samples,"RocketLeague.mp4");File.Copy(input,valorant);
  Run(engine,"-nostdin -loglevel error -f lavfi -i color=blue:s=1920x1080:r=30 -t 1 -c:v libx264 -preset ultrafast "+Q(rocket));

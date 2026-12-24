@@ -107,3 +107,8 @@ SIMPLER HOME, EDITOR AND PRESETS
 The first foreground window opens Home. Open a clip, start a Valorant highlight review, or continue your current/recovered/saved project. Try the demo for a guided first export. Returning from the tray keeps your current screen and work.
 Save project keeps your editing session. Save preset keeps a reusable layout. Export video (MP4) creates the finished video. Hide presets gives the preview more room; Edit layout hides that library and shows element tools. More tools retains exact preview, undo/redo, exports folder, safe guides and quick settings.
 Preset cards are larger and label protected built-ins and your own presets. Save preset asks for a name when copying a built-in; Duplicate makes another named version. Manage presets reveals names, game, New, Rename, Delete, Favourite and Auto Export presets. Built-ins cannot be renamed or deleted. The assignment summary shows the preset used by Auto Export for the current game; choosing a card alone does not change it.
+
+TIMELINE AND EXPORT
+Choose Preview finished edit to play your trims and kept sections, or Preview whole source to compare. Seeking uses source time. < frame / frame > pause and step; variable-rate footage uses nominal frame timing. Zoom or mouse-wheel the timeline, pan with its bar, and choose Fit timeline to see everything again. These controls never change cuts or trims.
+More tools > Keyboard help lists shortcuts. Space plays/pauses and comma/period step when you are outside fields and buttons.
+Export video (MP4) shows the destination, approximate size, progress and Cancel export. When done, Play video, Open folder or Review & share. Review & share opens that video's local publishing draft; you still review and explicitly publish each destination.

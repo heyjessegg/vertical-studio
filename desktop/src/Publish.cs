@@ -520,6 +520,9 @@ class Publish:Form{
  if(file!=(string)row.Tag||current==null)return;
  for(int i=0;i<3;i++)current.selected[i]=Convert.ToBoolean(row.Cells[i+1].Value);
  SaveDraft();ShowState();}
+ public void ReviewFile(string path){
+ if(busy||!File.Exists(path))return;var files=grid.Rows.Cast<DataGridViewRow>().Select(r=>(string)r.Tag).Concat(Library()).Concat(new[]{path}).ToArray();Fill(files);loading=true;foreach(DataGridViewRow row in grid.Rows)if(String.Equals((string)row.Tag,path,StringComparison.OrdinalIgnoreCase)){grid.CurrentCell=row.Cells[0];break;}loading=false;SelectClip();
+ }
  void Fill(IEnumerable<string> files){
  if(busy)return;SaveDraft();loading=true;grid.Rows.Clear();
  foreach(string path in files.Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists).OrderByDescending(x=>File.GetLastWriteTimeUtc(x))){

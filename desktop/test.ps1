@@ -30,6 +30,10 @@ try {
     if ($LASTEXITCODE) {throw 'Polish fixture build failed'}
     & "$run\Polish.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Polish workflow checks failed'}
+    & $cc /nologo /r:System.Web.Extensions.dll "/out:$run\Finishing.exe" tests\Finishing.cs
+    if ($LASTEXITCODE) {throw 'Finishing fixture build failed'}
+    & "$run\Finishing.exe" "$PSScriptRoot\out\VerticalStudio.exe" $run "$run\fixture.mp4"
+    if ($LASTEXITCODE) {throw 'Timeline and export workflow checks failed'}
     . .\tests\recovery-ui.ps1
     . .\tests\publish-all.ps1
     & $cc /nologo /main:CaptionQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\Captions.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\Captions.cs

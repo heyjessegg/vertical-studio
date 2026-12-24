@@ -147,3 +147,11 @@ The editor's **Safe-area guides** offer approximate TikTok, Instagram Reels and 
 First foreground launch without folder settings opens **Welcome / setup**, also available in the sidebar. Choose folders and games, check components, and optionally download pinned FFmpeg tools directly from their distributor. Existing tool installations remain supported. **Clips > Open demo** opens an original eight-second test pattern; it is bundled in the portable ZIP or generated locally when needed. No accounts or personal footage are included.
 
 See [portable Windows packaging and prerequisites](desktop/docs/Portable%20release.md) and the [release checks](desktop/docs/Release%20checks.md). `desktop/package.ps1` builds/tests and creates an allowlisted ZIP with a per-file manifest, licence and separate SHA-256 checksum under the ignored cache. Medal is not required when managed FFmpeg tools are installed. The first tool download needs internet; Windows/.NET and optional TikTok WebView2 still apply. The portable demo is silent synthetic footage. Public previews are unsigned; clean-PC/high-DPI acceptance and social-platform onboarding remain outstanding.
+
+## Timeline and export finishing controls
+
+In Editor, choose **Preview finished edit** to play only the trimmed, kept sections, or **Preview whole source** to compare with the original. Seeking and frame stepping always use original source time; export always follows the edit. Use **< frame / frame >** (comma/period outside input fields) to pause and step. Variable-frame-rate recordings use nominal frame timing.
+
+Zoom from 1x to 64x, or use the mouse wheel over the timeline. The pan bar moves the visible range; **Fit timeline** restores the whole recording without changing trims or cuts. Section labels distinguish Keep and Removed; gold marks the selected section. **More tools > Keyboard help** lists shortcuts.
+
+A manual MP4 export shows its destination, duration, approximate size and progress. **Cancel export** stops that export and discards unfinished output; completed files remain safe. Afterward, **Play video**, **Open folder** and **Review & share** let you inspect the result. Review & share selects the new file in Publishing without uploading it. Size estimates are approximate, not a storage guarantee.
