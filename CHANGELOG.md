@@ -262,3 +262,9 @@ Added timeline zoom/pan/fit, frame-step buttons, Keep/Removed labels and explici
 Focused Windows release-assembly checks passed using synthetic footage, including cancellation/retry and the local publishing handoff.
 
 Final Windows build, complete offline suite and deployment preservation/rollback fixtures passed. Updated the legacy UI wait helper to observe busy state while Cancel remains available. Synthetic timeline and completion-panel screenshots were reviewed; the focused tests cover the final-frame margin, panel stacking and cancellation/retry. All 15 installed program files, four source snapshots and Quick Start match the final build/checkout. All 14 audited local data files retained their hashes before one installed background app restarted. No real provider transfers or personal media tests were performed. The public portable ZIP, clean-PC/high-DPI acceptance and public provider onboarding remain separate work.
+
+## Portable preview 2 download - 2026-12-24
+
+Refreshed the portable distribution with all current editor improvements: simpler Home, visual presets, unified editing, timeline zoom/frame stepping, edited/source playback, export progress/cancellation/completion actions and keyboard help. Updated the download link and portable guide; retain preview 1 and publish preview 2 as an unsigned prerelease with a matching ZIP checksum.
+
+Windows build/full offline suite, 19-file package inventory and hashes, four negative archive checks, fresh extracted setup and managed-tool discovery without Medal, three window sizes and trimmed portrait export passed. The extracted executable also passed timeline/export workflow tests, including cancellation/retry and the local review handoff. Synthetic screenshots inspected; no real uploads or private files included. Clean-PC/actual-DPI and public social onboarding remain separate work. Installed app and Auto Export are unchanged.

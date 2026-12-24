@@ -76,3 +76,7 @@ Ask for app revision, Windows version, display scale and a redacted description.
 - [GitHub: distributing binaries in releases](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
 - [Google: YouTube OAuth setup](https://developers.google.com/youtube/data/guides/authentication)
 - [TikTok: Content Posting overview](https://developers.tiktok.com/docs/en/content-posting-api-overview)
+
+## Preview 2 verification - 2026-12-24
+
+The updated build and complete offline suite passed. The candidate ZIP passed the exact 19-file manifest/hash checks and rejection tests for unexpected, duplicate, changed and missing files. A fresh extracted executable passed setup, verified managed-tool installation with an empty Medal path, demo import, three window sizes and a trimmed portrait export. Finishing.cs additionally passed against that executable: timeline viewport and frame stepping, edited/source preview, minimum-size help, export cancellation/retry and selection of the completed file in Publishing. Synthetic screenshots were inspected. Package again from the clean release commit and repeat archive/extraction checks before uploading ZIP plus checksum as v0.1.0-preview.2. These remain same-host checks; the outstanding acceptance table above is unchanged.

@@ -5,6 +5,8 @@ social API publishing still needs separate developer-account setup. Clean-PC and
 high-DPI acceptance are not yet complete. Download only from the official
 [GitHub releases](https://github.com/heyjessegg/vertical-studio/releases).
 
+Preview 2 includes the simpler Home screen, visual preset library, unified editor, timeline zoom and frame stepping, edited/source playback choice, and export progress, cancellation and completion actions. See Instructions/Quick Start.txt for controls.
+
 Extract the whole ZIP into a writable folder, then open VerticalStudio.exe. Do not run it inside the ZIP or Program Files. Windows 10/11 x64 with .NET Framework 4.8 is required.
 
 Welcome / setup helps choose recordings and saved-video folders and the games that pause Auto Export. Existing clips are not automatically exported on first launch; new recordings are watched. Startup is optional in Settings. Closing the main window hides it to the tray; use Exit Vertical Studio to quit.
