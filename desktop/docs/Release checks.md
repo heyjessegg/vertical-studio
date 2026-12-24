@@ -1,0 +1,78 @@
+# Public preview release checks
+
+The first downloadable build is a Windows x64 **preview**, not a claim of
+clean-machine certification or ready-to-use social API onboarding.
+
+## Repeatable maintainer checks
+
+1. Start from the official clean checkout with `git studio-start`.
+2. Run `desktop/build.ps1` and `desktop/test.ps1` in a Windows desktop session.
+3. Run `desktop/package.ps1 -SkipChecks` only after those checks pass for the
+   same runtime sources. Omit the switch to build and test automatically.
+   The bundled demo is generated silent synthetic video. Personal recordings
+   are never used as packaging inputs.
+4. `desktop/tests/Package.ps1 -Archive <zip>` checks the exact file allowlist,
+   duplicate/unexpected entries, manifest inventory, lengths and SHA-256.
+   Review the contents too: a file list alone cannot establish provenance.
+5. Compile `desktop/tests/Portable.cs` with the Framework compiler, then run
+   it against a fresh extracted ZIP and the pinned FFmpeg archive. It loads
+   the shipped executable without entering Main, isolates account/draft paths,
+   installs checksum-verified tools, saves first-run settings, imports the demo
+   and exports with software encoding. It never starts a watcher or publishes.
+6. Inspect the recorded editor image. Existing offline fixtures cover watcher
+   lifecycle, tray close, game gating, recovery and mocked publication.
+7. Record actual results below. Commit the reviewed source/docs first, then
+   package again from that clean revision. Publish the ZIP and its `.sha256`
+   together on a GitHub **prerelease**. Do not upload extracted test state.
+
+## Checks requiring another environment or owner action
+
+| Check | Acceptance requirement |
+| --- | --- |
+| Clean Windows 11 x64 | Fresh standard user, no Medal, no developer SDK and no saved accounts. Extract, setup, download tools, preview/export demo, save/reopen project, close/reopen tray and uninstall by exiting/removing the test folder. |
+| Windows 10 | Separate supported environment and .NET 4.8; not established by a Windows 11 run. |
+| Display scaling | Actual Windows 100%, 125%, 150%, 200%; inspect setup, navigation, timeline, preset inspector, dialogs and publishing review. Test moving between different-DPI monitors. Resizing windows is not DPI testing. |
+| SmartScreen/signing | Current executable is unsigned. Obtain an owner-controlled signing identity if desired; never disable protection or add blanket exclusions. Signing does not guarantee immediate reputation. |
+| Social onboarding | Editing/export needs no accounts. Public OAuth registrations, consent/app review and provider approval remain separate owner-controlled work. Do not bundle owner credentials. |
+| Live provider acceptance | Requires explicit owner-authorized test accounts and uploads. Offline mocks do not establish actual login, upload or publication. |
+
+Windows Sandbox is not installed on the current test host. Installing it may
+require administrative changes and a restart; no Windows features or display
+settings are changed by these checks.
+
+## Recorded preview verification - 2026-12-24
+
+Windows build and complete offline suite passed on the existing Windows 11 Pro
+x64 host. The rebuilt ZIP passed the 19-file allowlist/manifest checks and all
+four negative package fixtures. The extracted shipped executable passed fresh
+setup, verified managed FFmpeg installation/discovery with an empty Medal path,
+demo import, three window sizes and a trimmed 1080x1920 software export. The
+synthetic editor screenshot was inspected. The fixture initially tried to
+validate portrait output with the landscape source checker; that assertion was
+corrected to inspect output dimensions/duration and the fresh run passed.
+
+No live provider, personal footage, Windows startup setting or installed app
+state was used. These results do not complete the clean-Windows, actual-DPI or
+live-social acceptance rows above. Authenticode reports NotSigned. The first
+release is therefore a public preview, with these limits stated in its notes.
+
+## Distribution and privacy
+
+The owner chose free use of official binaries with source/code rights reserved;
+see the repository LICENSE.txt. Include that licence and the original WebView2
+licence/notice. FFmpeg is downloaded separately with its upstream licence.
+The archive contains no source recordings, presets, account state or startup
+shortcuts. Code snapshots under Instructions are public repository sources.
+
+The checksum detects changed downloads; it is not a digital publisher signature.
+Do not collect users' account files, browser profiles or raw logs in bug reports.
+Ask for app revision, Windows version, display scale and a redacted description.
+
+## Reference guidance
+
+- [Microsoft: Windows Sandbox installation](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-install/)
+- [Microsoft: Framework WinForms DPI support](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/high-dpi-support-in-windows-forms)
+- [Microsoft: SmartScreen reputation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
+- [GitHub: distributing binaries in releases](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+- [Google: YouTube OAuth setup](https://developers.google.com/youtube/data/guides/authentication)
+- [TikTok: Content Posting overview](https://developers.tiktok.com/docs/en/content-posting-api-overview)

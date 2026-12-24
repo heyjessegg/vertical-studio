@@ -240,3 +240,9 @@ Fixed a reproduced .NET Framework serialization-order bug: unchanged built-in pr
 Added a regression that fails against the previous source and passes with the correction, including actual synthetic batch/single exports, legacy project restore, undo, genuine edits and repeated GC/reflection lookups. Updated guides and project memory with the confirmed cause, superseding the earlier unresolved-risk note.
 
 Windows build, complete offline suite and deployment preservation/rollback fixtures passed. Deployed and hash-verified all 15 program files and four source snapshots; all 12 audited local data files retained their hashes. One installed background app restarted with Watching for new clips. Tests used synthetic footage and mocked social services only; no live uploads or personal-recording tests occurred.
+
+## Prepare the first portable public preview - 2026-12-24
+
+Rebuilt the portable distribution with the latest batch fix. Added the owner's free-use binary licence with source rights reserved, a 19-file package allowlist check, per-file manifest, ZIP checksum and negative package tests. The bundled practice video is silent generated footage. Added an extracted-release test and clear download/setup instructions plus the remaining public-release acceptance matrix.
+
+Windows build and complete offline suite passed. Package integrity/negative fixtures and fresh extracted-app setup, verified managed tools without Medal, demo import, three window sizes and a trimmed 1080x1920 export passed; the synthetic screenshot was reviewed. No personal media or live provider actions were used. The preview remains unsigned; clean-PC/actual-DPI testing and public social onboarding remain outstanding. This is a packaging/documentation update; the installed app already contains the runtime fixes and was left running.

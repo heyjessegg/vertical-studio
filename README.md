@@ -1,5 +1,12 @@
 # Vertical Studio
 
+**Windows preview:** [download from GitHub Releases](https://github.com/heyjessegg/vertical-studio/releases).
+Extract the ZIP and open VerticalStudio.exe. Free to use; Windows x64 and .NET
+Framework 4.8 required. The unsigned preview supports local editing/export;
+first-time video-tool download and optional social publishing have separate
+setup requirements. Read [the preview guide](desktop/docs/Portable%20release.md)
+before installing.
+
 Vertical Studio is a Windows desktop app for turning landscape gaming recordings into portrait videos and sharing selected highlights. One editor combines preset selection, visual layout editing, playback, trimming and export. Valorant gets a square gameplay view with the kill feed repositioned above it. Rocket League gets a taller view of the action. Both sit over a blurred version of the same footage, so the output fills a phone screen.
 
 Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto Export starts inside the app; TikTok Studio opens from publishing in the same application. The main window's **X** (or Alt+F4) and **Hide to tray** keep automatic exports running and retain your editing session. Double-click the tray icon or reopen the shortcut to restore the same window. To fully quit, right-click the tray icon and choose **Exit Vertical Studio**; it protects unsaved layouts and busy tools and finishes the current automatic export.
@@ -116,7 +123,7 @@ For subsequent updates to an existing installation, configure its path locally u
 | Engineering details, known issues and extension points | [Handoff](desktop/HANDOFF.md) |
 | Public GitHub Pages site | [Home](index.html), [styles](style.css), [terms](terms.html), [privacy](privacy.html) and the TikTok verification file at the repository root |
 
-The repository contains application source and build inputs. Supply your own provider registrations and credentials through **Accounts**. Media, account files, developer secrets, logs and compiled applications are excluded. This repository has no software license file. Ask the owner before redistributing the code.
+The repository contains application source and build inputs. Supply your own provider registrations and credentials through **Accounts**. Media, account files, developer secrets, logs and compiled applications are excluded. Official binaries are free to use, including for commercial video creation; source/code rights remain reserved under [LICENSE.txt](LICENSE.txt). This is not an open-source licence. Share the official download link instead of redistributing the app.
 
 The offline suite includes [targeted visual and recovery checks](desktop/tests/README.md). Generated footage tests crop placement, changing Valorant kill-feed rows, silent sources and frame-rate conversion. Mocked recovery tests verify status checks, account matching and explicit publication without sending real clips.
 
@@ -137,6 +144,6 @@ Highlights now shows thumbnail cards. Click **Keep**, **Skip** or **Replay**; K/
 
 The editor's **Safe-area guides** offer approximate TikTok, Instagram Reels and YouTube Shorts margins. They help avoid common controls/captions but vary by device and platform; check the destination preview. Guides never enter the export. **Save video (MP4)** creates a local file. Publishing reviews now include a playable, initially muted preview beside account, caption and audience details. Each platform keeps its own result/recovery action, and TikTok still requires its final Post click.
 
-First foreground launch without folder settings opens **Welcome / setup**, also available in the sidebar. Choose folders and games, check components, and optionally download pinned FFmpeg tools directly from their distributor. Existing tool installations remain supported. **Clips > Open demo** opens an original eight-second test pattern with a tone; it is bundled in the portable ZIP or generated locally when needed. No accounts or personal footage are included.
+First foreground launch without folder settings opens **Welcome / setup**, also available in the sidebar. Choose folders and games, check components, and optionally download pinned FFmpeg tools directly from their distributor. Existing tool installations remain supported. **Clips > Open demo** opens an original eight-second test pattern; it is bundled in the portable ZIP or generated locally when needed. No accounts or personal footage are included.
 
-See [portable Windows packaging and prerequisites](desktop/docs/Portable%20release.md). `desktop/package.ps1` builds/tests and creates an allowlisted ZIP under the ignored cache. Medal is not required when the managed FFmpeg tools are installed. The first tool download needs internet; Windows/.NET and the optional TikTok WebView2 runtime still apply. Public-release signing, application licensing and social-platform onboarding remain outstanding.
+See [portable Windows packaging and prerequisites](desktop/docs/Portable%20release.md) and the [release checks](desktop/docs/Release%20checks.md). `desktop/package.ps1` builds/tests and creates an allowlisted ZIP with a per-file manifest, licence and separate SHA-256 checksum under the ignored cache. Medal is not required when managed FFmpeg tools are installed. The first tool download needs internet; Windows/.NET and optional TikTok WebView2 still apply. The portable demo is silent synthetic footage. Public previews are unsigned; clean-PC/high-DPI acceptance and social-platform onboarding remain outstanding.

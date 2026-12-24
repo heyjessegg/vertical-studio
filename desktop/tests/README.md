@@ -2,6 +2,24 @@
 
 Run `desktop/build.ps1`, then `desktop/test.ps1` from a Windows desktop session. Each run uses a fresh ignored `desktop/.cache/run-*` directory. Do not substitute personal recordings or real account data in automated fixtures.
 
+## Portable release checks
+
+After the full suite, run `desktop/package.ps1 -SkipChecks`. It invokes
+`desktop/tests/Package.ps1` to verify the ZIP's exact allowlist and every manifest
+hash. Run `desktop/tests/PackageGuards.ps1 -Archive <zip>` to confirm unexpected,
+duplicate, changed and missing files are rejected.
+
+Compile `desktop/tests/Portable.cs` with the Framework compiler and run the
+result with two arguments: a fresh extracted `Vertical Studio` directory and
+the pinned FFmpeg archive. This tests the shipped executable by reflection,
+sets isolated app/account/draft paths before creating forms, and never invokes
+Main or starts a watcher. It checks missing-tool guidance, verified tool
+installation/discovery without Medal, fresh setup, demo import, toolbar bounds
+at three window sizes and software export. Inspect portable-editor.png in the
+test extraction. Use a new extraction for each run; test state is never packed.
+These are same-host tests, not a clean VM or actual high-DPI check. See
+[release checks](../docs/Release%20checks.md) for the remaining acceptance matrix.
+
 ## Visual regression
 
 `VisualRegression.cs` generates 1920 × 1080 colour markers and a three-second silent Valorant clip whose feed changes from zero to two to five rows. It calls the release renderer and checks the resulting pixels. The top and bottom markers test the square and tall gameplay boundaries, the side markers distinguish the two horizontal crops, and the centre marker checks alignment. Feed probes check placement and hidden empty rows. Tolerances allow normal codec variation and avoid edge pixels.

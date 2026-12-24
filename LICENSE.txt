@@ -1,0 +1,22 @@
+Vertical Studio - Free-use binary licence
+Copyright (c) 2026 heyjessegg. All rights reserved.
+
+You may download, install, back up and use the official Vertical Studio
+application free of charge, including to create videos for personal or
+commercial use. You retain your rights in your own recordings and outputs.
+You are responsible for obtaining permission for any content you use.
+
+This permission covers use of the official compiled application. It does
+not grant permission to modify, redistribute, sublicense or sell Vertical
+Studio, its source code or its branding. Share the official GitHub download
+link instead. Rights granted by GitHub's terms or applicable law remain
+unaffected. Contact the repository owner for other permissions.
+
+The source is available for inspection, not under an open-source licence.
+Third-party components remain governed by their own licences and notices.
+This licence does not restrict rights granted by those third-party licences.
+
+The application is provided "as is", without warranties of any kind, to the
+extent permitted by law. The copyright holder is not liable for damages
+arising from its use, to the extent permitted by law. Nothing here excludes
+rights or liabilities that cannot legally be excluded.
