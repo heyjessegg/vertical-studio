@@ -76,4 +76,13 @@ Highlights.cs uses a synthetic 12-second VOD with two feed/banner appearances an
 
 ## Navigation and preset-card fixtures
 
+Polish.cs loads the release executable with isolated app/account/draft paths.
+It covers Home's fresh/current/recovery actions, preserved trims, larger preset
+cards, collapsed management, protected built-ins, the named-copy save dialog,
+contextual element properties, view/undo stability, Auto Export assignment
+summaries and minimum-window toolbar/scroll access. home.png, editor.png and
+preset-management.png use synthetic footage. AppHost also asserts that the
+first foreground window opens Home; reopening the existing window keeps its
+session. No real provider or owner library is accessed.
+
 UnifiedWorkspace exercises the production navigation shell, sidebar bounds, retained editor source/trim/layout across Clips/Highlights/Publishing, embedded forms and preserved highlight instance, busy publication navigation veto, schematic cards/search/favourite persistence/filtering, contextual text/video properties and centre snapping. Existing exact preview, trimmed export, batch/cancellation and source-recovery tests remain active. AppHost also checks highlight suspension, busy scan exit/navigation veto and restoration of the worker's manual pause. All source folders, publishing draft/account storage and mutexes are isolated. Inspect simple-workspace.png and unified-workspace.png in the Layouts artifacts; they contain generated footage, not personal recordings. No live publication is exercised.
