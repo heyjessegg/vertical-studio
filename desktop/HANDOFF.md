@@ -417,3 +417,7 @@ LayoutLibrary.FromLegacy(1) adds the existing Rocket League boost-meter crop; bu
 VisualRegression now places a synthetic magenta block in the source boost crop and verifies its position and boundary in 24/59.94-to-60 fps exports, plus an older saved no-boost snapshot. BuiltInLibrary checks three layers and preserved gameplay geometry. No personal footage is used.
 
 Verification: focused boost placement and old-project rendering tests plus the full Windows offline suite passed. Deployment/rollback fixtures passed; all 15 installed program files, four source snapshots and Quick Start were verified. All 17 audited local state files were preserved before restarting the installed background app. Synthetic output inspected; no owner recordings or real provider actions used. Public preview-2 download has not been rebuilt for this change.
+
+## Portable preview 3 verification - 2026-12-24
+
+Runtime is ff1b870 plus release documentation. Full Windows build/offline suite and 19-file package/negative checks passed. Portable.cs, Finishing.cs and VisualRegression.cs also passed against a fresh extracted executable, including new boost position/bounds and saved no-boost rendering. Synthetic editor screenshot inspected. Repackage from the clean documentation commit and repeat extracted checks before publishing ZIP/checksum; verify uploaded digests and public downloaded bytes. No runtime deployment is needed: the installed app already has the boost change and stays running. Clean-PC/DPI tests were cancelled and are not represented as passed.
