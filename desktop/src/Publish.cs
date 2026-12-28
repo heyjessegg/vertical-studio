@@ -476,8 +476,8 @@ class Publish:Form{
  c.SetBounds(x,y,w,h);c.Text=text;f.Controls.Add(c);return c;}
  static Label L(Control f,string s,int x,int y,int w,int h=24,bool mint=false){return Add(f,new Label{ForeColor=mint?accent:Color.WhiteSmoke,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true},s,x,y,w,h);}
  static Button B(Control f,string s,int x,int y,int w,Action action,bool mint=false){
- var b=Add(f,new Button{FlatStyle=FlatStyle.Flat,BackColor=mint?accent:Color.FromArgb(48,60,78),ForeColor=mint?ink:Color.WhiteSmoke},s,x,y,w,34);
- b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>{try{action();}catch(Exception ex){MessageBox.Show(ex.Message);}};return b;}
+ var b=Add(f,new StudioButton{FlatStyle=FlatStyle.Flat,BackColor=mint?accent:Color.FromArgb(45,58,74),ForeColor=mint?ink:Color.WhiteSmoke},s,x,y,w,34);
+ b.Click+=(o,e)=>{try{action();}catch(Exception ex){MessageBox.Show(ex.Message);}};return b;}
  static void Field(Control f,TextBox t,int x,int y,int w,int h){
  t.Multiline=h>35;t.BackColor=surface;t.ForeColor=Color.White;t.BorderStyle=BorderStyle.FixedSingle;
  if(t.Multiline)t.ScrollBars=ScrollBars.Vertical;Add(f,t,"",x,y,w,h);}

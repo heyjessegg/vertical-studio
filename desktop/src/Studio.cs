@@ -70,13 +70,13 @@ partial class Studio:Form {
  try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
  if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
  FolderSettings settings;try{settings=FolderSettings.Load();}catch{settings=new FolderSettings();}
- using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,605),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)}){
+ using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,605),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke}){
  var clips=new TextBox(){Text=settings.Clips,Left=18,Top=46,Width=480};
  var exports=new TextBox(){Text=settings.Exports,Left=18,Top=116,Width=480};
  dialog.Controls.Add(new Label(){Text="Clips folder",Left=18,Top=18,Width=400});
  dialog.Controls.Add(new Label(){Text="Export folder",Left=18,Top=88,Width=400});
  dialog.Controls.Add(clips);dialog.Controls.Add(exports);
- foreach(var box in new[]{clips,exports}){var target=box;var browse=new Button(){Text="Browse",Left=510,Top=box.Top-2,Width=90};browse.Click+=(o,e)=>{using(var picker=new FolderBrowserDialog(){SelectedPath=target.Text})if(picker.ShowDialog(dialog)==DialogResult.OK)target.Text=picker.SelectedPath;};dialog.Controls.Add(browse);}
+ foreach(var box in new[]{clips,exports}){var target=box;var browse=new StudioButton(){Text="Browse",Left=510,Top=box.Top-2,Width=90};browse.Click+=(o,e)=>{using(var picker=new FolderBrowserDialog(){SelectedPath=target.Text})if(picker.ShowDialog(dialog)==DialogResult.OK)target.Text=picker.SelectedPath;};dialog.Controls.Add(browse);}
  dialog.Controls.Add(new Label(){Text="Applies to this app folder's editor, publisher and Auto Export. Existing videos stay where they are. On first use of a new clips folder, Auto Export ignores existing recordings.",Left=18,Top=154,Width=580,Height=62});
  dialog.Controls.Add(new Label{Text="Auto Export waits for these games to close (.exe names separated by ;)",Left=18,Top=221,Width=580,Height=24});
  var games=new TextBox{Text=settings.GameProcesses,Left=18,Top=249,Width=580,Height=48,Multiline=true,ScrollBars=ScrollBars.Vertical,AccessibleName="Game executable names"};dialog.Controls.Add(games);
@@ -85,8 +85,8 @@ partial class Studio:Form {
  var exportGames=new CheckedListBox{Left=18,Top=384,Width=580,Height=108,CheckOnClick=true,AccessibleName="Auto Export games"};
  var knownGames=new[]{"Valorant","Rocket League"}.Concat(LayoutLibrary.Rules().Select(r=>r.Game)).Concat(settings.AutoExportGames??new string[0]).GroupBy(LayoutLibrary.Key).Select(g=>g.First()).ToArray();foreach(string game in knownGames)exportGames.Items.Add(game,settings.ExportsGame(game));dialog.Controls.Add(exportGames);
  dialog.Controls.Add(new Label{Text="Unchecked games are ignored, including clips already waiting. Check none to stop all automatic exports. Custom games need a preset assignment in Manage presets.",Left=18,Top=500,Width=580,Height=55});
- var save=new Button(){Text="Save",Left=402,Top=560,Width=94};
- var cancel=new Button(){Text="Cancel",Left=506,Top=560,Width=94,DialogResult=DialogResult.Cancel};
+ var save=new StudioButton(){Text="Save",Left=402,Top=560,Width=94};
+ var cancel=new StudioButton(){Text="Cancel",Left=506,Top=560,Width=94,DialogResult=DialogResult.Cancel};
  save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.AutoExportGames=exportGames.CheckedItems.Cast<string>().ToArray();settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
  dialog.Controls.Add(save);dialog.Controls.Add(cancel);dialog.AcceptButton=save;dialog.CancelButton=cancel;
  return dialog.ShowDialog(owner)==DialogResult.OK;
@@ -150,18 +150,19 @@ partial class Studio:Form {
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer(){Interval=1500};
  public ActivityWindow(string store){
  state=store;Text="Auto Export activity";ClientSize=new Size(950,520);MinimumSize=new Size(750,400);Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;Icon=StudioIcon(SystemInformation.IconSize);
+ BackColor=Color.FromArgb(20,26,35);ForeColor=Color.WhiteSmoke;grid.BackgroundColor=Color.FromArgb(28,35,47);grid.EnableHeadersVisualStyles=false;grid.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(45,58,74);grid.ColumnHeadersDefaultCellStyle.ForeColor=Color.WhiteSmoke;grid.DefaultCellStyle.BackColor=Color.FromArgb(28,35,47);grid.DefaultCellStyle.ForeColor=Color.WhiteSmoke;grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(39,91,85);grid.DefaultCellStyle.SelectionForeColor=Color.White;details.BackColor=Color.FromArgb(28,35,47);details.ForeColor=Color.WhiteSmoke;
  foreach(string name in new[]{"Clip","Status","Progress","Attempts","Next retry","Updated"})grid.Columns.Add(name,name);
  grid.Columns[0].FillWeight=230;grid.Columns[2].FillWeight=65;grid.Columns[3].FillWeight=65;
  var actions=new FlowLayoutPanel(){Dock=DockStyle.Bottom,Height=42,Padding=new Padding(6)};
- var open=new Button(){Text="Show export",AutoSize=true};actions.Controls.Add(open);
+ var open=new StudioButton(){Text="Show export",AutoSize=true};actions.Controls.Add(open);
  open.Click+=(o,e)=>{var item=Selected();if(item==null||item.Output.Length==0||!File.Exists(item.Output)){MessageBox.Show(this,"Select a completed clip whose export still exists.",Text);return;}Process.Start("explorer.exe","/select,"+Q(item.Output));};
- var log=new Button(){Text="Open text log",AutoSize=true};actions.Controls.Add(log);
+ var log=new StudioButton(){Text="Open text log",AutoSize=true};actions.Controls.Add(log);
  log.Click+=(o,e)=>{string path=Path.Combine(state,"Activity.txt");if(File.Exists(path))Process.Start("notepad.exe",Q(path));else MessageBox.Show(this,"No text log yet.",Text);};
  Controls.Add(grid);Controls.Add(summary);Controls.Add(details);Controls.Add(actions);
  grid.SelectionChanged+=(o,e)=>ShowDetails();timer.Tick+=(o,e)=>RefreshActivity();Shown+=(o,e)=>{RefreshActivity();timer.Start();};FormClosed+=(o,e)=>timer.Dispose();
  }
  ActivityItem Selected(){return grid.SelectedRows.Count==0?null:grid.SelectedRows[0].Tag as ActivityItem;}
- void ShowDetails(){var item=Selected();details.Text=item==null?"Select a clip for its file location and failure details.":"Source: "+item.Source+Environment.NewLine+(item.Output.Length>0?"Export: "+item.Output+Environment.NewLine:"")+(item.Error.Length>0?item.Error: "Status: "+item.Status);}
+ void ShowDetails(){var item=Selected();details.Text=item==null?"Select a clip for its file location and failure details.":(item.Status=="Failed"?"This clip could not export. "+(item.Retry==default(DateTime)?"Check the details below.":"Auto Export will retry at "+item.Retry.ToLocalTime().ToString("g")+". You do not need to add it again.")+Environment.NewLine:"")+"Source: "+item.Source+Environment.NewLine+(item.Output.Length>0?"Export: "+item.Output+Environment.NewLine:"")+(item.Error.Length>0?item.Error: "Status: "+item.Status);}
  public void RefreshActivity(){
  try{
  var data=ActivitySnapshot.Load(state);string selected=Selected()==null?null:Selected().Key;
@@ -442,7 +443,7 @@ string graph="[0:v]"+norm+",split=3[b][m][u];[b]crop=608:1080,scale=270:480,gblu
  T Put<T>(T c,int x,int y,int w,int h,string title="") where T:Control{c.SetBounds(x,y,w,h);if(title.Length>0)c.Text=title;panel.Controls.Add(c);return c;}
  Label L(string text,int x,int y,int w){return Put(new Label(){AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft},x,y,w,25,text);}
  Button B(string text,int x,int y,int w,Action action,bool accent=false){
- var c=Put(new Button(){FlatStyle=FlatStyle.Flat,BackColor=accent?Color.FromArgb(99,235,203):Color.FromArgb(47,56,70),ForeColor=accent?Color.Black:Color.White},x,y,w,34,text);c.FlatAppearance.BorderSize=0;c.Click+=(o,e)=>{try{action();}catch(Exception ex){MessageBox.Show(ex.Message);}};return c;}
+ var c=Put(new StudioButton(){FlatStyle=FlatStyle.Flat,BackColor=accent?Color.FromArgb(99,235,203):Color.FromArgb(47,56,70),ForeColor=accent?Color.Black:Color.White},x,y,w,34,text);c.FlatAppearance.BorderSize=0;c.Click+=(o,e)=>{try{action();}catch(Exception ex){MessageBox.Show(ex.Message);}};return c;}
  void Field(int i,int x,int y,int max,int min=0){
  L(keys[i],x,y,103);nums[i]=Put(new NumericUpDown(){Minimum=min,Maximum=max,DecimalPlaces=i>=10?2:0,BackColor=Color.FromArgb(38,45,56),ForeColor=Color.White,BorderStyle=BorderStyle.FixedSingle},x+105,y,90,26);}
  int[] Values(){return nums.Take(10).Select(k=>(int)k.Value).Concat(new[]{detect.Checked?1:0}).ToArray();}
@@ -524,7 +525,7 @@ nums[10].Value=(decimal)Math.Min(len*.5,preset==1?21:64.5);if(len>65&&file.Conta
  Panel queue=new Panel();
  Label batchTitle=new Label(),detail=new Label();
  ListBox jobs=new ListBox();
- Button stopButton=new Button();
+ Button stopButton=new StudioButton();
  bool stopping,running;
  string[] notes;
  void SetupBatch(){
@@ -769,7 +770,7 @@ partial class Studio {
  static async void ShowUpdates(Form owner){
   string folder=null;Updates.Release release=null;bool downloading=false,install=false;var cancel=new System.Threading.CancellationTokenSource();
   using(var dialog=new Form{Text="Vertical Studio / Check for updates",Font=new Font("Segoe UI",10),StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(620,410),MinimumSize=new Size(560,400),BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke}){
-   var status=new Label{Text="Checking official GitHub releases...",Dock=DockStyle.Top,Height=80,Padding=new Padding(16)};var notes=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,BackColor=Color.FromArgb(30,38,50),ForeColor=Color.WhiteSmoke};var bar=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(10)};var button=new Button{Text="Download and restart",Width=190,Height=32,Enabled=false,BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};var close=new Button{Text="Close",Width=110,Height=32,BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};bar.Controls.Add(button);bar.Controls.Add(close);dialog.Controls.Add(notes);dialog.Controls.Add(status);dialog.Controls.Add(bar);
+   var status=new Label{Text="Checking official GitHub releases...",Dock=DockStyle.Top,Height=80,Padding=new Padding(16)};var notes=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,BackColor=Color.FromArgb(30,38,50),ForeColor=Color.WhiteSmoke};var bar=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,Padding=new Padding(10)};var button=new StudioButton{Text="Download and restart",Width=190,Height=32,Enabled=false,BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};var close=new StudioButton{Text="Close",Width=110,Height=32,BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};bar.Controls.Add(button);bar.Controls.Add(close);dialog.Controls.Add(notes);dialog.Controls.Add(status);dialog.Controls.Add(bar);
    close.Click+=(o,e)=>{if(downloading){cancel.Cancel();status.Text="Cancelling download...";}else dialog.Close();};dialog.FormClosing+=(o,e)=>{if(downloading){cancel.Cancel();e.Cancel=true;status.Text="Cancelling download...";}else cancel.Cancel();};
    dialog.Shown+=async(o,e)=>{try{string json=await Updates.ReadUrl(new Uri("https://api.github.com/repos/heyjessegg/vertical-studio/releases?per_page=100"),8388608,cancel.Token);if(dialog.IsDisposed)return;release=Updates.Latest(json);status.Text=release==null?"You have the latest supported version ("+Updates.Version+").":"Installed: "+Updates.Version+"     Available: "+release.tag_name+(release.prerelease?" (preview)":"");notes.Text=release==null?"No newer portable Windows release is available on GitHub.":"Updates preserve your presets, projects, videos, accounts and settings.\r\nThe app will finish its current automatic export before restarting.\r\n\r\n"+(release.body??"");button.Enabled=release!=null;}catch(Exception ex){if(!dialog.IsDisposed)status.Text="Could not check for updates. Try again later. "+ex.Message;}};
    button.Click+=async(o,e)=>{button.Enabled=false;downloading=true;close.Text="Cancel";status.Text="Downloading and verifying the update. Your files stay in place.";folder=Path.Combine(Path.GetTempPath(),"VerticalStudio-update-"+Guid.NewGuid().ToString("N"));try{await Updates.Download(release,folder,cancel.Token);cancel.Token.ThrowIfCancellationRequested();downloading=false;install=true;dialog.Close();}catch(Exception ex){downloading=false;close.Text="Close";status.Text=cancel.IsCancellationRequested||ex is OperationCanceledException?"Download cancelled. Nothing installed.":"Update not installed. "+ex.Message;}};
@@ -788,5 +789,12 @@ partial class Studio {
    Process.Start(new ProcessStartInfo(Path.Combine(plan.Target,"VerticalStudio.exe")){WorkingDirectory=plan.Target,UseShellExecute=true});return 0;
   }catch(Exception ex){MessageBox.Show(ex.Message+"\nYou can reopen Vertical Studio from its usual folder. Keep any Update Backups folder if recovery is needed.","Vertical Studio update stopped",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}}
  static Label L(Control parent,string text,int x,int y,int width){var label=new Label{Text=text,Bounds=new Rectangle(x,y,width,28)};parent.Controls.Add(label);return label;}
- static Button B(Control parent,string text,int x,int y,int width,Action action){var button=new Button{Text=text,Bounds=new Rectangle(x,y,width,34),BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};button.Click+=(o,e)=>action();parent.Controls.Add(button);return button;}
+ static Button B(Control parent,string text,int x,int y,int width,Action action){var button=new StudioButton{Text=text,Bounds=new Rectangle(x,y,width,34),BackColor=Color.FromArgb(45,58,74),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};button.Click+=(o,e)=>action();parent.Controls.Add(button);return button;}
+}
+
+// Shared button treatment: readable disabled text and an explicit keyboard focus ring.
+class StudioButton:Button {
+ public StudioButton(){Height=32;FlatStyle=FlatStyle.Flat;BackColor=Color.FromArgb(45,58,74);ForeColor=Color.WhiteSmoke;FlatAppearance.BorderSize=1;FlatAppearance.BorderColor=Color.FromArgb(72,88,106);}
+ protected override void OnBackColorChanged(EventArgs e){base.OnBackColorChanged(e);bool bright=BackColor.GetBrightness()>.45f;FlatAppearance.MouseOverBackColor=bright?ControlPaint.Light(BackColor):Color.FromArgb(57,78,94);FlatAppearance.MouseDownBackColor=bright?BackColor:Color.FromArgb(39,91,85);}
+ protected override void OnPaint(PaintEventArgs e){if(Enabled)base.OnPaint(e);else{e.Graphics.Clear(Color.FromArgb(31,40,52));using(var pen=new Pen(Color.FromArgb(55,65,79)))e.Graphics.DrawRectangle(pen,0,0,Width-1,Height-1);TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(4,2,Math.Max(0,Width-8),Math.Max(0,Height-4)),Color.FromArgb(165,176,188),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);}if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(e.Graphics,new Rectangle(3,3,Width-6,Height-6),Color.Aquamarine,BackColor);}
 }

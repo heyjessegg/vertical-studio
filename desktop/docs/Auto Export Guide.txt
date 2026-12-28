@@ -51,3 +51,5 @@ Custom layouts use the same activity view, retries and duplicate protection. The
 Custom presets can include the Valorant automatic kill-feed and Rocket League boost-meter elements from Add crop... in the designer. Assigned Auto Export layouts render those elements with the same behavior as manual exports. Merely choosing a preset in the main dropdown does not change an Auto Export assignment.
 
 Home now shows a plain-language status and Pause/Resume/Start action. The setup wizard selects eligible games separately from the Settings list of game processes used for FPS protection. Choosing no games keeps automatic export off and displays No games selected rather than Watching. Tray behavior and existing processed-clip protection are unchanged.
+
+In Activity, a failed clip explains its scheduled retry time. Auto Export retries it automatically; you do not need to import it again. Technical failure details remain available beneath the list. This does not change manual export or trigger a social upload.

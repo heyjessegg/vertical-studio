@@ -25,7 +25,7 @@ class ActivityQA {
  Action<DateTime> save=time=>File.WriteAllText(path,new JavaScriptSerializer().Serialize(new{Status="Paused",Updated=time,Items=items}));
  save(DateTime.UtcNow);refresh();Check(grid.Rows.Count==4&&summary.Text.StartsWith("Paused"),"Activity rows or pause missing");
  Check((string)grid.Rows[0].Cells[1].Value=="Exporting"&&(string)grid.Rows[0].Cells[2].Value=="47%","Live progress missing");
- grid.Rows[2].Selected=true;Check(details.Text.Contains("File is busy"),"Failure details missing");
+ grid.Rows[2].Selected=true;Check(details.Text.Contains("File is busy")&&details.Text.Contains("Auto Export will retry at")&&details.Text.Contains("do not need to add it again"),"Failure details or automatic retry guidance missing");
  refresh();Check(grid.SelectedRows.Count==1&&(string)grid.SelectedRows[0].Cells[1].Value=="Failed","Refresh lost selection");
  using(var picture=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(picture,new Rectangle(Point.Empty,picture.Size));picture.Save(Path.Combine(root,"activity.png"));}
  save(DateTime.UtcNow.AddMinutes(-2));refresh();Check(summary.Text.Contains("No recent update"),"Stopped/stale warning missing");
