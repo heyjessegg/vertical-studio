@@ -1,6 +1,6 @@
 # Vertical Studio
 
-**Windows preview 7:** [download the latest portable ZIP](https://github.com/heyjessegg/vertical-studio/releases/tag/v0.1.0-preview.7).
+**Windows preview 8:** [download the latest portable ZIP](https://github.com/heyjessegg/vertical-studio/releases/tag/v0.1.0-preview.8).
 Extract the ZIP and open VerticalStudio.exe. Free to use; Windows x64 and .NET
 Framework 4.8 required. The unsigned preview supports local editing/export;
 first-time video-tool download and optional social publishing have separate
