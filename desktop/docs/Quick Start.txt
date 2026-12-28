@@ -145,3 +145,6 @@ Welcome / setup walks through three steps: choose an existing recordings folder 
 Home shows a plain-language Auto Export status and Pause/Resume/Start action. Waiting for a game to close protects FPS; it is not an error. Activity shows individual queued clips. Closing the window keeps the app in the tray; use Exit Vertical Studio in the tray menu to fully quit.
 
 The editor follows Open a clip > Choose a preset > Trim > Export video. Trim clip focuses the timeline and explains its handles and split/delete controls. Edit layout reveals crop/element editing; Advanced positioning and More tools keep detailed controls available. Save project saves editable work, Save preset saves a reusable layout, and Export video creates an MP4.
+
+TWITCH OVERLAYS
+Edit layout > Add element > Twitch banner or Twitch tag. Enter your channel name or twitch.tv channel URL. Drag/resize it, edit the channel/colour/size, or hide/delete it like other elements. Save a preset copy to reuse it. Assign the copy in Auto Export games if you want it on automatic clips. These full-clip overlays do not check whether you are live and need no Twitch login.

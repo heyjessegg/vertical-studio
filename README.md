@@ -165,3 +165,5 @@ The Rocket League built-in is now **Rocket League w/ Boost**. It replaces the ol
 ### Guided setup and editing
 
 Welcome / setup now walks through folders, Auto Export game selection, and a readiness check. Save and open Studio commits the choices; Cancel leaves saved settings unchanged. FPS protection stays configured separately in Settings. Home explains Auto Export's current state, offers Pause/Resume/Start, and explains closing to the tray. The editor shows a four-step path from opening a clip to export; Trim clip focuses the timeline while Edit layout, Advanced positioning and More tools retain detailed controls. Try the demo on Home after setup.
+
+To advertise your Twitch channel, choose **Edit layout > Add element > Twitch banner** or **Twitch tag**, enter your channel name/URL, and move or resize it on the portrait. Edit the channel, text colour and size in the inspector. Save a preset copy to reuse it; assign that copy in **Auto Export games** for automatic clips. Overlays are static throughout the clip and work locally without a Twitch account connection. Existing presets and assignments stay unchanged.

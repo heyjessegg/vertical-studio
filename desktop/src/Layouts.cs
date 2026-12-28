@@ -107,6 +107,7 @@ partial class Studio {
  }
  public class LayoutElement {
  public string Id=Guid.NewGuid().ToString("N"),Name="Gameplay",Kind="Video",Text="Your text",Asset="";
+ public string Promotion="";
  public int X=0,Y=420,Width=1080,Height=1080,CropX=420,CropY=0,CropWidth=1080,CropHeight=1080;
  public int Blur,Darkness,FontSize=72,Color=System.Drawing.Color.White.ToArgb();
  public bool Visible=true,Locked,Fit,AutoFeed;
@@ -129,6 +130,7 @@ partial class Studio {
  if(e.CropX<0||e.CropY<0||e.CropWidth<2||e.CropHeight<2||e.CropX+e.CropWidth>1920||e.CropY+e.CropHeight>1080)throw new IOException("Keep the crop inside the source frame.");
  if(e.Blur<0||e.Blur>50||e.Darkness<0||e.Darkness>90||e.FontSize<12||e.FontSize>300||e.Text==null||e.Text.Length>1000)throw new IOException("An element setting is outside its allowed range.");
  if(e.AutoFeed&&(e.Kind!="Video"||e.Fit))throw new IOException("Automatic kill-feed detection requires a video crop with Fit turned off.");
+ if(!String.IsNullOrEmpty(e.Promotion)){if(e.Kind!="Text"||!new[]{"Twitch banner","Twitch tag"}.Contains(e.Promotion))throw new IOException("Unknown promotion overlay.");LayoutLibrary.TwitchChannel(e.Text);}
  if(e.Kind=="Image")LayoutLibrary.AssetPath(e.Asset);
  }
  }
@@ -194,6 +196,11 @@ partial class Studio {
  if(name=="Rocket League boost meter")return new LayoutElement{Name=name,X=764,Y=1540,Width=256,Height=256,CropX=1576,CropY=778,CropWidth=228,CropHeight=228};
  throw new IOException("Unknown crop preset.");
  }
+ public static string TwitchChannel(string value){
+ string channel=(value??"").Trim();Uri uri;if(channel.IndexOf("://",StringComparison.Ordinal)>=0){if(!Uri.TryCreate(channel,UriKind.Absolute,out uri)||(uri.Scheme!="https"&&uri.Scheme!="http")||!(uri.Host.Equals("twitch.tv",StringComparison.OrdinalIgnoreCase)||uri.Host.Equals("www.twitch.tv",StringComparison.OrdinalIgnoreCase))||uri.Query!=""||uri.Fragment!=""||uri.UserInfo!="")throw new IOException("Enter your Twitch channel name or its twitch.tv channel URL.");channel=uri.AbsolutePath.Trim('/');}else if(channel.StartsWith("twitch.tv/",StringComparison.OrdinalIgnoreCase))channel=channel.Substring(10).TrimEnd('/');
+ channel=channel.TrimStart('@');if(!System.Text.RegularExpressions.Regex.IsMatch(channel,@"\A[A-Za-z0-9_]{1,25}\z"))throw new IOException("Enter a Twitch channel name using up to 25 letters, numbers or underscores.");return channel;
+ }
+ public static LayoutElement TwitchOverlay(string style,string channel){if(style!="Twitch banner"&&style!="Twitch tag")throw new IOException("Choose a Twitch overlay style.");return new LayoutElement{Kind="Text",Name=style,Promotion=style,Text=TwitchChannel(channel),X=90,Y=130,Width=820,Height=style=="Twitch banner"?160:96,FontSize=48};}
  public static string Output(string folder,string input,CanvasPreset preset,string game){
  CheckGame(game);string dir=Path.Combine(folder,game);Directory.CreateDirectory(dir);
  string safe=new string(preset.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c).ToArray()).TrimEnd(' ','.');
@@ -202,9 +209,21 @@ partial class Studio {
  }
  }
  static Bitmap LayoutText(LayoutElement element){
+ if(!String.IsNullOrEmpty(element.Promotion))return TwitchGraphic(element);
  var image=new Bitmap(element.Width,element.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
  using(var g=Graphics.FromImage(image))using(var font=new Font("Segoe UI",element.FontSize,FontStyle.Bold,GraphicsUnit.Pixel))using(var ink=new SolidBrush(Color.FromArgb(element.Color))){
  g.Clear(Color.Transparent);g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;g.DrawString(element.Text,font,ink,new RectangleF(4,4,element.Width-8,element.Height-8));
+ }return image;
+ }
+ static Bitmap TwitchGraphic(LayoutElement element){
+ var image=new Bitmap(element.Width,element.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+ using(var g=Graphics.FromImage(image))using(var background=new SolidBrush(Color.FromArgb(235,25,18,39)))using(var purple=new SolidBrush(Color.FromArgb(145,70,255)))using(var ink=new SolidBrush(Color.FromArgb(element.Color)))using(var format=new StringFormat{LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap}){
+ g.Clear(Color.Transparent);g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;g.FillRectangle(background,0,0,image.Width,image.Height);g.FillRectangle(purple,0,0,Math.Max(4,image.Width*.014f),image.Height);
+ bool banner=element.Promotion=="Twitch banner";float pad=Math.Max(4,image.Width*.04f),width=Math.Max(1,image.Width-pad*2),top=banner?image.Height*.40f:0,height=banner?image.Height*.53f:image.Height;
+ if(banner)using(var title=new Font("Segoe UI",Math.Max(6,Math.Min(28,image.Height*.20f)),FontStyle.Bold,GraphicsUnit.Pixel))g.DrawString("FOLLOW ON TWITCH",title,Brushes.White,new RectangleF(pad,0,width,image.Height*.4f),format);
+ string channel;try{channel=LayoutLibrary.TwitchChannel(element.Text);}catch{channel="your_channel";}
+ string text="twitch.tv/"+channel;float size=Math.Max(4,Math.Min(element.FontSize,height*.8f));while(size>4){using(var measure=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))if(g.MeasureString(text,measure).Width<=width)break;size-=1;}
+ using(var font=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))g.DrawString(text,font,ink,new RectangleF(pad,top,width,height),format);
  }return image;
  }
  static int Even(int value){return Math.Max(2,value/2*2);}
@@ -512,7 +531,7 @@ partial class Studio {
  foreach(var control in dimensions)control.Enabled=present&&!layer.Locked;
  if(present){elementName.Text=layer.Name;visible.Checked=layer.Visible;locked.Checked=layer.Locked;fit.Checked=layer.Fit;autoFeed.Checked=layer.AutoFeed;dimensions[0].Value=layer.X;dimensions[1].Value=layer.Y;dimensions[2].Value=layer.Width;dimensions[3].Value=layer.Height;blur.Value=layer.Blur;dark.Value=layer.Darkness;fontSize.Value=layer.FontSize;words.Text=layer.Text;words.Enabled=fontSize.Enabled=layer.Kind=="Text";blur.Enabled=dark.Enabled=autoFeed.Enabled=layer.Kind=="Video";fit.Enabled=layer.Kind=="Video"&&!layer.AutoFeed;}
  else{elementName.Text="Select an element";words.Text="";}
- loading=false;if(modernUI)ArrangeInspector();
+ loading=false;if(modernUI){if(textProperties!=null){bool promotion=present&&!String.IsNullOrEmpty(layer.Promotion);textProperties.Controls.OfType<Label>().First(c=>c.Top==0).Text=promotion?"Twitch channel name or URL":"Text";words.AccessibleName=promotion?"Twitch channel name or URL":"Overlay text";}ArrangeInspector();}
  }
  bool LeaveLayout(){if(MatchesSnapshot(saved))return true;if(projectPath!=""&&MatchesSnapshot(projectPresetSnapshot))return true;var answer=MessageBox.Show(this,"Save changes to this preset before continuing?","Unsaved layout",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);return answer==DialogResult.No||(answer==DialogResult.Yes&&SavePreset(false));}
  string AskName(string title,string value){using(var dialog=new Form{Text=title,ClientSize=new Size(420,125),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){var text=new TextBox{Text=value,Left=16,Top=18,Width=385,MaxLength=60};dialog.Controls.Add(text);var ok=ButtonAt(dialog,"Save",208,72,92,()=>dialog.DialogResult=DialogResult.OK);var cancel=ButtonAt(dialog,"Cancel",310,72,92,()=>dialog.DialogResult=DialogResult.Cancel);dialog.AcceptButton=ok;dialog.CancelButton=cancel;dialog.Shown+=(o,e)=>text.SelectAll();return dialog.ShowDialog(this)==DialogResult.OK?text.Text.Trim():null;}}
@@ -525,6 +544,8 @@ partial class Studio {
  void Add(string kind){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");var layer=new LayoutElement{Kind=kind,Name=kind=="Video"?"New crop":kind};if(kind=="Text"){layer.X=80;layer.Y=120;layer.Width=920;layer.Height=180;}if(kind=="Image"){using(var picker=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp",Title="Add a local image"}){if(picker.ShowDialog(this)!=DialogResult.OK)return;layer.Asset=LayoutLibrary.ImportImage(picker.FileName);}layer.X=60;layer.Y=60;layer.Width=300;layer.Height=300;}Checkpoint();model.Elements.Add(layer);selectedId=layer.Id;Changed(true);}
  void CropMenu(){var menu=new ContextMenuStrip();menu.Items.Add("Free crop",null,(o,e)=>{try{Add("Video");}catch(Exception ex){MessageBox.Show(this,ex.Message,"Crop preset");}});menu.Items.Add(new ToolStripSeparator());foreach(string name in new[]{"Valorant automatic kill feed","Rocket League boost meter"}){string value=name;menu.Items.Add(value,null,(o,e)=>{try{AddCropPreset(value);}catch(Exception ex){MessageBox.Show(this,ex.Message,"Crop preset");}});}menu.Show(Cursor.Position);}
  void AddCropPreset(string name){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");var layer=LayoutLibrary.CropPreset(name);Checkpoint();model.Elements.Add(layer);selectedId=layer.Id;Changed(true);message.Text="Crop preset added. Adjust its source for your HUD scale, then move or resize it on the portrait.";}
+ void AddTwitch(string style){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");string value=AskName("Twitch channel name or URL",model.Elements.Where(e=>!String.IsNullOrEmpty(e.Promotion)).Select(e=>e.Text).FirstOrDefault()??"");if(value==null)return;AddTwitchOverlay(style,value);}
+ void AddTwitchOverlay(string style,string channel){if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");var layer=LayoutLibrary.TwitchOverlay(style,channel);Checkpoint();model.Elements.Add(layer);selectedId=layer.Id;Changed(true);message.Text="Twitch overlay added. Drag or resize it; edit the channel in Text. Save a preset copy to reuse it, or assign that copy in Auto Export games.";}
  void DeleteElement(){if(Selected==null)return;if(Selected.Locked){message.Text="Unlock this element before deleting it.";return;}Checkpoint();model.Elements.Remove(Selected);selectedId=model.Elements.Count>0?model.Elements.Last().Id:"";Changed(true);}
  void Duplicate(){if(Selected==null)return;if(model.Elements.Count>=12)throw new IOException("Use up to 12 elements per layout.");Checkpoint();var copy=LayoutLibrary.Copy(Selected);copy.Id=Guid.NewGuid().ToString("N");copy.Name=(copy.Name.Length>52?copy.Name.Substring(0,52):copy.Name)+" copy";copy.Locked=false;model.Elements.Add(copy);selectedId=copy.Id;Changed(true);}
  void Reorder(int direction){if(Selected==null)return;int index=model.Elements.IndexOf(Selected),next=index+direction;if(next<0||next>=model.Elements.Count)return;Checkpoint();var value=Selected;model.Elements.RemoveAt(index);model.Elements.Insert(next,value);Changed(true);}
@@ -971,7 +992,7 @@ partial class Studio {
    LabelAt(preciseProperties,"Blur",12,96,58);Place(preciseProperties,blur,70,94,70);LabelAt(preciseProperties,"Dark %",162,96,62);Place(preciseProperties,dark,226,94,70);var snap=new CheckBox{Text="Snap to edges and centre",Checked=true};Place(preciseProperties,snap,12,138,296);snap.CheckedChanged+=(o,e)=>canvas.Snap=snap.Checked;inspectorPanel.Controls.Add(preciseProperties);
   }
   void ArrangeInspector(){if(!modernUI||commonProperties==null)return;var p=Selected;int scroll=-inspectorPanel.AutoScrollPosition.Y;inspectorPanel.SuspendLayout();inspectorPanel.AutoScrollPosition=Point.Empty;int y=224;foreach(var panel in new[]{commonProperties,videoProperties,textProperties,imageProperties}){bool show=p!=null&&(panel==commonProperties||(panel==videoProperties&&p.Kind=="Video")||(panel==textProperties&&p.Kind=="Text")||(panel==imageProperties&&p.Kind=="Image"));panel.Visible=show;if(show){panel.Location=new Point(0,y);y+=panel.Height;}}advancedButton.Visible=p!=null;advancedButton.Top=y+4;advancedButton.Text=advancedProperties?"Hide advanced":"Advanced positioning";bool showPrecise=p!=null&&advancedProperties;preciseProperties.Visible=showPrecise;preciseProperties.Top=y+44;foreach(Control c in preciseProperties.Controls)if(c.Top>=90&&c.Top<130)c.Visible=p!=null&&p.Kind=="Video";inspectorPanel.AutoScrollMinSize=new Size(0,y+44+(showPrecise?preciseProperties.Height:0));inspectorPanel.ResumeLayout();inspectorPanel.AutoScrollPosition=new Point(0,scroll);}
-  void ElementMenu(){var menu=new ContextMenuStrip();foreach(string role in new[]{"Gameplay","Facecam","Text","Image","Valorant automatic kill feed","Rocket League boost meter"}){string name=role;menu.Items.Add(name,null,(o,e)=>{try{if(name.StartsWith("Valorant")||name.StartsWith("Rocket"))AddCropPreset(name);else {Add(name=="Text"||name=="Image"?name:"Video");if(Selected!=null&&(name=="Gameplay"||name=="Facecam")){Selected.Name=name;Changed(true);}}}catch(Exception ex){message.Text=ex.Message;}});}menu.Closed+=(o,e)=>menu.Dispose();menu.Show(Cursor.Position);}
+  void ElementMenu(){var menu=new ContextMenuStrip();foreach(string role in new[]{"Gameplay","Facecam","Text","Image","Twitch banner","Twitch tag","Valorant automatic kill feed","Rocket League boost meter"}){string name=role;menu.Items.Add(name,null,(o,e)=>{try{if(name.StartsWith("Twitch"))AddTwitch(name);else if(name.StartsWith("Valorant")||name.StartsWith("Rocket"))AddCropPreset(name);else {Add(name=="Text"||name=="Image"?name:"Video");if(Selected!=null&&(name=="Gameplay"||name=="Facecam")){Selected.Name=name;Changed(true);}}}catch(Exception ex){message.Text=ex.Message;}});}menu.Closed+=(o,e)=>menu.Dispose();menu.Show(Cursor.Position);}
   void ApplyModernUI(){
    if(shell==null)return;toolbar.Height=toolsExpanded?170:86;foreach(var b in toolbar.Controls.OfType<Button>())b.Visible=false;
    if(workflowHint==null){workflowHint=new Label{ForeColor=Color.Aquamarine,AccessibleName="Editing steps"};toolbar.Controls.Add(workflowHint);}workflowHint.SetBounds(12,toolsExpanded?138:54,950,28);workflowHint.Text="1  Open a clip    >    2  Choose a preset    >    3  Play and trim below    >    4  Export video";
