@@ -161,3 +161,7 @@ Zoom from 1x to 64x, or use the mouse wheel over the timeline. The pan bar moves
 A manual MP4 export shows its destination, duration, approximate size and progress. **Cancel export** stops that export and discards unfinished output; completed files remain safe. Afterward, **Play video**, **Open folder** and **Review & share** let you inspect the result. Review & share selects the new file in Publishing without uploading it. Size estimates are approximate, not a storage guarantee.
 
 The Rocket League built-in is now **Rocket League w/ Boost**. It replaces the old no-boost built-in in the preset library and is used for default manual, batch and Auto Export rendering. Existing custom presets and per-game assignments remain unchanged. Older saved projects retain their no-boost layout until you explicitly select the current built-in.
+
+### Guided setup and editing
+
+Welcome / setup now walks through folders, Auto Export game selection, and a readiness check. Save and open Studio commits the choices; Cancel leaves saved settings unchanged. FPS protection stays configured separately in Settings. Home explains Auto Export's current state, offers Pause/Resume/Start, and explains closing to the tray. The editor shows a four-step path from opening a clip to export; Trim clip focuses the timeline while Edit layout, Advanced positioning and More tools retain detailed controls. Try the demo on Home after setup.

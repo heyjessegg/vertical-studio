@@ -139,3 +139,9 @@ Custom games appear after you assign a saved preset in Manage presets. After
 saving an explicit game selection, check newly assigned games here to enable
 them. Clips discovered while unchecked are ignored, including waiting clips,
 and will not backfill when you re-enable the game. Manual export still works.
+GUIDED SETUP AND EDITING
+Welcome / setup walks through three steps: choose an existing recordings folder and a separate saved-video folder; check the games to export automatically; then check video tools and finish. Choose no games for manual editing only. FPS protection settings stay unchanged and can be edited in Settings. Check setup shows Ready to use before Save and open Studio commits your choices. Cancel leaves saved choices unchanged. Download video tools is available on the final step; TikTok WebView2 setup is optional for local editing. Then choose Try the demo on Home.
+
+Home shows a plain-language Auto Export status and Pause/Resume/Start action. Waiting for a game to close protects FPS; it is not an error. Activity shows individual queued clips. Closing the window keeps the app in the tray; use Exit Vertical Studio in the tray menu to fully quit.
+
+The editor follows Open a clip > Choose a preset > Trim > Export video. Trim clip focuses the timeline and explains its handles and split/delete controls. Edit layout reveals crop/element editing; Advanced positioning and More tools keep detailed controls available. Save project saves editable work, Save preset saves a reusable layout, and Export video creates an MP4.

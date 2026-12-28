@@ -303,7 +303,7 @@ partial class Studio:Form {
  public void Loop(){
  Log("Auto export started");
  while(!quit){
- try{Scan();string status=paused?"Paused":waitStatus.Length>0?waitStatus:pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status+(pending.Count>0?" / "+pending.Count+" queued":""),"");}
+ try{Scan();string status=paused?"Paused":autoSettings.AutoExportGames!=null&&autoSettings.AutoExportGames.Length==0?"No games selected for Auto Export":waitStatus.Length>0?waitStatus:pending.Count==0?"Watching for new clips":"Waiting for clips to finish or retry";SaveActivity(status,true);report(status+(pending.Count>0?" / "+pending.Count+" queued":""),"");}
  catch(Exception ex){Log(ex.Message);SaveActivity("Check clips folder: "+ex.Message,true);report("Check the clips folder","");System.Threading.Thread.Sleep(15000);}
  System.Threading.Thread.Sleep(2500);
  }
@@ -692,18 +692,35 @@ partial class Studio {
  }
  static bool Welcome(IWin32Window owner){
   var settings=FolderSettings.Load();using(var f=new Form{Text="Welcome to Vertical Studio",ClientSize=new Size(760,580),StartPosition=FormStartPosition.CenterParent,BackColor=Color.FromArgb(20,26,35),ForeColor=Color.White,Font=new Font("Segoe UI",10),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
-   L(f,"Turn recordings into vertical clips. Edit locally, then choose whether to publish.",20,18,710);
-   L(f,"Recordings folder",20,64,690);var clips=new TextBox{Bounds=new Rectangle(20,90,600,28),Text=settings.Clips};f.Controls.Add(clips);
-   L(f,"Saved videos folder (separate from recordings)",20,132,690);var exports=new TextBox{Bounds=new Rectangle(20,158,600,28),Text=settings.Exports};f.Controls.Add(exports);
-   Action<TextBox> browse=box=>{using(var picker=new FolderBrowserDialog{SelectedPath=box.Text})if(picker.ShowDialog(f)==DialogResult.OK)box.Text=picker.SelectedPath;};B(f,"Browse",632,88,106,()=>browse(clips));B(f,"Browse",632,156,106,()=>browse(exports));
-   L(f,"Pause Auto Export while these games are running:",20,201,710);var valorant=new CheckBox{Text="Valorant",Checked=settings.GameProcesses.IndexOf("VALORANT",StringComparison.OrdinalIgnoreCase)>=0,Bounds=new Rectangle(20,230,180,28)};var rocket=new CheckBox{Text="Rocket League",Checked=settings.GameProcesses.IndexOf("RocketLeague",StringComparison.OrdinalIgnoreCase)>=0,Bounds=new Rectangle(210,230,180,28)};f.Controls.Add(valorant);f.Controls.Add(rocket);
-   var state=new Label{Bounds=new Rectangle(20,272,716,80),Text=ComponentStatus()};f.Controls.Add(state);bool working=false;
-   var download=B(f,"Download video tools",20,364,224,()=>{});download.Click+=async(o,e)=>{if(working)return;working=true;f.Enabled=false;state.Text="Downloading verified FFmpeg 9.1 from Gyan's GitHub release (about 113 MB). Please wait...";try{await InstallVideoTools();state.Text=ComponentStatus();}catch(Exception ex){state.Text="Download failed: "+ex.Message;}finally{working=false;f.Enabled=true;}};
-   B(f,"WebView2 help",256,364,180,()=>Process.Start("https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution"));
-   B(f,"FFmpeg licensing",448,364,190,()=>Process.Start("https://ffmpeg.org/legal.html"));
-   L(f,"The optional tool download needs internet; editing has no ongoing service cost.\nSocial platforms require their own accounts and setup. No accounts connect here.\nTry the original demo from Clips > Open demo. It contains no gameplay or personal footage.",20,411,710).Height=76;
-   var done=B(f,"Save and open Studio",420,520,318,()=>{try{settings.Clips=FolderSettings.Absolute(clips.Text);settings.Exports=FolderSettings.Absolute(exports.Text);FolderSettings.CheckSeparate(settings.Clips,settings.Exports);var names=ParseGameProcesses(settings.GameProcesses).Where(n=>!n.StartsWith("VALORANT",StringComparison.OrdinalIgnoreCase)&&!n.Equals("RocketLeague",StringComparison.OrdinalIgnoreCase)).ToList();if(valorant.Checked){names.Add("VALORANT-Win64-Shipping");names.Add("VALORANT");}if(rocket.Checked)names.Add("RocketLeague");settings.GameProcesses=String.Join("; ",names);Directory.CreateDirectory(settings.Clips);settings.Save();f.DialogResult=DialogResult.OK;}catch(Exception ex){state.Text=ex.Message;}});
-   var cancel=B(f,"Cancel",20,520,180,()=>f.DialogResult=DialogResult.Cancel);f.CancelButton=cancel;f.FormClosing+=(o,e)=>{if(working)e.Cancel=true;};return f.ShowDialog(owner)==DialogResult.OK;
+   var heading=L(f,"1 of 3 / Choose your folders",20,18,710);heading.Font=new Font("Segoe UI",18,FontStyle.Bold);heading.Height=45;
+   var pages=new[]{new Panel(),new Panel(),new Panel()};foreach(var page in pages){page.SetBounds(20,78,718,360);f.Controls.Add(page);}
+   L(pages[0],"Choose where recordings live and where finished videos will be saved.",0,0,710);
+   L(pages[0],"Recordings folder",0,48,690);var clips=new TextBox{Bounds=new Rectangle(0,76,590,28),Text=settings.Clips,AccessibleName="Recordings folder"};pages[0].Controls.Add(clips);
+   L(pages[0],"Saved videos folder (separate from recordings)",0,124,690);var exports=new TextBox{Bounds=new Rectangle(0,152,590,28),Text=settings.Exports,AccessibleName="Saved videos folder"};pages[0].Controls.Add(exports);
+   Action<TextBox> browse=box=>{using(var picker=new FolderBrowserDialog{SelectedPath=box.Text})if(picker.ShowDialog(f)==DialogResult.OK)box.Text=picker.SelectedPath;};B(pages[0],"Browse",600,74,106,()=>browse(clips));B(pages[0],"Browse",600,150,106,()=>browse(exports));
+   L(pages[0],"Your original recordings stay in place. Existing clips are not automatically exported when you first choose a new folder. You can still open them manually.",0,212,700).Height=80;
+   L(pages[1],"Which games should export automatically?",0,0,700);
+   var games=new CheckedListBox{Bounds=new Rectangle(0,38,700,126),CheckOnClick=true,AccessibleName="Auto Export games"};
+   foreach(string game in new[]{"Valorant","Rocket League"}.Concat(LayoutLibrary.Rules().Select(r=>r.Game)).Concat(settings.AutoExportGames??new string[0]).GroupBy(LayoutLibrary.Key).Select(g=>g.First()))games.Items.Add(game,settings.ExportsGame(game));pages[1].Controls.Add(games);
+   L(pages[1],"Choose none for manual editing only. Unchecked games are ignored, including waiting clips; enabling them later does not export those clips. Custom games need an assigned preset.",0,184,700).Height=76;
+   L(pages[1],"Your FPS protection stays enabled: Auto Export waits for configured games to close. Change the game process list later in Settings. Auto Export never publishes online.",0,272,700).Height=76;
+   var tools=L(pages[2],ComponentStatus(),0,0,700);tools.Height=110;bool working=false,ready=false;int step=0;
+   var state=L(f,"",20,446,718);state.Height=62;state.ForeColor=Color.Aquamarine;
+   var download=B(pages[2],"Download video tools",0,124,224,()=>{});download.Click+=async(o,e)=>{if(working)return;working=true;f.Enabled=false;state.Text="Downloading verified video tools (about 113 MB)...";try{await InstallVideoTools();tools.Text=ComponentStatus();state.Text="Video tools are ready. Choose Check setup.";}catch(Exception ex){state.Text="Download failed. Check your connection and retry. "+ex.Message;}finally{working=false;f.Enabled=true;}};
+   B(pages[2],"WebView2 help",236,124,180,()=>Process.Start("https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution"));B(pages[2],"FFmpeg licensing",428,124,190,()=>Process.Start("https://ffmpeg.org/legal.html"));
+   L(pages[2],"Video tools are needed to preview and export. WebView2 is only needed for TikTok Studio. No account is needed to edit. After setup, Home > Try the demo walks you through your first export.",0,186,700).Height=76;
+   L(pages[2],"Closing the main window keeps Auto Export running in the tray. To fully quit, right-click its tray icon and choose Exit Vertical Studio.",0,280,700).Height=65;
+   var back=B(f,"Back",220,520,120,()=>{});var next=B(f,"Next",420,520,318,()=>{});var cancel=B(f,"Cancel",20,520,180,()=>f.DialogResult=DialogResult.Cancel);f.CancelButton=cancel;
+   Action show=()=>{for(int i=0;i<pages.Length;i++)pages[i].Visible=i==step;heading.Text=(step+1)+" of 3 / "+new[]{"Choose your folders","Choose Auto Export games","Check and finish"}[step];back.Enabled=step>0;next.Text=step<2?"Next":ready?"Save and open Studio":"Check setup";state.Text="";};
+   back.Click+=(o,e)=>{if(step>0){step--;ready=false;show();}};
+   next.Click+=(o,e)=>{try{
+    if(step==0){settings.Clips=FolderSettings.Absolute(clips.Text);settings.Exports=FolderSettings.Absolute(exports.Text);settings.Validate();}
+    if(step<2){step++;show();return;}
+    settings.AutoExportGames=games.CheckedItems.Cast<string>().ToArray();settings.Validate();EnsureTools();
+    if(!ready){ready=true;next.Text="Save and open Studio";state.Text="Ready to use. Your folders and video tools work. Auto Export: "+(settings.AutoExportGames.Length==0?"off (manual editing only)":String.Join(", ",settings.AutoExportGames))+". Nothing is saved until you finish.";return;}
+    settings.Save();f.DialogResult=DialogResult.OK;
+   }catch(Exception ex){ready=false;next.Text=step<2?"Next":"Check setup";state.Text="Setup needs attention: "+ex.Message;}};
+   show();f.FormClosing+=(o,e)=>{if(working)e.Cancel=true;};return f.ShowDialog(owner)==DialogResult.OK;
   }
  }
  static string CreateDemo(){

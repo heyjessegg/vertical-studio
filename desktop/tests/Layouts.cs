@@ -252,7 +252,7 @@ class LayoutTests {
  form.Shown+=async(o,e)=>{try{
  await WaitDesigner(form);Check(Application.OpenForms.Count==1&&form.Text.StartsWith("Vertical Studio / Editor"),"Startup did not open one editor workspace");
  Check(((ComboBox)field("presets")).SelectedIndex==1&&!((Control)field("quickSettingsButton")).Visible,"Simple startup or default built-in missing");
- Check(!((Control)field("inspectorPanel")).Visible&&((Panel)field("toolbar")).Height==54,"Default screen exposed advanced controls");
+ Check(!((Control)field("inspectorPanel")).Visible&&!(bool)field("toolsExpanded")&&((Control)field("workflowHint")).Visible,"Default screen exposed advanced controls or hid the editing guide");
  using(var screenshot=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(screenshot,new Rectangle(Point.Empty,form.Size));screenshot.Save(Path.Combine(root,"simple-workspace.png"));}
  string beforeView=(string)call("Snapshot",new object[0]);((Button)field("layoutToggle")).PerformClick();((Button)field("toolsToggle")).PerformClick();Check(((Control)field("inspectorPanel")).Visible&&(string)call("Snapshot",new object[0])==beforeView,"Editing view changed the preset or failed to reveal controls");
  var toolbar=(Panel)field("toolbar");foreach(string name in new[]{"Open clips","Export video (MP4)"})Check(toolbar.Controls.OfType<Button>().Any(b=>b.Text==name&&b.Visible),"Workspace action missing: "+name);

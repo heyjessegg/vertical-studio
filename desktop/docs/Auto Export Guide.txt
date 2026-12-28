@@ -49,3 +49,5 @@ A newly enabled custom game ignores recordings already present on its first watc
 Custom layouts use the same activity view, retries and duplicate protection. Their output names use the game, source file modification time and preset name. No social upload is triggered. Preserve Layouts (presets, copied images and AutoExport.json) and the entire Auto Export state folder when moving the installation. A malformed or missing assigned preset produces an error rather than silently using another layout.
 
 Custom presets can include the Valorant automatic kill-feed and Rocket League boost-meter elements from Add crop... in the designer. Assigned Auto Export layouts render those elements with the same behavior as manual exports. Merely choosing a preset in the main dropdown does not change an Auto Export assignment.
+
+Home now shows a plain-language status and Pause/Resume/Start action. The setup wizard selects eligible games separately from the Settings list of game processes used for FPS protection. Choosing no games keeps automatic export off and displays No games selected rather than Watching. Tray behavior and existing processed-clip protection are unchanged.
