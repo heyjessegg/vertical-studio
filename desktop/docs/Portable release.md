@@ -5,13 +5,13 @@ social API publishing still needs separate developer-account setup. Clean-PC and
 high-DPI acceptance are not yet complete. Download only from the official
 [GitHub releases](https://github.com/heyjessegg/vertical-studio/releases).
 
-Preview 5 adds Settings > Auto Export games: choose Valorant, Rocket League and assigned custom games, or uncheck all to stop automatic exports. Existing installations retain their previous behavior until the checklist is saved. Clips discovered while unchecked are ignored without later backfill.
+Preview 6 adds guided three-step setup, a readiness check, clearer Auto Export status with Pause/Resume controls on Home, and an editing path with a Trim clip shortcut. Advanced layout controls remain available. Settings > Auto Export games lets you choose Valorant, Rocket League and assigned custom games, or uncheck all to stop automatic exports. Existing installations retain their previous behavior until the checklist is saved. Clips discovered while unchecked are ignored without later backfill.
 
 It includes verified in-app updates, live trim-boundary previews, Rocket League w/ Boost, the unified editor, visual presets, saved projects/recovery, timeline zoom and frame stepping, and export progress/cancellation. Older saved projects and custom presets retain their layouts. See Instructions/Quick Start.txt for controls.
 
 Extract the whole ZIP into a writable folder, then open VerticalStudio.exe. Do not run it inside the ZIP or Program Files. Windows 10/11 x64 with .NET Framework 4.8 is required.
 
-Welcome / setup helps choose recordings and saved-video folders and the games that pause Auto Export. Existing clips are not automatically exported on first launch; new recordings are watched. Startup is optional in Settings. Closing the main window hides it to the tray; use Exit Vertical Studio to quit.
+Welcome / setup walks through recordings and saved-video folders, games eligible for Auto Export, and video-tool readiness. Save and open Studio commits your choices; Cancel leaves saved choices unchanged. FPS protection stays separate in Settings. Existing clips are not automatically exported on first launch; new recordings are watched. Startup is optional in Settings. Closing the main window hides it to the tray; use Exit Vertical Studio to quit.
 
 Video tools are required for editing. Existing local or Medal tools still work. Without them, choose Download video tools in Welcome / setup. This downloads FFmpeg 9.1 essentials directly from Gyan's GitHub release and checks a pinned SHA-256 before installation. The full upstream package, including its license and documentation, stays in Tools. An interrupted or failed download installs nothing. Internet and roughly 500 MB of temporary free space are needed. Editing has no recurring service fee.
 
