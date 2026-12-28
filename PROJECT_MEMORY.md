@@ -326,3 +326,11 @@ StudioButton in Studio.cs provides shared button borders, hover/pressed colours,
 Verification: Windows build, the complete offline suite and deployment fixtures passed. Expanded synthetic UI checks cover cancel, completion thumbnail/details, minimum-size actions, trim-error guidance, read-only technical details, explicit retry preserving earlier output, moved-result guards and the local publishing handoff. Completion/error, Activity and Settings fixture screenshots were inspected. Social checks used mocks/local browser fixtures; no personal clip was uploaded and no live post was made.
 
 The configured installation was updated through desktop/deploy.ps1 after graceful shutdown. All 15 installed program files matched the tested build. Seven settings/preset/project files retained their hashes; three inventoried videos retained their sizes and modification times. The installed app was restarted in the tray, with one process and fresh Watching for new clips activity. Clean-PC and actual display-scaling acceptance remain outstanding; this task did not rebuild or replace the public preview-6 ZIP.
+
+## Portable preview 7 - 2026-12-28
+
+Prepare the public download with export progress/error guidance, the saved-video completion card and shared visual styling. Advance the runtime version to 0.1.0-preview.7 for existing updater discovery. Package only the reviewed public allowlist with a clean source manifest and checksum; retain older releases. This packaging-only refresh leaves the already-functional owner installation and Auto Export running.
+
+Verify the Windows build/offline suite, final archive inventory/rejection fixtures, extracted setup/demo export and current editor/export flows, then preview-6 updater compatibility in synthetic storage. After publication, check the public download and update discovery. Clean-PC, actual-DPI and live-social acceptance remain separate outstanding checks.
+
+Windows build and complete offline suite passed for preview 7. The candidate ZIP passed its 19-file inventory, length and hash checks. Final packaging will use the clean reviewed revision and must pass fresh extraction and previous-public-updater compatibility before publication. All clip fixtures were synthetic and social checks mocked; no personal recordings or live social actions were used.
