@@ -521,3 +521,11 @@ Verification: Windows build, complete offline suite and deployment fixtures pass
 The configured installation was gracefully updated and all 15 program files matched the build. Seven existing settings/preset/project files retained their hashes and three inventoried videos retained their sizes/timestamps. Two new local built-in-derived Twitch preset copies were created for the owner's supplied channel, with the banner above gameplay/feed; existing presets and per-game assignments were preserved. Personal channel values and these local presets stay out of GitHub. Public preview-7 assets remain unchanged.
 
 After deployment, one installed background process was restarted and fresh activity reported Watching for new clips.
+
+## Portable preview 8 - 2026-12-28
+
+Prepare the public download with reusable Twitch banner/tag overlays and all preceding export, setup and editor improvements. Runtime version advances to 0.1.0-preview.8 for updater discovery. The public archive contains generic overlay functionality only; personal channel presets remain local. Preserve the clean source manifest, checksum and fixed package allowlist, and retain earlier releases. This packaging refresh leaves the already-updated owner installation and Auto Export running.
+
+Release checks include Windows build/full offline tests, archive inventory/rejection fixtures, extracted setup/demo export and overlay rendering, existing editor/export workflows, and preview-7 updater compatibility in synthetic storage. Verify the public download and update discovery after publication. Clean-PC, actual display-scaling and live-social acceptance remain outstanding.
+
+Windows build and complete offline suite passed, including Twitch overlay validation/rendering and all existing export, project, watcher and mocked publishing checks. The candidate ZIP passed its 19-file inventory/length/hash check. Final packaging must use the reviewed clean revision, with fresh extraction and previous-updater compatibility checks before publication. PortableOverlays.cs additionally verifies both styles in encoded MP4 frames from the shipped assembly using only the synthetic demo.
