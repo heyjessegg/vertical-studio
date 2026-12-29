@@ -4,6 +4,12 @@ Push-Location $PSScriptRoot
 try {
     if(@(Get-ChildItem out -Filter *.exe -Recurse -File).Count -ne 1 -or !(Test-Path out\VerticalStudio.exe)){throw 'Build must contain only the unified application executable'}
     $cc = "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    $authRun=Join-Path $PSScriptRoot ('.cache\google-reconnect-'+[guid]::NewGuid())
+    New-Item -ItemType Directory -Path $authRun | Out-Null
+    & $cc /nologo /main:GoogleReconnectQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$authRun\GoogleReconnect.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\GoogleReconnect.cs
+    if ($LASTEXITCODE) {throw 'Google reconnect fixture build failed'}
+    & "$authRun\GoogleReconnect.exe" $authRun
+    if ($LASTEXITCODE) {throw 'Google reconnect checks failed'}
     $bin = (Get-ChildItem "$env:LOCALAPPDATA\Medal\recorder-*\ffmpeg7.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).Directory.FullName
     if (!$bin) {throw 'Medal recorder tools not found'}
     $run = Join-Path $PSScriptRoot ('.cache\run-' + [guid]::NewGuid())

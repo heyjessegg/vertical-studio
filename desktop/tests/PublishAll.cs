@@ -13,13 +13,13 @@ class AllPublishQA {
  static BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
  static string shots;static bool approve;static Action onReview;static int reviews,browser;static string reviewText="";public static List<string> Messages=new List<string>();
  static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
- public static bool Review(Form dialog){reviews++;reviewText=dialog.Controls.OfType<TextBox>().Single().Text;dialog.Shown+=(o,e)=>{if(reviews==2){using(var shot=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(shot,new Rectangle(Point.Empty,dialog.Size));shot.Save(Path.Combine(shots,"combined-review.png"));}}if(onReview!=null)onReview();dialog.Controls.OfType<Button>().Single(b=>approve?b.Text.StartsWith("Confirm "):b.Text=="Cancel").PerformClick();};return dialog.ShowDialog()==DialogResult.OK;}
+ public static bool Review(Form dialog){reviews++;reviewText=dialog.Controls.OfType<TextBox>().Single().Text;dialog.Shown+=(o,e)=>{if(reviews==2){using(var shot=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(shot,new Rectangle(Point.Empty,dialog.Size));shot.Save(Path.Combine(shots,"combined-review.png"));}}if(reviewText.Contains("Google rejected the saved YouTube sign-in")){Check(dialog.Controls.OfType<Button>().Any(b=>b.Text=="Reconnect YouTube"),"Reconnect shortcut missing");Check(!dialog.Controls.OfType<Button>().Single(b=>b.Text.StartsWith("Confirm ")).Enabled,"Rejected account could confirm an upload");using(var shot=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(shot,new Rectangle(Point.Empty,dialog.Size));shot.Save(Path.Combine(shots,"reconnect-review.png"));}}if(onReview!=null)onReview();dialog.Controls.OfType<Button>().Single(b=>approve?b.Text.StartsWith("Confirm "):b.Text=="Cancel").PerformClick();};return dialog.ShowDialog()==DialogResult.OK;}
  public static void Studio(string file,string caption){Check(File.Exists(file)&&caption=="TikTok caption","TikTok handoff lost its file or caption");browser++;}
  class Mock:HttpMessageHandler {
- public int Youtube,Instagram,Published;public bool FailYoutube,WaitInstagram,Mismatch;public string YoutubeBody="",InstagramBody="";
+ public int Youtube,Instagram,Published;public bool FailYoutube,WaitInstagram,Mismatch,RejectLogin;public string YoutubeBody="",InstagramBody="";
  protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancel){
  string url=request.RequestUri.AbsoluteUri,body=request.Content==null?"":await request.Content.ReadAsStringAsync(),result="{}";var response=new HttpResponseMessage(HttpStatusCode.OK);
- if(url=="https://oauth2.googleapis.com/token")result="{\"access_token\":\"synthetic-access\"}";
+ if(url=="https://oauth2.googleapis.com/token"){if(RejectLogin){response.StatusCode=HttpStatusCode.BadRequest;result="{\"error\":\"invalid_grant\"}";}else result="{\"access_token\":\"synthetic-access\"}";}
  else if(url.Contains("youtube/v3/channels"))result="{\"items\":[{\"id\":\"channel\",\"snippet\":{\"title\":\""+(Mismatch?"other":"test")+"\"}}]}";
  else if(url.Contains("fields=id,username"))result="{\"id\":\"123456\",\"username\":\"test\"}";
  else if(url.Contains("upload/youtube")){Youtube++;YoutubeBody=body;if(FailYoutube)throw new HttpRequestException("Simulated lost upload response");response.Headers.Location=new Uri("https://www.googleapis.com/test-upload");}
@@ -51,6 +51,7 @@ class AllPublishQA {
  d=Draft();d.selected=new[]{false,true,false};mock.WaitInstagram=true;set(d);await run();Check(d.pendingId=="3333"&&d.pendingCaption=="Instagram caption"&&mock.Published==2,"Pending processing lost recovery state");mock.WaitInstagram=false;
  Social.Forget(1);approve=false;d=Draft();set(d);await run();Check(reviewText.Contains("Connect Instagram in Accounts"),"Missing connection was not explained");
  approve=false;set(Draft());((ComboBox)field("privacy")).SelectedIndex=0;((ComboBox)field("audience")).SelectedIndex=2;await run();Check(reviewText.Contains("private")&&reviewText.Contains("Made for kids")&&mock.Youtube==2,"Explicit YouTube overrides were ignored");
+ mock.RejectLogin=true;d=Draft();d.selected=new[]{true,false,false};set(d);approve=false;await run();Check(reviewText.Contains("Reconnect YouTube")&&mock.Youtube==2&&String.IsNullOrEmpty(d.status[0]),"Expired sign-in lacked guidance or started an upload");mock.RejectLogin=false;
  d=Draft();d.selected=new[]{true,false,false};set(d);approve=true;onReview=()=>File.SetLastWriteTimeUtc(clip,DateTime.UtcNow.AddMinutes(-5));await run();Check(mock.Youtube==2&&Messages.Count==1,"Changed clip reached upload");onReview=null;
  }catch(Exception ex){failure=ex;}finally{form.Close();}};Application.Run(form);
  }

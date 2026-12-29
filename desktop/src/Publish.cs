@@ -51,6 +51,15 @@ static class Social {
  public sealed class AccessBlocked:Exception{
  public AccessBlocked():base("Meta blocked Vertical Studio API access (200/5258005). Check Facebook sign-in and the Meta app dashboard for alerts. Use Open website to upload manually."){}
  }
+ sealed class GoogleGrantRejected:Exception {public GoogleGrantRejected():base("invalid_grant"){} }
+ public sealed class YouTubeSignInRequired:Exception {
+  public YouTubeSignInRequired():base("Google rejected the saved YouTube sign-in. Open Accounts > YouTube > Reconnect YouTube, sign in again, then review this clip again. No YouTube upload was started."){}
+ }
+ public static bool CanReconnectGoogle{get{try{var saved=Read(0);return Get(saved,"client")!=""&&Get(saved,"secret")!="";}catch{return false;}}}
+ static Map GoogleClient(string path){
+  if(path==null){var saved=Read(0);return new Map{{"client_id",Need(saved,"client")},{"client_secret",Need(saved,"secret")}};}
+  var cfg=Parse(File.ReadAllText(path));if(cfg==null||!cfg.ContainsKey("installed")||!(cfg["installed"] is Map))throw new Exception("Choose a Google Desktop app client JSON file.");return (Map)cfg["installed"];
+ }
  public sealed class WaitingReel:Exception{
  public bool Blocked;
  public string Container;
@@ -90,6 +99,7 @@ static class Social {
  string raw=await response.Content.ReadAsStringAsync();
  Map m=null;try{m=Parse(raw);}catch{}
  if(!response.IsSuccessStatusCode){
+ if(url==google&&Get(m,"error")=="invalid_grant")throw new GoogleGrantRejected();
  if((request.RequestUri.Host=="graph.facebook.com"||request.RequestUri.Host=="graph.instagram.com"||request.RequestUri.Host=="rupload.facebook.com")&&m!=null&&m.ContainsKey("error")){
  var meta=m["error"] as Map;
  if(Get(meta,"code")=="200"&&Get(meta,"error_subcode")=="5258005")throw new AccessBlocked();
@@ -133,12 +143,11 @@ static class Social {
  await stream.WriteAsync(header,0,header.Length);await stream.WriteAsync(body,0,body.Length);
  }catch(IOException){}catch(ObjectDisposedException){}
  }
+ static Action<string> googleBrowser=url=>Process.Start(url);
  public static async Task GoogleLogin(string path){
  string step="Reading the Google Desktop client";Stage(step);
  try{
- var cfg=Parse(File.ReadAllText(path));
- if(!cfg.ContainsKey("installed"))throw new Exception("Choose a Google Desktop app client JSON file.");
- var settings=(Map)cfg["installed"];string client=Need(settings,"client_id"),secret=Need(settings,"client_secret");
+ var settings=GoogleClient(path);string client=Need(settings,"client_id"),secret=Need(settings,"client_secret");
  string state=RandomKey(),verifier=RandomKey(),challenge;
  using(var sha=SHA256.Create())challenge=Url64(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
  step="Starting the local sign-in window";Stage(step);
@@ -146,7 +155,7 @@ static class Social {
  try{
  string redirect="http://127.0.0.1:"+((IPEndPoint)listener.LocalEndpoint).Port+"/";
  string url="https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=select_account%20consent&client_id="+Uri.EscapeDataString(client)+"&redirect_uri="+Uri.EscapeDataString(redirect)+"&scope="+Uri.EscapeDataString("https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly")+"&state="+state+"&code_challenge="+challenge+"&code_challenge_method=S256";
- Process.Start(url);
+ googleBrowser(url);
  step="Waiting for Google to return to this PC";Stage(step);
  Task limit=Task.Delay(600000);
  while(true){
@@ -246,7 +255,7 @@ static class Social {
  SaveTikTok(saved,fresh);if(!Allowed(saved,"video.upload"))throw new Exception("Draft permission is missing.");
  }}
  if(n!=0)return Need(saved,"token");
- return Need(await Send("POST",google,"",Form("client_id",Need(saved,"client"),"client_secret",Need(saved,"secret"),"refresh_token",Need(saved,"refresh"),"grant_type","refresh_token")),"access_token");}
+ try{return Need(await Send("POST",google,"",Form("client_id",Need(saved,"client"),"client_secret",Need(saved,"secret"),"refresh_token",Need(saved,"refresh"),"grant_type","refresh_token")),"access_token");}catch(GoogleGrantRejected){throw new YouTubeSignInRequired();}}
  public static string SavedUser(int n){try{return Get(Read(n),"user");}catch{return "";}}
  const string Unified="https://graph.facebook.com/v25.0/";
  static string AccountId(string token){
@@ -623,10 +632,11 @@ class Publish:Form{
  if(current==null)return;MessageBox.Show(this,current.history.Count==0?"No posts recorded for this clip.":String.Join("\n",current.history.AsEnumerable().Reverse()),"History for "+Path.GetFileName(file));}
 
 
- void Accounts(){
+ void Accounts(){Accounts(page);}
+ void Accounts(int preferred){
  using(var dialog=new Form()){
  Style(dialog);dialog.Text="Accounts   /   Vertical Studio";dialog.ClientSize=new Size(594,460);
- var p=new ComboBox();Options(dialog,p,platforms,20,20,240);p.SelectedIndex=page;
+ var p=new ComboBox();Options(dialog,p,platforms,20,20,240);p.SelectedIndex=preferred;
  var account=L(dialog,"",20,65,550,38,true);
  var help=L(dialog,"",20,110,549,94);
  var idLabel=L(dialog,"Instagram account ID",20,159,189,28);
@@ -636,25 +646,28 @@ class Publish:Form{
  var state=L(dialog,"",20,302,550,80);
  bool connecting=false;
  var connect=B(dialog,"Connect",20,252,174,()=>{},true);
- var forget=B(dialog,"Disconnect",204,252,149,()=>{if(Confirm("Remove the saved "+platforms[p.SelectedIndex]+" login from this PC?")){Social.Forget(p.SelectedIndex);account.Text="Disconnected";state.Text="Local login removed. Revoke app access separately in your account settings.";}});
+ bool chooseGoogleClient=false;var changeClient=B(dialog,"Change client JSON",20,207,190,()=>{chooseGoogleClient=true;connect.PerformClick();});
+ Action refresh=null;var forget=B(dialog,"Disconnect",204,252,149,()=>{if(Confirm("Remove the saved "+platforms[p.SelectedIndex]+" login from this PC?")){Social.Forget(p.SelectedIndex);refresh();account.Text="Disconnected";state.Text="Local login removed. Revoke app access separately in your account settings.";}});
  B(dialog,"Developer site",363,252,207,()=>Process.Start(Social.Setup[p.SelectedIndex]));
  B(dialog,"Open setup guide",20,395,220,()=>Process.Start("notepad.exe",Q(Path.Combine(Social.Home,"Instructions","Publishing.txt"))));
  B(dialog,"Done",420,395,150,()=>dialog.Close());
- Action refresh=()=>{
+ refresh=()=>{
  int n=p.SelectedIndex;account.Text=Social.Configured(n)?"Saved on this PC: "+Social.SavedUser(n):"Browser mode available   /   No account connected";
  token.Clear();token.Visible=n!=0;
  help.Height=n==1?45:94;igID.Visible=idLabel.Visible=accessLabel.Visible=n==1;
  token.Left=n==1?215:20;token.Width=n==1?355:550;
  if(n==1){string who=Social.SavedUser(1);int idx=who.LastIndexOf(" (");igID.Text=idx>=0?who.Substring(idx+2).TrimEnd(')'):"";}
- connect.Text=n==0?"Choose client JSON":n==2?"Connect TikTok":"Verify and save";
- help.Text=n==0?"Enable YouTube Data API v3 in Google Cloud. Choose an OAuth Desktop client JSON file here, then sign in with Google in your browser.":n==1?"Unified Login: enter your numeric Instagram ID and token. Legacy Instagram Login: leave the ID blank.":"Choose Connect TikTok to sign in with Login Kit. Leave the field below blank unless you already have a user access token.";
+ changeClient.Visible=n==0&&Social.CanReconnectGoogle;
+ connect.Text=n==0?(Social.CanReconnectGoogle?"Reconnect YouTube":"Choose client JSON"):n==2?"Connect TikTok":"Verify and save";
+ help.Text=n==0?(Social.CanReconnectGoogle?"Reconnect uses your saved client configuration. Sign in with Google again and choose the intended YouTube channel. Your clips, captions and upload history stay intact; reconnecting never uploads a video.":"Enable YouTube Data API v3 in Google Cloud. Choose an OAuth Desktop client JSON file here, then sign in with Google in your browser."):n==1?"Unified Login: enter your numeric Instagram ID and token. Legacy Instagram Login: leave the ID blank.":"Choose Connect TikTok to sign in with Login Kit. Leave the field below blank unless you already have a user access token.";
  state.Text=n==0&&Social.LastLogin()!=""&&!Social.Configured(0)?Social.LastLogin():"Use your own developer credentials only. Never enter a password here. Windows protects saved credentials for your user account.";};
  p.SelectedIndexChanged+=(o,e)=>refresh();refresh();
  dialog.FormClosing+=(o,e)=>{if(connecting)e.Cancel=true;};
  connect.Click+=async(o,e)=>{
- int n=p.SelectedIndex;try{
+ int n=p.SelectedIndex;bool reuseGoogle=n==0&&Social.CanReconnectGoogle&&!chooseGoogleClient;chooseGoogleClient=false;try{
  if(n==2&&token.Text.Trim()==""){var result=ConnectTikTok(dialog);refresh();state.Text=result;return;}
  connecting=true;dialog.Enabled=false;state.Text="Connecting...";if(n==0){
+ if(reuseGoogle){state.Text="Finish signing in through Google. Keep this window open. You have ten minutes.";await Social.GoogleLogin(null);}else
  using(var picker=new OpenFileDialog{Filter="Desktop OAuth client|*.json"}){if(picker.ShowDialog(dialog)!=DialogResult.OK){refresh();return;}state.Text="Finish signing in through Google. Keep this window open. You have ten minutes.";await Social.GoogleLogin(picker.FileName);}
  }else if(n==1)await Social.SetInstagram(igID.Text.Trim(),token.Text.Trim());else await Social.SetToken(n,token.Text.Trim());refresh();state.Text="Account verified and saved.";
  }catch(Exception ex){state.Text="Connection failed. "+ex.Message;if(n==0)MessageBox.Show(dialog,state.Text,"YouTube connection");}finally{token.Clear();dialog.Enabled=true;connecting=false;}};
@@ -758,7 +771,7 @@ class Publish:Form{
  finally{busy=false;Enabled=true;ShowState();}
  }
  class PublishTarget {
- public int Platform;public string Caption,Title,Privacy,User="",Token="",Blocked="",Result="";public bool Kids;
+ public int Platform;public string Caption,Title,Privacy,User="",Token="",Blocked="",Result="";public bool Kids,Reconnect;
  }
  static string CombinedBlock(PostDraft draft,int n){
  if(n==1&&!String.IsNullOrEmpty(draft.pendingId))return "An Instagram upload is saved. Use Check saved upload; do not resend.";
@@ -776,7 +789,7 @@ class Publish:Form{
  if(n==1&&t.Caption.Length>2200){t.Blocked="Shorten the Instagram caption to 2,200 characters.";continue;}
  if(n==2){t.User="Account signed into TikTok Studio — check it before Post";continue;}
  if(!Social.Configured(n)){t.Blocked="Connect "+platforms[n]+" in Accounts first. The individual browser workflow remains available.";continue;}
- try{t.Token=await Social.Token(n);t.User=await Social.Identity(n,t.Token);if(t.User!=Social.SavedUser(n))throw new IOException("Account changed. Reconnect before uploading.");}catch(Exception ex){t.Blocked="Account check failed: "+ex.Message;}
+ try{t.Token=await Social.Token(n);t.User=await Social.Identity(n,t.Token);if(t.User!=Social.SavedUser(n))throw new IOException("Account changed. Reconnect before uploading.");}catch(Exception ex){t.Reconnect=ex is Social.YouTubeSignInRequired;t.Blocked="Account check failed: "+ex.Message;}
  }
  return targets;
  }
@@ -790,6 +803,7 @@ class Publish:Form{
  L(dialog,"Uploads run independently. A failure does not undo another platform's result.\nExisting uploads are skipped to prevent duplicates. Scheduling remains in the individual YouTube review.",20,520,720,68);
  var cancel=B(dialog,"Cancel",20,600,180,()=>dialog.DialogResult=DialogResult.Cancel);dialog.CancelButton=cancel;dialog.ActiveControl=cancel;
  int ready=targets.Count(t=>t.Blocked=="");var go=B(dialog,"Confirm "+ready+" uploads / publications",270,600,470,()=>dialog.DialogResult=DialogResult.OK,true);go.Enabled=ready>0;
+ if(targets.Any(t=>t.Reconnect))B(dialog,"Reconnect YouTube",780,600,240,()=>{dialog.DialogResult=DialogResult.Cancel;BeginInvoke(new Action(()=>{if(!IsDisposed)Accounts(0);}));});
  return dialog.ShowDialog(this)==DialogResult.OK;
  }}
  async Task<string> PrepareStudioVideo(string originalPath,string identity){

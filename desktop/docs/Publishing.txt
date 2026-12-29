@@ -87,3 +87,8 @@ Individual direct uploads, combined publication and the TikTok Studio upload act
 
 Trim before posting
 Select an unpublished finished video and choose Trim video. Scrub to a boundary and choose Start here / End here, or enter seconds. Save trim to this video replaces the file after local processing and keeps a uniquely named .before-trim.bak beside it. The existing crop and overlays are preserved. Review the result before upload. Existing upload status/pending recovery blocks replacement to protect duplicate tracking. Captions and destination selections are retained; platform copies of previously published videos cannot be changed this way.
+
+YouTube sign-in needs reconnecting
+If publishing reports that Google rejected the saved YouTube sign-in (invalid_grant), choose Accounts > YouTube > Reconnect YouTube. The combined review also has a Reconnect YouTube shortcut that cancels that review and opens Accounts. Sign in through Google and choose the intended channel, then review the clip again. Reconnecting reuses the saved Desktop client configuration; Change client JSON remains available if that configuration changed. It does not send a video, erase captions/history or automatically retry publishing. Cancelling or failing sign-in leaves the previously saved login in place.
+
+Google can expire or revoke refresh tokens. For external OAuth projects in Testing, refresh tokens with YouTube scopes normally expire after seven days. Reconnect when required; changing the app version cannot renew a rejected Google authorization. Changing Google Cloud publishing/verification settings is a separate owner task, not an automatic app change. Reference: https://developers.google.com/identity/protocols/oauth2
