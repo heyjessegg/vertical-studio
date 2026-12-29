@@ -17,6 +17,8 @@ Launch **VerticalStudio.exe** for the editor, Auto Export and publishing. Auto E
 
 **Auto Export waits until your games are closed.** Valorant and Rocket League are recognized by default, including minimized games. Clips remain queued while any listed game is running, then export after a short cooldown. If you reopen a game during an automatic export, its unfinished render stops and restarts from the beginning later. Settings lets you add other games' executable names from Task Manager. Manual exports remain under your control.
 
+**Ready to review** on Home and the sidebar collects completed automatic exports with thumbnails, game, duration and detected events. Select a video to preview it; click a gold timeline marker or use the event jump list. **Adjust trim** keeps the rendered layout and original backup; **Share** opens the existing publishing review without uploading. **Dismiss** hides an item without deleting its video; **Show dismissed** lets you restore it. Earlier exports have no invented markers. Keep the local Reviews folder when moving the app.
+
 Open **Auto Export activity** in the editor or **Auto Export activity** in the tray menu to see waiting, exporting, completed and failed clips. The view refreshes automatically and shows progress, retry times, failure details and saved-file locations. It keeps up to 200 recent historical entries plus the current queue. History starts with this update, and opening the view does not start Auto Export.
 
 [Developer and AI handoff](desktop/HANDOFF.md) · [Code map and maintenance rules](AGENTS.md) · [Website](https://heyjessegg.github.io/vertical-studio/)

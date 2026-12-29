@@ -543,6 +543,7 @@ class Publish:Form{
  if(current.status.Any(x=>!String.IsNullOrEmpty(x))||!String.IsNullOrEmpty(current.pendingId)){MessageBox.Show(this,"This clip already has upload or publication history. Finish its recovery first; trim an unpublished copy to keep duplicate protection intact.","Trim saved video");return;}
  SaveDraft();busy=true;try{if(Studio.TrimFinishedDialog(this,file)){key=Id(file);SaveDraft();webCopies.Clear();status.Text="Trim saved to the same video. Original backup kept beside it. Review before posting.";}}finally{busy=false;}SelectClip();
  }
+ public void TrimReviewedFile(string path){if(busy||current==null||!String.Equals(file,path,StringComparison.OrdinalIgnoreCase))return;TrimSaved();}
  void Pick(){using(var d=new OpenFileDialog{InitialDirectory=root,Multiselect=true,Filter="Finished videos|*.mp4"})if(d.ShowDialog()==DialogResult.OK)Fill(d.FileNames.Concat(grid.Rows.Cast<DataGridViewRow>().Select(r=>(string)r.Tag)).ToArray());}
  async void SelectClip(){
  if(loading||grid.CurrentRow==null||busy)return;int version=++seq;

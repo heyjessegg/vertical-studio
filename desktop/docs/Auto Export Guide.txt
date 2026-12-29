@@ -61,3 +61,10 @@ Publishing > Trim video edits an unpublished finished video in place. Choose Sta
 
 Rocket League auto-trimming
 In Settings, choose Goals, Saves and/or Assists. Check Rocket League in Auto Export games too. Uncheck all event choices to export full clips. Each selected detected event keeps 5 seconds before and 3 after; overlaps merge. Uses the assigned preset and overlays. Requires visible English personal stat notifications and Windows English OCR. Other languages, hidden/scaled HUDs or OCR errors can miss events: always review before posting. No detections keeps the full clip. Missing OCR/scan errors retain the source and appear in Activity for retry. Local processing only; no subscription or automatic social upload.
+
+READY TO REVIEW
+Open Ready to review from Home or the sidebar. New completed Auto Export videos appear with a thumbnail, game, duration and recorded event summary. Select one to play it; click a gold timeline marker or choose an event from the jump list to seek. Markers refer to the finished video after removed sections are joined, not the original source times. Playback moves the playhead. Detected moments are candidates and still need your review.
+
+Adjust trim opens the existing guarded Publishing trim tool: it keeps your rendered layout, replaces the same unpublished video and saves the original backup. Markers inside the retained range move with the trim. Share opens Publishing for that video; it never starts an upload or posts automatically. Dismiss only hides the inbox item. Show dismissed > Restore brings it back without touching the video or Auto Export ledger.
+
+Earlier completed exports retained in Activity are included when available, with no invented event markers. Missing files stay identifiable. Changed videos hide stale markers. Inbox data stays locally in Reviews/Inbox; preserve Reviews when moving the app. Source recordings opened in Editor can show their original event timestamps from this metadata. Existing highlight projects with no event timestamps remain supported.

@@ -148,3 +148,10 @@ The editor follows Open a clip > Choose a preset > Trim > Export video. Trim cli
 
 TWITCH OVERLAYS
 Edit layout > Add element > Twitch banner or Twitch tag. Enter your channel name or twitch.tv channel URL. Drag/resize it, edit the channel/colour/size, or hide/delete it like other elements. Save a preset copy to reuse it. Assign the copy in Auto Export games if you want it on automatic clips. These full-clip overlays do not check whether you are live and need no Twitch login.
+
+READY TO REVIEW
+Open Ready to review from Home or the sidebar. New completed Auto Export videos appear with a thumbnail, game, duration and recorded event summary. Select one to play it; click a gold timeline marker or choose an event from the jump list to seek. Markers refer to the finished video after removed sections are joined, not the original source times. Playback moves the playhead. Detected moments are candidates and still need your review.
+
+Adjust trim opens the existing guarded Publishing trim tool: it keeps your rendered layout, replaces the same unpublished video and saves the original backup. Markers inside the retained range move with the trim. Share opens Publishing for that video; it never starts an upload or posts automatically. Dismiss only hides the inbox item. Show dismissed > Restore brings it back without touching the video or Auto Export ledger.
+
+Earlier completed exports retained in Activity are included when available, with no invented event markers. Missing files stay identifiable. Changed videos hide stale markers. Inbox data stays locally in Reviews/Inbox; preserve Reviews when moving the app. Source recordings opened in Editor can show their original event timestamps from this metadata. Existing highlight projects with no event timestamps remain supported.

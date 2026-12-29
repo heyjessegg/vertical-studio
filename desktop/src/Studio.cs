@@ -290,18 +290,21 @@ partial class Studio:Form {
  string output=rule==null?OutputName(destination,path,n):LayoutLibrary.Output(destination,path,layout,rule.Game);
  Log("Started "+f.Name+" | "+display);
  Action<int> progress=p=>{Track(k,path,"Exporting",p,"","",default(DateTime),item.attempts+1);report(display+"  "+p+"%","");};
- string trimNote="";
+ string trimNote="";var detected=new System.Collections.Generic.List<HighlightMoment>();
  if(LayoutLibrary.Key(rule==null?(n==0?"Valorant":"Rocket League"):rule.Game)==LayoutLibrary.Key("Rocket League")&&autoSettings.RocketTrimEvents.Length>0){
  var moments=ScanRocketEvents(path,autoSettings.RocketTrimEvents,p=>{Track(k,path,"Exporting",p/4,"","Scanning selected Rocket League notifications locally.",default(DateTime),item.attempts+1);});
+ detected=moments;
  if(moments.Count>0){var sections=new System.Collections.Generic.List<ClipSection>();double position=0;foreach(var moment in moments){if(moment.Start>position)sections.Add(new ClipSection(position,moment.Start,false));sections.Add(new ClipSection(moment.Start,moment.End));position=moment.End;}if(position<len)sections.Add(new ClipSection(position,len,false));RenderCuts(path,HighlightIdentity(path),sections,len,0,len,layout??LayoutLibrary.FromLegacy(1,Read(1)),layout==null?1:-1,Read(1),output,true,p=>progress(25+p*3/4));trimNote="Automatically trimmed selected Rocket League events (5s before / 3s after). Review before posting.";}
  else{if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);trimNote="No selected Rocket League events detected. Full clip preserved for review.";}
  }else if(autoSettings.AutoTrimValorant&&LayoutLibrary.Key(rule==null?(n==0?"Valorant":"Rocket League"):rule.Game)==LayoutLibrary.Key("Valorant")){
  report("Finding Valorant kill moments","");
  var moments=autoHighlightScan(path,p=>{Track(k,path,"Exporting",p/4,"","Scanning kill banners locally; review the result before posting.",default(DateTime),item.attempts+1);});
+ detected=moments;
  if(moments.Count>0){foreach(var moment in moments)moment.Keep=true;output=ExportHighlights(path,HighlightIdentity(path),moments,layout,Read(0),destination,System.Threading.CancellationToken.None,p=>progress(25+p*3/4));trimNote="Automatically trimmed around potential kills (5s before / 3s after). Review before posting; detection can miss or misidentify events.";}
  else {trimNote="No kill moments detected. Full clip preserved for review.";if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);}
  }else {if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);}
  Mark(k);pending.Remove(k);
+ try{ReviewInboxStore.Record(path,output,rule==null?(n==0?"Valorant":"Rocket League"):rule.Game,len,detected,trimNote);}catch(Exception ex){trimNote+=" Review details could not be saved: "+ex.Message;Log("Review metadata unavailable: "+ex.Message);}
  Track(k,path,"Completed",100,output,trimNote,default(DateTime),item.attempts+1);
  Log("Saved "+output);report("Saved",Path.GetFileName(output));
  }

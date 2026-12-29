@@ -14,10 +14,11 @@ partial class Studio {
   using(var parent=new AutoRenderGuard(()=>"")){using(var child=new AutoRenderGuard(()=>"")){}if(autoRenderGuard!=parent)throw new Exception("Nested guard lost");}
   var custom=LayoutLibrary.FromLegacy(0,Default(0));custom.Id=Guid.NewGuid().ToString("N");custom.Name="Fixture Twitch";custom.Elements.Add(LayoutLibrary.TwitchOverlay("Twitch tag","fixture_channel"));LayoutLibrary.Save(custom);File.WriteAllText(LayoutLibrary.RulesFile,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new List<GameRule>{new GameRule{Game="Valorant",PresetId=custom.Id}}));
   var worker=new AutoQueue(clips,exports,state);worker.Seed();int scans=0;
-  autoHighlightScan=(path,progress)=>{scans++;return new List<HighlightMoment>{new HighlightMoment(.25,1.25,1)};};
+  autoHighlightScan=(path,progress)=>{scans++;return new List<HighlightMoment>{new HighlightMoment(.25,1.25,1){Cues=new List<EventCue>{new EventCue{Time=.75,Kind="Kill"}}}};};
   string source=Path.Combine(clips,"Valorant-one.mp4");File.Copy(fixture,source);string original=HighlightIdentity(source);
   worker.Scan();Thread.Sleep(8200);worker.Scan();
   var completed=ActivitySnapshot.Load(state).Items.Single(x=>x.Status=="Completed");
+  var review=ReviewInboxStore.Load().Single();if(review.Output!=completed.Output||review.Events.Count!=1||review.Events[0].Time!=.5||review.Events[0].Kind!="Kill")throw new Exception("Auto Export review markers were not saved");
   if(scans!=1||Math.Abs(FinishedDuration(completed.Output)-1)>.15||!completed.Error.Contains("Review before posting")||HighlightIdentity(source)!=original)throw new Exception("Automatic trimmed output failed");
   worker.Scan();if(scans!=1)throw new Exception("Duplicate scanned");
   autoHighlightScan=(path,progress)=>new List<HighlightMoment>();File.Copy(fixture,Path.Combine(clips,"Valorant-two.mp4"));worker.Scan();Thread.Sleep(8200);worker.Scan();

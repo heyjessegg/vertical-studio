@@ -42,6 +42,10 @@ try {
     if ($LASTEXITCODE) {throw 'Auto trim fixture build failed'}
     & "$run\AutoTrim.exe" $run "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Auto trim checks failed'}
+    & $cc /nologo /main:ReviewInboxTest /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\ReviewInbox.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\ReviewInbox.cs
+    if ($LASTEXITCODE) {throw 'Review inbox fixture build failed'}
+    & "$run\ReviewInbox.exe" $run "$run\fixture.mp4"
+    if ($LASTEXITCODE) {throw 'Review inbox checks failed'}
     & $cc /nologo /main:TwitchOverlayQA /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\TwitchOverlays.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\TwitchOverlays.cs
     if ($LASTEXITCODE) {throw 'Twitch overlay fixture build failed'}
     & "$run\TwitchOverlays.exe" $run "$run\fixture.mp4"
