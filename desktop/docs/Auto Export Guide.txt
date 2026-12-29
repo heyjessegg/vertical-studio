@@ -53,3 +53,8 @@ Custom presets can include the Valorant automatic kill-feed and Rocket League bo
 Home now shows a plain-language status and Pause/Resume/Start action. The setup wizard selects eligible games separately from the Settings list of game processes used for FPS protection. Choosing no games keeps automatic export off and displays No games selected rather than Watching. Tray behavior and existing processed-clip protection are unchanged.
 
 In Activity, a failed clip explains its scheduled retry time. Auto Export retries it automatically; you do not need to import it again. Technical failure details remain available beneath the list. This does not change manual export or trigger a social upload.
+
+Automatic Valorant trimming (optional)
+Enable Trim new Valorant clips in Settings. Keeps 5s before / 3s after potential personal kill banners, merges overlaps, and uses your assigned preset. No candidates means a full export, with an explanation in Activity. Existing clips are not reprocessed. Review in Publishing before posting; detection is not guaranteed. No automatic upload is connected to this option.
+
+Publishing > Trim video edits an unpublished finished video in place. Choose Start/End and save. It preserves the rendered layout and creates a .before-trim.bak original beside the video. Upload history blocks replacement. See the README for restoration and project implications.

@@ -1318,10 +1318,47 @@ partial class Studio {
   void SetupGuides(){var guides=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Bounds=new Rectangle(692,12,202,28),AccessibleName="Platform safe area guides"};guides.Items.AddRange(new object[]{"Safe-area guides off","TikTok","Instagram Reels","YouTube Shorts"});guides.SelectedIndex=0;toolbar.Controls.Add(guides);guides.SelectedIndexChanged+=(o,e)=>{canvas.SafeArea=guides.SelectedIndex==0?"":(string)guides.SelectedItem;canvas.Invalidate();exactPreview.Invalidate();message.Text="Safe-area guides are approximate: platform controls vary by device. Guides never appear in saved videos.";};exactPreview.Paint+=(o,e)=>{if(exactPreview.Image==null)return;float w=exactPreview.ClientSize.Width,h=exactPreview.ClientSize.Height;float ratio=(float)exactPreview.Image.Width/exactPreview.Image.Height;if(w/h>ratio)w=h*ratio;else h=w/ratio;PaintSafeArea(e.Graphics,new RectangleF((exactPreview.Width-w)/2,(exactPreview.Height-h)/2,w,h),canvas.SafeArea,Font);};}
   async void OpenDemo(){if(IsWorking)return;try{await NavigateSection("Editor");busy=true;message.Text="Preparing the original demo...";string demo=await Task.Run(()=>CreateDemo());busy=false;await ImportClips(new[]{demo});}catch(Exception ex){message.Text="Cannot open demo. "+ex.Message;}finally{busy=false;}}
  }
+ // Trim a finished portrait video without applying a second game crop or overlay.
+ static double FinishedDuration(string path){double value=Double.Parse(Probe(path,"-show_entries format=duration"),CultureInfo.InvariantCulture);if(!ProjectStore.Finite(value)||value<=0)throw new IOException("Video duration is unavailable.");return value;}
+ public static string TrimFinishedVideo(string path,string identity,double start,double end,System.Threading.CancellationToken token){
+  EnsureTools();double duration=FinishedDuration(path);
+  if(!ProjectStore.Finite(start)||!ProjectStore.Finite(end)||start<0||end>duration||end-start<.1)throw new IOException("Choose a range of at least 0.1 seconds inside the video.");
+  string scratch=Path.Combine(Path.GetDirectoryName(path),Guid.NewGuid().ToString("N")+".mp4"),backup=path+"."+Guid.NewGuid().ToString("N")+".before-trim.bak";
+  try{
+   using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))using(var guard=new AutoRenderGuard(()=>token.IsCancellationRequested?"Trim cancelled.":"")){
+    ProjectStore.CheckSource(path,identity);
+    using(var process=Run("ffmpeg7",Input(path,start,0)+"-t "+(end-start).ToString("0.###",CultureInfo.InvariantCulture)+" -map 0:v:0 -map 0:a:0? -c:v libx264 -preset fast -crf 18 -c:a aac -b:a 256k -movflags +faststart "+Q(scratch))){var error=process.StandardError.ReadToEndAsync();process.StandardOutput.ReadToEnd();process.WaitForExit();token.ThrowIfCancellationRequested();if(process.ExitCode!=0)throw new IOException("Could not trim the video. "+error.Result);}
+    double result=FinishedDuration(scratch);if(Math.Abs(result-(end-start))>.25)throw new IOException("Trim duration verification failed. Original video retained.");
+   }
+   token.ThrowIfCancellationRequested();ProjectStore.CheckSource(path,identity);File.Replace(scratch,path,backup);return backup;
+  }finally{if(File.Exists(scratch))File.Delete(scratch);}
+ }
+ public static bool TrimFinishedDialog(IWin32Window owner,string path){
+  EnsureTools();double length=FinishedDuration(path);string identity=HighlightIdentity(path);bool working=false;var cancel=new System.Threading.CancellationTokenSource();
+  using(var dialog=new Form{Text="Trim saved video",ClientSize=new Size(690,570),StartPosition=FormStartPosition.CenterParent,BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke,Font=new Font("Segoe UI",10),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false})
+  using(var preview=new ReviewPreview(path){Left=16,Top=16}){
+   dialog.Controls.Add(preview);
+   var help=new Label{Left=278,Top=18,Width=392,Height=92,Text="Keep a range from your finished video. Your layout and overlays stay intact. Save replaces this video and keeps a .before-trim.bak backup beside it. Review again before posting."};dialog.Controls.Add(help);
+   var start=new NumericUpDown{Left=278,Top=145,Width=160,DecimalPlaces=2,Maximum=(decimal)length};var end=new NumericUpDown{Left=485,Top=145,Width=160,DecimalPlaces=2,Maximum=(decimal)length,Value=(decimal)length};
+   dialog.Controls.Add(new Label{Text="Start (seconds)",Left=278,Top=115,Width=160});dialog.Controls.Add(new Label{Text="End (seconds)",Left=485,Top=115,Width=160});dialog.Controls.Add(start);dialog.Controls.Add(end);
+   var timeline=new TrackBar{Left=278,Top=200,Width=370,Maximum=10000,TickStyle=TickStyle.None,AccessibleName="Review position"};dialog.Controls.Add(timeline);
+   var note=new Label{Left=278,Top=275,Width=385,Height=150,Text="Use the timeline to review, then set Start and End. Play includes the original footage so you can check your boundaries."};dialog.Controls.Add(note);
+   var setStart=new StudioButton{Text="Start here",Left=278,Top=235,Width=165};var setEnd=new StudioButton{Text="End here",Left=478,Top=235,Width=165};dialog.Controls.Add(setStart);dialog.Controls.Add(setEnd);
+   timeline.Scroll+=(o,e)=>preview.Seek(length*timeline.Value/10000);setStart.Click+=(o,e)=>start.Value=(decimal)(length*timeline.Value/10000);setEnd.Click+=(o,e)=>end.Value=(decimal)(length*timeline.Value/10000);start.ValueChanged+=(o,e)=>{timeline.Value=(int)(10000*(double)start.Value/length);preview.Seek((double)start.Value);};end.ValueChanged+=(o,e)=>{timeline.Value=(int)(10000*(double)end.Value/length);preview.Seek(Math.Max(0,(double)end.Value-.05));};
+   var save=new StudioButton{Text="Save trim to this video",Left=278,Top=455,Width=365,Height=36};dialog.Controls.Add(save);
+   var close=new StudioButton{Text="Cancel",Left=278,Top=505,Width=365,Height=32};dialog.Controls.Add(close);close.Click+=(o,e)=>{if(working){cancel.Cancel();note.Text="Cancelling. Your original video will stay intact.";}else dialog.Close();};
+   dialog.FormClosing+=(o,e)=>{if(working){e.Cancel=true;cancel.Cancel();}};
+   save.Click+=async(o,e)=>{if(working)return;if(end.Value-start.Value<.1m){note.Text="End must be at least 0.1 seconds after Start.";return;}working=true;save.Enabled=start.Enabled=end.Enabled=timeline.Enabled=setStart.Enabled=setEnd.Enabled=preview.Enabled=false;preview.Pause();note.Text="Trimming locally. Please wait; nothing is uploaded.";double a=(double)start.Value,b=(double)end.Value;
+    try{await Task.Run(()=>TrimFinishedVideo(path,identity,a,b,cancel.Token));working=false;dialog.DialogResult=DialogResult.OK;}catch(Exception ex){note.Text=ex is OperationCanceledException?"Cancelled. Original video retained.":ex.Message;cancel.Dispose();cancel=new System.Threading.CancellationTokenSource();}finally{working=false;save.Enabled=start.Enabled=end.Enabled=timeline.Enabled=setStart.Enabled=setEnd.Enabled=preview.Enabled=true;}};
+   try{return dialog.ShowDialog(owner)==DialogResult.OK;}finally{cancel.Dispose();}
+  }
+ }
  public class ReviewPreview:Panel {
   readonly PictureBox picture=new PictureBox{BackColor=Color.Black,SizeMode=PictureBoxSizeMode.StretchImage};readonly Button play=new Button{Text="Play",Width=110,Height=32};readonly CheckBox mute=new CheckBox{Text="Mute",Checked=true,Width=100,Height=32};readonly Label hint=new Label{Height=44};readonly Timer timer=new Timer{Interval=33};readonly string file;LayoutPlayback playback;double position;bool loading;
   public ReviewPreview(string path){file=path;Width=240;Height=522;picture.SetBounds(0,0,240,426);play.Location=new Point(0,434);mute.Location=new Point(126,434);hint.SetBounds(0,472,240,48);Controls.AddRange(new Control[]{picture,play,mute,hint});play.Click+=(o,e)=>{if(playback!=null){Stop();return;}try{playback=new LayoutPlayback(file,position,70,mute.Checked);play.Text="Pause";timer.Start();}catch(Exception ex){hint.Text=ex.Message;}};mute.CheckedChanged+=(o,e)=>{if(playback!=null)playback.SetVolume(70,mute.Checked);};timer.Tick+=(o,e)=>{double at;bool done;string error;var image=playback.Take(out at,out done,out error);if(image!=null){var old=picture.Image;picture.Image=image;if(old!=null)old.Dispose();position=at;}if(done){Stop();position=0;hint.Text=error==""?"End of video. Play to replay.":error;}};HandleCreated+=(o,e)=>FirstFrame();}
-  async void FirstFrame(){if(loading)return;loading=true;try{var image=await ReadPreviewBitmap(file,0);if(IsDisposed){image.Dispose();return;}if(playback==null){var old=picture.Image;picture.Image=image;if(old!=null)old.Dispose();}else image.Dispose();}catch(Exception ex){if(!IsDisposed)hint.Text="Preview unavailable: "+ex.Message;}}
+  public void Pause(){Stop();}
+  public void Seek(double at){Stop();position=at;FirstFrame();}
+  async void FirstFrame(){if(loading)return;loading=true;double requested=position;try{var image=await ReadPreviewBitmap(file,requested);if(IsDisposed){image.Dispose();return;}if(playback==null){var old=picture.Image;picture.Image=image;if(old!=null)old.Dispose();}else image.Dispose();}catch(Exception ex){if(!IsDisposed)hint.Text="Preview unavailable: "+ex.Message;}finally{loading=false;if(!IsDisposed&&position!=requested&&playback==null)FirstFrame();}}
   void Stop(){timer.Stop();if(playback!=null){playback.Dispose();playback=null;}play.Text="Play";}
   protected override void Dispose(bool disposing){if(disposing){Stop();timer.Dispose();if(picture.Image!=null){picture.Image.Dispose();picture.Image=null;}}base.Dispose(disposing);}
  }

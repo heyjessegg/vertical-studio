@@ -14,6 +14,7 @@ partial class Studio:Form {
  class FolderSettings {
  public string Clips=@"C:\Medal\Clips",Exports=Path.Combine(home,"Exports");
  public string[] AutoExportGames=null;
+ public bool AutoTrimValorant=false;
  public bool ExportsGame(string game){return AutoExportGames==null||AutoExportGames.Any(name=>LayoutLibrary.Key(name)==LayoutLibrary.Key(game));}
  public void CheckAutoGames(){if(AutoExportGames==null)return;if(AutoExportGames.Length>64)throw new IOException("Choose at most 64 Auto Export games.");foreach(string game in AutoExportGames)LayoutLibrary.CheckGame(game);if(AutoExportGames.Select(LayoutLibrary.Key).Distinct().Count()!=AutoExportGames.Length)throw new IOException("Each Auto Export game can only be selected once.");}
  public string GameProcesses="VALORANT-Win64-Shipping.exe; VALORANT.exe; RocketLeague.exe";
@@ -70,7 +71,7 @@ partial class Studio:Form {
  try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
  if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
  FolderSettings settings;try{settings=FolderSettings.Load();}catch{settings=new FolderSettings();}
- using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,605),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke}){
+ using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,650),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke}){
  var clips=new TextBox(){Text=settings.Clips,Left=18,Top=46,Width=480};
  var exports=new TextBox(){Text=settings.Exports,Left=18,Top=116,Width=480};
  dialog.Controls.Add(new Label(){Text="Clips folder",Left=18,Top=18,Width=400});
@@ -85,9 +86,10 @@ partial class Studio:Form {
  var exportGames=new CheckedListBox{Left=18,Top=384,Width=580,Height=108,CheckOnClick=true,AccessibleName="Auto Export games"};
  var knownGames=new[]{"Valorant","Rocket League"}.Concat(LayoutLibrary.Rules().Select(r=>r.Game)).Concat(settings.AutoExportGames??new string[0]).GroupBy(LayoutLibrary.Key).Select(g=>g.First()).ToArray();foreach(string game in knownGames)exportGames.Items.Add(game,settings.ExportsGame(game));dialog.Controls.Add(exportGames);
  dialog.Controls.Add(new Label{Text="Unchecked games are ignored, including clips already waiting. Check none to stop all automatic exports. Custom games need a preset assignment in Manage presets.",Left=18,Top=500,Width=580,Height=55});
- var save=new StudioButton(){Text="Save",Left=402,Top=560,Width=94};
- var cancel=new StudioButton(){Text="Cancel",Left=506,Top=560,Width=94,DialogResult=DialogResult.Cancel};
- save.Click+=(o,e)=>{try{settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.AutoExportGames=exportGames.CheckedItems.Cast<string>().ToArray();settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
+ var autoTrim=new CheckBox{Text="Trim new Valorant clips: 5s before / 3s after kills (review before posting)",Checked=settings.AutoTrimValorant,Left=18,Top=552,Width=580,Height=32};dialog.Controls.Add(autoTrim);
+ var save=new StudioButton(){Text="Save",Left=402,Top=605,Width=94};
+ var cancel=new StudioButton(){Text="Cancel",Left=506,Top=605,Width=94,DialogResult=DialogResult.Cancel};
+ save.Click+=(o,e)=>{try{settings.AutoTrimValorant=autoTrim.Checked;settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.AutoExportGames=exportGames.CheckedItems.Cast<string>().ToArray();settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
  dialog.Controls.Add(save);dialog.Controls.Add(cancel);dialog.AcceptButton=save;dialog.CancelButton=cancel;
  return dialog.ShowDialog(owner)==DialogResult.OK;
  }
@@ -104,14 +106,14 @@ partial class Studio:Form {
  [ThreadStatic] static AutoRenderGuard autoRenderGuard;
  // Thread-scoped ownership: watcher game deferral or explicit manual-export cancellation. Unrelated previews never register here.
  class AutoRenderGuard:IDisposable {
- readonly object gate=new object();readonly Func<string> check;readonly System.Collections.Generic.List<Process> children=new System.Collections.Generic.List<Process>();readonly System.Threading.Timer timer;bool disposed;string reason="";
+ readonly AutoRenderGuard parent;readonly object gate=new object();readonly Func<string> check;readonly System.Collections.Generic.List<Process> children=new System.Collections.Generic.List<Process>();readonly System.Threading.Timer timer;bool disposed;string reason="";
  public string Reason{get{lock(gate)return reason;}}
- public AutoRenderGuard(Func<string> test){check=test;autoRenderGuard=this;timer=new System.Threading.Timer(o=>{lock(gate){if(!disposed)Inspect();}},null,1000,1000);}
+ public AutoRenderGuard(Func<string> test){check=test;parent=autoRenderGuard;autoRenderGuard=this;timer=new System.Threading.Timer(o=>{lock(gate){if(!disposed)Inspect();}},null,1000,1000);}
  void Inspect(){if(reason.Length==0)try{reason=check();}catch{reason="Waiting: cannot check running games.";}if(reason.Length>0)foreach(var child in children)try{if(!child.HasExited)child.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}
  void Check(){Inspect();if(reason.Length>0)throw new OperationCanceledException(reason);}
  public void Start(Process child){lock(gate){Check();child.Start();children.Add(child);}}
  public void Commit(Action commit){lock(gate){Check();commit();}}
- public void Dispose(){lock(gate){disposed=true;timer.Dispose();children.Clear();}autoRenderGuard=null;}
+ public void Dispose(){lock(gate){disposed=true;timer.Dispose();children.Clear();}autoRenderGuard=parent;}
  }
  static void CommitRender(string source,string destination){if(autoRenderGuard==null)File.Move(source,destination);else autoRenderGuard.Commit(()=>File.Move(source,destination));}
 
@@ -179,6 +181,7 @@ partial class Studio:Form {
  }catch(Exception ex){summary.Text="Cannot refresh activity. Retrying automatically. "+ex.Message;}
  }
  }
+ static Func<string,Action<int>,System.Collections.Generic.List<HighlightMoment>> autoHighlightScan=(path,progress)=>ScanHighlightCues(path,HighlightIdentity(path),HighlightBannerCrop(),true,1,5,3,System.Threading.CancellationToken.None,progress);
  class AutoQueue {
  readonly string sourceDir,destination,state,ledger;
  readonly System.Collections.Generic.List<GameRule> customRules;
@@ -284,9 +287,15 @@ partial class Studio:Form {
  string output=rule==null?OutputName(destination,path,n):LayoutLibrary.Output(destination,path,layout,rule.Game);
  Log("Started "+f.Name+" | "+display);
  Action<int> progress=p=>{Track(k,path,"Exporting",p,"","",default(DateTime),item.attempts+1);report(display+"  "+p+"%","");};
- if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);
+ string trimNote="";
+ if(autoSettings.AutoTrimValorant&&LayoutLibrary.Key(rule==null?(n==0?"Valorant":"Rocket League"):rule.Game)==LayoutLibrary.Key("Valorant")){
+ report("Finding Valorant kill moments","");
+ var moments=autoHighlightScan(path,p=>{Track(k,path,"Exporting",p/4,"","Scanning kill banners locally; review the result before posting.",default(DateTime),item.attempts+1);});
+ if(moments.Count>0){foreach(var moment in moments)moment.Keep=true;output=ExportHighlights(path,HighlightIdentity(path),moments,layout,Read(0),destination,System.Threading.CancellationToken.None,p=>progress(25+p*3/4));trimNote="Automatically trimmed around potential kills (5s before / 3s after). Review before posting; detection can miss or misidentify events.";}
+ else {trimNote="No kill moments detected. Full clip preserved for review.";if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);}
+ }else {if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);}
  Mark(k);pending.Remove(k);
- Track(k,path,"Completed",100,output,"",default(DateTime),item.attempts+1);
+ Track(k,path,"Completed",100,output,trimNote,default(DateTime),item.attempts+1);
  Log("Saved "+output);report("Saved",Path.GetFileName(output));
  }
  }

@@ -84,3 +84,6 @@ Already recorded actions and saved/uncertain uploads are skipped to avoid duplic
 
 FINAL REVIEW PREVIEW
 Individual direct uploads, combined publication and the TikTok Studio upload action show a playable preview alongside the review details. Playback starts only when you press Play and starts muted. Cancel sends nothing. Verify the account, caption and audience; TikTok's signed-in account and visibility must still be checked inside TikTok Studio before Post. Safe-area guides in the editor are approximate and do not alter the saved video. Save video (MP4) is local; Publishing sends only after its explicit confirmation. Per-platform results and recovery remain independent.
+
+Trim before posting
+Select an unpublished finished video and choose Trim video. Scrub to a boundary and choose Start here / End here, or enter seconds. Save trim to this video replaces the file after local processing and keeps a uniquely named .before-trim.bak beside it. The existing crop and overlays are preserved. Review the result before upload. Existing upload status/pending recovery blocks replacement to protect duplicate tracking. Captions and destination selections are retained; platform copies of previously published videos cannot be changed this way.

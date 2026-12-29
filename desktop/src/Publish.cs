@@ -538,6 +538,11 @@ class Publish:Form{
  }
  IEnumerable<string> Library(){
  return Directory.Exists(root)?Directory.EnumerateFiles(root,"*.mp4",SearchOption.AllDirectories).Where(p=>{Guid g;return !Guid.TryParse(Path.GetFileNameWithoutExtension(p),out g)&&new FileInfo(p).Length>0;}):new string[0];}
+ void TrimSaved(){
+ if(busy)return;CheckClip();
+ if(current.status.Any(x=>!String.IsNullOrEmpty(x))||!String.IsNullOrEmpty(current.pendingId)){MessageBox.Show(this,"This clip already has upload or publication history. Finish its recovery first; trim an unpublished copy to keep duplicate protection intact.","Trim saved video");return;}
+ SaveDraft();busy=true;try{if(Studio.TrimFinishedDialog(this,file)){key=Id(file);SaveDraft();webCopies.Clear();status.Text="Trim saved to the same video. Original backup kept beside it. Review before posting.";}}finally{busy=false;}SelectClip();
+ }
  void Pick(){using(var d=new OpenFileDialog{InitialDirectory=root,Multiselect=true,Filter="Finished videos|*.mp4"})if(d.ShowDialog()==DialogResult.OK)Fill(d.FileNames.Concat(grid.Rows.Cast<DataGridViewRow>().Select(r=>(string)r.Tag)).ToArray());}
  async void SelectClip(){
  if(loading||grid.CurrentRow==null||busy)return;int version=++seq;
@@ -922,7 +927,7 @@ class Publish:Form{
  L(this,"Tick destinations for this clip. Review one platform, or use the combined button below.",18,582,550,38);publishAll=B(this,"Publish selected platforms",18,625,550,()=>PublishSelected(),true);publishAll.Enabled=false;
  L(this,"2    REVIEW",474,66,247,26,true);preview.SetBounds(474,102,249,443);preview.BackColor=Color.Black;preview.SizeMode=PictureBoxSizeMode.Zoom;Controls.Add(preview);
  clipInfo=L(this,"",474,551,249,30);
- B(this,"Play clip",474,591,119,()=>{CheckClip();Process.Start(file);});B(this,"Show file",603,591,120,()=>{CheckClip();Process.Start("explorer.exe","/select,"+Q(file));});
+ B(this,"Play clip",474,591,119,()=>{CheckClip();Process.Start(file);});B(this,"Trim video",603,591,120,TrimSaved);B(this,"Show file",603,635,120,()=>{CheckClip();Process.Start("explorer.exe","/select,"+Q(file));});
  L(this,"3    EDIT AND SHARE",743,66,390,26,true);Options(this,platform,platforms,743,102,205);
  B(this,"History",959,99,183,History);
  titleLabel=L(this,"YouTube title",743,141,380);
