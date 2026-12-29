@@ -34,6 +34,10 @@ try {
     if ($LASTEXITCODE) {throw 'Unified app lifecycle checks failed'}
     & "$bin\ffmpeg7.exe" -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i sine=frequency=440 -t 2 -c:v libx264 -preset ultrafast -c:a aac "$run\fixture.mp4"
     if ($LASTEXITCODE) {throw 'Fixture generation failed'}
+    & $cc /nologo /main:RocketTest /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\RocketTrim.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\RocketTrim.cs
+    if ($LASTEXITCODE) {throw 'Rocket trim fixture compilation failed'}
+    & "$run\RocketTrim.exe" "$run\RocketTrim"
+    if ($LASTEXITCODE) {throw 'Rocket trim checks failed'}
     & $cc /nologo /main:AutoTrimTest /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Web.dll /r:System.Security.dll "/out:$run\AutoTrim.exe" src\Studio.cs src\Layouts.cs src\Publish.cs tests\AutoTrim.cs
     if ($LASTEXITCODE) {throw 'Auto trim fixture build failed'}
     & "$run\AutoTrim.exe" $run "$run\fixture.mp4"

@@ -58,3 +58,6 @@ Automatic Valorant trimming (optional)
 Enable Trim new Valorant clips in Settings. Keeps 5s before / 3s after potential personal kill banners, merges overlaps, and uses your assigned preset. No candidates means a full export, with an explanation in Activity. Existing clips are not reprocessed. Review in Publishing before posting; detection is not guaranteed. No automatic upload is connected to this option.
 
 Publishing > Trim video edits an unpublished finished video in place. Choose Start/End and save. It preserves the rendered layout and creates a .before-trim.bak original beside the video. Upload history blocks replacement. See the README for restoration and project implications.
+
+Rocket League auto-trimming
+In Settings, choose Goals, Saves and/or Assists. Check Rocket League in Auto Export games too. Uncheck all event choices to export full clips. Each selected detected event keeps 5 seconds before and 3 after; overlaps merge. Uses the assigned preset and overlays. Requires visible English personal stat notifications and Windows English OCR. Other languages, hidden/scaled HUDs or OCR errors can miss events: always review before posting. No detections keeps the full clip. Missing OCR/scan errors retain the source and appear in Activity for retry. Local processing only; no subscription or automatic social upload.

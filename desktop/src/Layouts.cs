@@ -749,6 +749,68 @@ partial class Studio {
  else pending=-1;
  }
  }
+
+ // Windows OCR runs in one local helper per scan; only a reusable cropped frame is written.
+ public static string RocketEvent(string text){
+  foreach(string line in (text??"").ToUpperInvariant().Split('\n')){
+   string value=System.Text.RegularExpressions.Regex.Replace(line,@"[^A-Z ]"," ");value=System.Text.RegularExpressions.Regex.Replace(value,@"\s+"," ").Trim();
+   if(value=="GOAL"||value=="AERIAL GOAL"||value=="BACKWARDS GOAL"||value=="LONG GOAL")return "Goals";
+   if(value=="SAVE"||value=="EPIC SAVE")return "Saves";
+   if(value=="ASSIST")return "Assists";
+  }return "";
+ }
+ class RocketOcr:IDisposable {
+  Process process;Task<string> errors;
+  const string Script=@"$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+[Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime] | Out-Null
+[Windows.Storage.Streams.IRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
+[Windows.Graphics.Imaging.SoftwareBitmap,Windows.Foundation,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Ocr.OcrResult,Windows.Foundation,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime] | Out-Null
+[Windows.Graphics.Imaging.BitmapDecoder,Windows.Foundation,ContentType=WindowsRuntime] | Out-Null
+[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
+$taskMethod=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {$_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'} | Select-Object -First 1
+function Await($operation,$type){$task=$taskMethod.MakeGenericMethod($type).Invoke($null,@($operation));$task.GetAwaiter().GetResult()}
+try {
+$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new('en-US'))
+if(!$engine){throw 'English Windows OCR is unavailable. Install English language OCR in Windows language settings.'}
+[Console]::WriteLine('READY')
+while($path=[Console]::ReadLine()){
+ $stream=$null;$bitmap=$null
+ try{
+ $file=Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($path)) ([Windows.Storage.StorageFile])
+ $stream=Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+ $decoder=Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+ $bitmap=Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+ $result=Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+ [Console]::WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($result.Lines | ForEach-Object {$_.Text}) -join ""`n"")))
+ }finally{if($bitmap){$bitmap.Dispose()};if($stream){$stream.Dispose()}}
+}
+}catch{[Console]::WriteLine('ERROR: '+$_.Exception.Message);exit 1}
+";
+  public RocketOcr(){
+   process=new Process{StartInfo=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),@"WindowsPowerShell\v1.0\powershell.exe"),"-NoProfile -NonInteractive -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(Script))){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true}};
+   try{if(autoRenderGuard==null)process.Start();else autoRenderGuard.Start(process);errors=process.StandardError.ReadToEndAsync();if(Response()!="READY")throw new IOException("Windows OCR could not start.");}catch{Dispose();throw;}
+  }
+  string Response(){var read=process.StandardOutput.ReadLineAsync();if(!read.Wait(30000))throw new IOException("Windows OCR timed out. Full source retained; Auto Export will retry.");string line=read.Result;if(line==null||line.StartsWith("ERROR:"))throw new IOException(line??"Windows OCR stopped. Check English OCR availability in Windows Settings.");return line;}
+  public string Read(string path){process.StandardInput.WriteLine(path);process.StandardInput.Flush();return Encoding.UTF8.GetString(Convert.FromBase64String(Response()));}
+  public void Dispose(){if(process==null)return;try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}process.Dispose();process=null;}
+ }
+ static List<HighlightMoment> ScanRocketEvents(string path,string[] selected,Action<int> progress){
+  string identity=HighlightIdentity(path),work=Path.Combine(Path.GetTempPath(),"VerticalStudio-Rocket-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
+  try{using(var hold=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))using(var guard=new AutoRenderGuard(RunningGameReason))using(var ocr=new RocketOcr()){
+   double length=BatchDuration(path);var events=new List<double>();string previous="";double last=-10;
+   // Upper-centre personal stat notification area, normalized from 16:9 footage.
+   using(var process=Run("ffmpeg7","-threads 2 "+Input(path,0,0)+"-filter_threads 1 -vf "+Q("fps=2:start_time=0,scale=1920:1080:flags=fast_bilinear,crop=960:360:480:100,scale=640:240,format=bgr24")+" -an -f rawvideo pipe:1")){
+    var error=process.StandardError.ReadToEndAsync();try{using(var reader=new BinaryReader(process.StandardOutput.BaseStream)){int frame=0;while(true){byte[] bytes=reader.ReadBytes(640*240*3);if(bytes.Length==0)break;if(bytes.Length!=640*240*3)throw new IOException("Incomplete Rocket League scan frame.");string image=Path.Combine(work,"frame.png");using(var bitmap=new Bitmap(640,240,System.Drawing.Imaging.PixelFormat.Format24bppRgb)){var data=bitmap.LockBits(new Rectangle(0,0,640,240),System.Drawing.Imaging.ImageLockMode.WriteOnly,bitmap.PixelFormat);try{System.Runtime.InteropServices.Marshal.Copy(bytes,0,data.Scan0,bytes.Length);}finally{bitmap.UnlockBits(data);}bitmap.Save(image,System.Drawing.Imaging.ImageFormat.Png);}
+     string kind=RocketEvent(ocr.Read(image));double at=frame++/2.0;if(kind!=""&&kind!=previous&&at-last>=2&&selected.Contains(kind)){events.Add(at);last=at;}previous=kind;progress((int)Math.Min(99,at*100/length));if(events.Count>20000)throw new IOException("Too many Rocket League events; split the recording.");}
+     if(frame==0)throw new IOException("No readable Rocket League frames.");}
+     process.WaitForExit();if(guard.Reason!="")throw new OperationCanceledException(guard.Reason);if(process.ExitCode!=0)throw new IOException("Rocket League scan failed. "+error.Result);
+    }finally{if(!process.HasExited)try{process.Kill();}catch{}}
+   }ProjectStore.CheckSource(path,identity);progress(100);return HighlightWindows(events,length,5,3);
+  }}finally{Directory.Delete(work,true);}
+ }
  public class HighlightMoment {
  public double Start,End;public int Events;public bool Keep;
  public HighlightMoment(){}public HighlightMoment(double start,double end,int events){Start=start;End=end;Events=events;}

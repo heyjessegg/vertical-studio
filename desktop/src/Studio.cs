@@ -15,8 +15,9 @@ partial class Studio:Form {
  public string Clips=@"C:\Medal\Clips",Exports=Path.Combine(home,"Exports");
  public string[] AutoExportGames=null;
  public bool AutoTrimValorant=false;
+ public string[] RocketTrimEvents=new string[0];
  public bool ExportsGame(string game){return AutoExportGames==null||AutoExportGames.Any(name=>LayoutLibrary.Key(name)==LayoutLibrary.Key(game));}
- public void CheckAutoGames(){if(AutoExportGames==null)return;if(AutoExportGames.Length>64)throw new IOException("Choose at most 64 Auto Export games.");foreach(string game in AutoExportGames)LayoutLibrary.CheckGame(game);if(AutoExportGames.Select(LayoutLibrary.Key).Distinct().Count()!=AutoExportGames.Length)throw new IOException("Each Auto Export game can only be selected once.");}
+ public void CheckAutoGames(){if(RocketTrimEvents==null)RocketTrimEvents=new string[0];if(RocketTrimEvents.Distinct().Count()!=RocketTrimEvents.Length||RocketTrimEvents.Any(x=>!new[]{"Goals","Saves","Assists"}.Contains(x)))throw new IOException("Choose Goals, Saves and/or Assists for Rocket League trimming.");if(AutoExportGames==null)return;if(AutoExportGames.Length>64)throw new IOException("Choose at most 64 Auto Export games.");foreach(string game in AutoExportGames)LayoutLibrary.CheckGame(game);if(AutoExportGames.Select(LayoutLibrary.Key).Distinct().Count()!=AutoExportGames.Length)throw new IOException("Each Auto Export game can only be selected once.");}
  public string GameProcesses="VALORANT-Win64-Shipping.exe; VALORANT.exe; RocketLeague.exe";
  public static string FilePath {get{return Path.Combine(home,"Folders.json");}}
  public static string Absolute(string path){
@@ -71,7 +72,7 @@ partial class Studio:Form {
  try{held=guard.WaitOne(0);}catch(System.Threading.AbandonedMutexException){held=true;}
  if(!held){MessageBox.Show(owner,"In the Auto Export tray menu, choose Quit after this clip. Once it closes, open Settings again. Restart Auto Export after saving.","Folder settings");return false;}
  FolderSettings settings;try{settings=FolderSettings.Load();}catch{settings=new FolderSettings();}
- using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,650),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke}){
+ using(var dialog=new Form(){Text="Vertical Studio settings",ClientSize=new Size(620,Math.Min(740,Screen.PrimaryScreen.WorkingArea.Height-80)),AutoScroll=true,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.FromArgb(20,26,35),ForeColor=Color.WhiteSmoke}){
  var clips=new TextBox(){Text=settings.Clips,Left=18,Top=46,Width=480};
  var exports=new TextBox(){Text=settings.Exports,Left=18,Top=116,Width=480};
  dialog.Controls.Add(new Label(){Text="Clips folder",Left=18,Top=18,Width=400});
@@ -87,9 +88,11 @@ partial class Studio:Form {
  var knownGames=new[]{"Valorant","Rocket League"}.Concat(LayoutLibrary.Rules().Select(r=>r.Game)).Concat(settings.AutoExportGames??new string[0]).GroupBy(LayoutLibrary.Key).Select(g=>g.First()).ToArray();foreach(string game in knownGames)exportGames.Items.Add(game,settings.ExportsGame(game));dialog.Controls.Add(exportGames);
  dialog.Controls.Add(new Label{Text="Unchecked games are ignored, including clips already waiting. Check none to stop all automatic exports. Custom games need a preset assignment in Manage presets.",Left=18,Top=500,Width=580,Height=55});
  var autoTrim=new CheckBox{Text="Trim new Valorant clips: 5s before / 3s after kills (review before posting)",Checked=settings.AutoTrimValorant,Left=18,Top=552,Width=580,Height=32};dialog.Controls.Add(autoTrim);
- var save=new StudioButton(){Text="Save",Left=402,Top=605,Width=94};
- var cancel=new StudioButton(){Text="Cancel",Left=506,Top=605,Width=94,DialogResult=DialogResult.Cancel};
- save.Click+=(o,e)=>{try{settings.AutoTrimValorant=autoTrim.Checked;settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.AutoExportGames=exportGames.CheckedItems.Cast<string>().ToArray();settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
+ dialog.Controls.Add(new Label{Text="Rocket League auto-trim (5s before / 3s after). Uncheck all for full clips.",Left=18,Top=590,Width=580,Height=25});
+ var rocketChoices=new System.Collections.Generic.List<CheckBox>();int rx=18;foreach(string kind in new[]{"Goals","Saves","Assists"}){var option=new CheckBox{Text=kind,Checked=settings.RocketTrimEvents.Contains(kind),Left=rx,Top=620,Width=170,Height=28};rx+=190;rocketChoices.Add(option);dialog.Controls.Add(option);}dialog.Controls.Add(new Label{Text="Requires visible English stat notifications and Windows English OCR. Review results.",Left=18,Top=657,Width=580,Height=28});
+ var save=new StudioButton(){Text="Save",Left=402,Top=695,Width=94};
+ var cancel=new StudioButton(){Text="Cancel",Left=506,Top=695,Width=94,DialogResult=DialogResult.Cancel};
+ save.Click+=(o,e)=>{try{settings.RocketTrimEvents=rocketChoices.Where(x=>x.Checked).Select(x=>x.Text).ToArray();settings.AutoTrimValorant=autoTrim.Checked;settings.Clips=clips.Text;settings.Exports=exports.Text;settings.GameProcesses=games.Text;settings.AutoExportGames=exportGames.CheckedItems.Cast<string>().ToArray();settings.Save();dialog.DialogResult=DialogResult.OK;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"Check settings");}};
  dialog.Controls.Add(save);dialog.Controls.Add(cancel);dialog.AcceptButton=save;dialog.CancelButton=cancel;
  return dialog.ShowDialog(owner)==DialogResult.OK;
  }
@@ -288,7 +291,11 @@ partial class Studio:Form {
  Log("Started "+f.Name+" | "+display);
  Action<int> progress=p=>{Track(k,path,"Exporting",p,"","",default(DateTime),item.attempts+1);report(display+"  "+p+"%","");};
  string trimNote="";
- if(autoSettings.AutoTrimValorant&&LayoutLibrary.Key(rule==null?(n==0?"Valorant":"Rocket League"):rule.Game)==LayoutLibrary.Key("Valorant")){
+ if(LayoutLibrary.Key(rule==null?(n==0?"Valorant":"Rocket League"):rule.Game)==LayoutLibrary.Key("Rocket League")&&autoSettings.RocketTrimEvents.Length>0){
+ var moments=ScanRocketEvents(path,autoSettings.RocketTrimEvents,p=>{Track(k,path,"Exporting",p/4,"","Scanning selected Rocket League notifications locally.",default(DateTime),item.attempts+1);});
+ if(moments.Count>0){var sections=new System.Collections.Generic.List<ClipSection>();double position=0;foreach(var moment in moments){if(moment.Start>position)sections.Add(new ClipSection(position,moment.Start,false));sections.Add(new ClipSection(moment.Start,moment.End));position=moment.End;}if(position<len)sections.Add(new ClipSection(position,len,false));RenderCuts(path,HighlightIdentity(path),sections,len,0,len,layout??LayoutLibrary.FromLegacy(1,Read(1)),layout==null?1:-1,Read(1),output,true,p=>progress(25+p*3/4));trimNote="Automatically trimmed selected Rocket League events (5s before / 3s after). Review before posting.";}
+ else{if(layout==null)Render(path,n,Read(n),0,len,output,false,true,progress);else RenderLayout(path,layout,0,len,output,false,true,progress);trimNote="No selected Rocket League events detected. Full clip preserved for review.";}
+ }else if(autoSettings.AutoTrimValorant&&LayoutLibrary.Key(rule==null?(n==0?"Valorant":"Rocket League"):rule.Game)==LayoutLibrary.Key("Valorant")){
  report("Finding Valorant kill moments","");
  var moments=autoHighlightScan(path,p=>{Track(k,path,"Exporting",p/4,"","Scanning kill banners locally; review the result before posting.",default(DateTime),item.attempts+1);});
  if(moments.Count>0){foreach(var moment in moments)moment.Keep=true;output=ExportHighlights(path,HighlightIdentity(path),moments,layout,Read(0),destination,System.Threading.CancellationToken.None,p=>progress(25+p*3/4));trimNote="Automatically trimmed around potential kills (5s before / 3s after). Review before posting; detection can miss or misidentify events.";}
