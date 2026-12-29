@@ -25,6 +25,14 @@ class PortableTrimsQA {
   byte[] trimmed=File.ReadAllBytes(video);bool rejected=false;try{Call("TrimFinishedVideo",video,identity,0.0,.5,CancellationToken.None);}catch(TargetInvocationException ex){rejected=ex.InnerException is IOException;}Check(rejected&&File.ReadAllBytes(video).SequenceEqual(trimmed),"Stale trim changed video");
   rejected=false;try{Call("TrimFinishedVideo",video,Call("HighlightIdentity",video),0.0,.5,new CancellationToken(true));}catch(TargetInvocationException ex){rejected=ex.InnerException is OperationCanceledException;}Check(rejected&&File.ReadAllBytes(video).SequenceEqual(trimmed),"Cancelled trim changed video");
   Check(Directory.GetFiles(work,"*.mp4").Length==1,"Scratch video leaked");
+  if(args.Length>2){
+   studio.GetField("gameProcessRunning",flags).SetValue(null,new Func<string,bool>(n=>false));
+   Check(((string[])settings.GetField("RocketTrimEvents").GetValue(defaults)).Length==0,"Fresh Rocket trimming must be opt-in");
+   Check((string)Call("RocketEvent","SHOT ON GOAL") == "" && (string)Call("RocketEvent","EPIC SAVE") == "Saves","Rocket exclusions changed");
+   var moments=(IList)Call("ScanRocketEvents",Path.GetFullPath(args[2]),new[]{"Goals","Saves","Assists"},new Action<int>(p=>{}));Check(moments.Count==1&&Field(moments[0],"Start")==0&&Field(moments[0],"End")==7&&(int)moments[0].GetType().GetField("Events").GetValue(moments[0])==3,"Shipped OCR scan/merge failed");
+   moments=(IList)Call("ScanRocketEvents",Path.GetFullPath(args[2]),new[]{"Goals"},new Action<int>(p=>{}));Check(moments.Count==1&&Field(moments[0],"End")==4,"Shipped event selection failed");
+   Console.WriteLine("Extracted Rocket checks passed: opt-in default, actual Windows OCR on encoded notifications, goals/saves/assists and goals-only filtering.");
+  }
   Console.WriteLine("Extracted trim checks passed: opt-in default, 5/3 timing/overlap, same-file trim, exact original backup, portrait/audio retention, stale-source/cancel preservation. Synthetic footage; no watcher or accounts.");return 0;
  }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}}
 }
