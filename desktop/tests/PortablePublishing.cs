@@ -43,4 +43,3 @@ class PortablePublishingQA {
   }if(failure!=null)throw failure;Console.WriteLine("Extracted publishing passed: mocked connection/reconnect checks, no uploads, explicit review, trim action, labelled rows, preview and three responsive widths. No Main/watcher or real account access.");return 0;
  }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}}
 }
-

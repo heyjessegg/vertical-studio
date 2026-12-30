@@ -482,3 +482,7 @@ Prepare the public download with clearer Publishing/account checks, YouTube reco
 Verify the Windows build/full offline suite, ZIP inventory and malformed-package guards, extracted setup/export, shipped review/trim behavior and compatibility with the previous public preview-11 updater. After release, verify public download bytes, updater discovery and a synthetic upgrade preserving user data. Clean-PC, actual display scaling and live-social acceptance remain separate outstanding checks.
 
 Preview-12 Windows build and complete offline suite passed. The candidate ZIP passed its exact 19-file inventory, lengths and hashes. The new standalone publishing fixture passed strict mocked connection/reconnect checks and responsive layout against an isolated build copy; its synthetic storage uses short directory names to stay within Framework path limits. Final clean-revision extraction, previous-updater compatibility and public-download verification follow before release completion. No owner app/account/media was used.
+
+## 2026-12-30 23:01 UTC — Normalize portable publishing fixture formatting
+
+- M `desktop/tests/PortablePublishing.cs`
