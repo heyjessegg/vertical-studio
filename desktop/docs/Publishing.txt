@@ -74,9 +74,9 @@ TikTok Studio opens as a window inside Vertical Studio; there is no separate Tik
 If Description shows the video filename
 The app replaces a recognized filename using native Select All and text input, then verifies the caption. If a page change prevents verification, use Copy caption, click inside Description, press Ctrl+A and paste. Review the final text before Post. Do not reopen the uploader just to change a caption, since that can send the file again.
 
-PUBLISH SELECTED PLATFORMS
+REVIEW BEFORE PUBLISHING
 
-Choose one clip and tick YouTube, Instagram and/or TikTok, then click Publish selected platforms below the library. Edit each platform's caption first. For YouTube, choose its title, visibility and audience. The combined review shows the ready accounts, captions and actions; Cancel sends no video. Confirm starts the ready destinations independently.
+Choose one clip and tick YouTube, Instagram and/or TikTok, then click Review before publishing below the library. Edit each platform's caption first. For YouTube, choose its title, visibility and audience. The combined review shows the ready accounts, captions and actions; Cancel sends no video. Confirm starts the ready destinations independently.
 
 YouTube uploads with the chosen visibility; Private stays private. Instagram publishes a Reel once processing finishes. These two require connected Accounts. TikTok opens Studio with your caption; check its signed-in account, audience and text, then click Post there yourself. For YouTube scheduling or unconnected-account browser workflows, use the individual platform actions.
 
@@ -92,3 +92,10 @@ YouTube sign-in needs reconnecting
 If publishing reports that Google rejected the saved YouTube sign-in (invalid_grant), choose Accounts > YouTube > Reconnect YouTube. The combined review also has a Reconnect YouTube shortcut that cancels that review and opens Accounts. Sign in through Google and choose the intended channel, then review the clip again. Reconnecting reuses the saved Desktop client configuration; Change client JSON remains available if that configuration changed. It does not send a video, erase captions/history or automatically retry publishing. Cancelling or failing sign-in leaves the previously saved login in place.
 
 Google can expire or revoke refresh tokens. For external OAuth projects in Testing, refresh tokens with YouTube scopes normally expire after seven days. Reconnect when required; changing the app version cannot renew a rejected Google authorization. Changing Google Cloud publishing/verification settings is a separate owner task, not an automatic app change. Reference: https://developers.google.com/identity/protocols/oauth2
+
+Clearer publishing and review
+Choose a destination, then use Check connection to verify its saved identity without sending a video. Saved sign-in / not checked is not a live connection result. Connected reflects the latest check in this session; Reconnect needed directs you to Accounts. A failed check is distinct from a rejected sign-in. TikTok's Check inbox account checks only its API account, not the separate TikTok Studio browser login. Publication still rechecks identity and requires confirmation.
+
+Review before publishing opens the combined confirmation; it does not immediately upload. Clip rows offer Review or Recovery instead of an empty button. Ready for review / not uploaded, Uploading, Upload accepted, Published and Finish on platform describe different stages; accepted uploads are not claimed as confirmed public posts. Narrow windows stack the clip list over preview/settings with vertical scrolling.
+
+Ready to review selects the first waiting clip automatically and shows a count. Review opens Publishing without sending footage; Edit trim keeps the existing safe same-video trim workflow; Next clip changes selection without dismissing or posting. Dismiss never deletes the file and Show dismissed lets you restore it. Missing clips keep their records but cannot be edited/shared until their files are available.

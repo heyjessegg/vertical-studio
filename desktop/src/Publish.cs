@@ -419,7 +419,38 @@ class Publish:Form{
  ComboBox platform=new ComboBox(),privacy=new ComboBox(),audience=new ComboBox();
  TextBox body=new TextBox(),title=new TextBox();
  Label status,clipInfo,summary,titleLabel,postState,how;
- Button send,web,mark,recover,publishAll;
+ Button send,web,mark,recover,publishAll,checkConnection;
+ Label connectionStatus;
+ readonly Dictionary<int,string> connectionStates=new Dictionary<int,string>();
+ readonly Dictionary<Control,Rectangle> publishingBounds=new Dictionary<Control,Rectangle>();
+ bool arrangingPublishing;
+ string ConnectionState(int n){if(!Social.Configured(n))return "Not configured";string value;if(connectionStates.TryGetValue(n,out value))return value;return Social.Configured(n)?"Saved sign-in / not checked":"Not configured";}
+ void RefreshConnectionUI(){if(connectionStatus==null)return;connectionStatus.Text=platforms[page]+": "+ConnectionState(page)+(page==2?" / TikTok Studio uses its own browser account":"");checkConnection.Text=page==2?"Check inbox account":"Check connection";checkConnection.Enabled=!busy;connectionStatus.ForeColor=ConnectionState(page).Contains("needed")||ConnectionState(page).Contains("failed")?Color.FromArgb(255,194,110):accent;}
+ async Task CheckConnection(){
+  if(busy)return;int n=page;busy=true;Enabled=false;connectionStates[n]="Checking...";RefreshConnectionUI();
+  try{if(!Social.Configured(n)){connectionStates[n]="Not configured";status.Text="Open Accounts to connect "+platforms[n]+". No video was sent.";return;}
+   string token=await Social.Token(n),user=await Social.Identity(n,token);if(user!=Social.SavedUser(n)){connectionStates[n]="Reconnect needed";status.Text="Account changed. Open Accounts and reconnect the intended account. No video was sent.";return;}
+   connectionStates[n]="Connected";status.Text="Connection verified: "+user+". No video was sent.";
+  }catch(Social.YouTubeSignInRequired ex){connectionStates[n]="Reconnect needed";status.Text=ex.Message;}
+  catch(Exception ex){connectionStates[n]="Check failed / try again";status.Text="Could not verify "+platforms[n]+". "+ex.Message;}
+  finally{busy=false;Enabled=true;ShowState();RefreshConnectionUI();}
+ }
+ void ArrangePublishing(){
+  if(arrangingPublishing||publishingBounds.Count==0)return;arrangingPublishing=true;SuspendLayout();
+  try{int w=Math.Max(680,ClientSize.Width-22);bool stacked=w<1100;int left=stacked?w-32:Math.Max(350,(w-32)*38/100),previewWidth=stacked?230:Math.Max(180,(w-32)*20/100);int previewX=stacked?16:32+left,editX=previewX+previewWidth+16,editWidth=w-editX-16;
+   int contentY=stacked?430:104;AutoScrollMinSize=new Size(0,contentY+664);
+   foreach(var pair in publishingBounds){Control c=pair.Key;Rectangle r=pair.Value;int x,y,width,height=r.Height;
+    if(c==connectionStatus){c.SetBounds(16,55,w-225,40);continue;}if(c==checkConnection){c.SetBounds(w-200,58,184,34);continue;}
+    if(c==status){c.SetBounds(16,contentY+606,w-32,50);continue;}
+    if(r.Top<60){if(c is Label){c.SetBounds(16,10,Math.Max(160,w-450),36);continue;}x=w-((1255-r.Left));c.SetBounds(x,14,r.Width,r.Height);continue;}
+    if(r.Left<587){x=16+(int)((r.Left-18)*left/550.0);width=(int)(r.Width*left/550.0);y=104+r.Top-66;if(stacked){if(c==grid){y=140;height=190;}else if(c==summary)y=334;else if(c==publishAll)y=386;else if(r.Top==582){y=363;height=22;}}}
+    else if(r.Left<856){x=previewX+(int)((r.Left-587)*previewWidth/249.0);width=(int)(r.Width*previewWidth/249.0);y=contentY+r.Top-66;}
+    else{x=editX+(int)((r.Left-856)*editWidth/399.0);width=(int)(r.Width*editWidth/399.0);y=contentY+r.Top-66;}
+    c.SetBounds(x,y,Math.Max(1,width),height);
+   }
+   grid.Columns[0].MinimumWidth=110;
+  }finally{ResumeLayout();arrangingPublishing=false;}
+ }
  readonly System.Windows.Forms.Timer recoveryTimer=new System.Windows.Forms.Timer(){Interval=1000};
  public class RecoveryState {
  public string Name,Action,Guide;
@@ -452,11 +483,11 @@ class Publish:Form{
  void DescribeRow(DataGridViewRow row,PostDraft draft){
  var states=Enumerable.Range(0,3).Where(n=>!String.IsNullOrEmpty(draft.status[n])||(n==1&&!String.IsNullOrEmpty(draft.pendingId))).Select(n=>platforms[n]+": "+RecoveryFor(draft,n).Name);
  row.Cells[0].Value=Path.GetFileNameWithoutExtension((string)row.Tag)+(states.Any()?"\n"+String.Join("\n",states):"");
- row.Cells[4].Value=RecoveryPage(draft)<0?"":"View recovery";
+ row.Cells[4].Value=RecoveryPage(draft)<0?"Review":"Recovery";
  }
  void ShowRecovery(){
  if(current==null){postState.Text=how.Text="";recover.Visible=false;return;}
- var state=RecoveryFor(current,page);postState.Text=state.Name;
+ var state=RecoveryFor(current,page);postState.Text=busy&&(current.status[page]??"").Contains("Transfer started")?"Uploading / "+platforms[page]:state.Name;
  postState.ForeColor=state.Name=="Outcome unknown"||state.Name=="Access blocked"||state.Name=="Needs attention"?Color.FromArgb(255,194,110):accent;
  how.Text=state.Guide;
  recover.Visible=state.Action.Length>0;recover.Text=state.Action;recover.Enabled=current.selected[page]&&!busy;
@@ -509,17 +540,18 @@ class Publish:Form{
  void SaveDraft(){if(loading||current==null)return;current.text[page]=body.Text;current.title=title.Text;Persist(current,key);}
  void Note(int i,string msg){string line=DateTime.Now.ToString("dd MMM yyyy HH:mm")+"   "+platforms[i]+"   "+msg;current.history.Add(line);if(grid.CurrentRow!=null){var cell=grid.CurrentRow.Cells[i+1];cell.ToolTipText=msg;cell.Style.BackColor=Color.FromArgb(29,85,81);}current.status[i]=msg;SaveDraft();if(grid.CurrentRow!=null)DescribeRow(grid.CurrentRow,current);ShowState();}
  void ShowState(){
+ RefreshConnectionUI();
  if(current==null){if(publishAll!=null)publishAll.Enabled=false;ShowRecovery();return;}
- int n=current.selected.Count(v=>v);if(publishAll!=null){publishAll.Enabled=n>0&&!busy;publishAll.Text="Publish selected platforms ("+n+")";}summary.Text=n==0?"Tick a destination next to your clip.":n+" selected   /   "+String.Join(", ",platforms.Where((v,i)=>current.selected[i]));
+ int n=current.selected.Count(v=>v);if(publishAll!=null){publishAll.Enabled=n>0&&!busy;publishAll.Text="Review before publishing ("+n+")";}summary.Text=n==0?"Tick a destination next to your clip.":n+" selected   /   "+String.Join(", ",platforms.Where((v,i)=>current.selected[i]));
  titleLabel.Text="YouTube title    "+title.Text.Length+"/100";
  postState.Text=current.status[page]??"No upload recorded";
  bool yt=page==0,enabled=current.selected[page];
  title.Enabled=privacy.Enabled=audience.Enabled=yt;
- web.Enabled=enabled;send.Enabled=enabled;mark.Enabled=enabled;
+ web.Enabled=enabled&&!busy;send.Enabled=enabled&&!busy;mark.Enabled=enabled&&!busy;
  web.Text=page==2?"Inbox draft":"Open website";
  send.Text=page==2?"Upload to TikTok Studio":!Social.Configured(page)?"Set up "+platforms[page]:page==1&&!String.IsNullOrEmpty(current.pendingId)?"Check Instagram upload":"Review "+platforms[page];
  how.Text=!enabled?"Tick "+platforms[page]+" on the left to enable sharing.":page==2?"Studio sends the selected video and fills your caption. Check the signed-in TikTok account before clicking Post. Inbox draft uses your connected account.":Social.Configured(page)?"Account: "+Social.SavedUser(page):"Browser upload works without an API connection.";
- if(RecoveryFor(current,page).Action.Length>0)ShowRecovery();else{recover.Visible=false;postState.Text=RecoveryFor(current,page).Name;postState.ForeColor=accent;}
+ if(RecoveryFor(current,page).Action.Length>0)ShowRecovery();else{recover.Visible=false;postState.Text=String.IsNullOrEmpty(current.status[page])?"Ready for review / not uploaded":RecoveryFor(current,page).Name;postState.ForeColor=accent;}
  }
  void RefreshPage(){
  loading=true;page=platform.SelectedIndex;title.Text=current==null?"":current.title;body.Text=current==null?"":current.text[page];loading=false;ShowState();}
@@ -647,12 +679,12 @@ class Publish:Form{
  bool connecting=false;
  var connect=B(dialog,"Connect",20,252,174,()=>{},true);
  bool chooseGoogleClient=false;var changeClient=B(dialog,"Change client JSON",20,207,190,()=>{chooseGoogleClient=true;connect.PerformClick();});
- Action refresh=null;var forget=B(dialog,"Disconnect",204,252,149,()=>{if(Confirm("Remove the saved "+platforms[p.SelectedIndex]+" login from this PC?")){Social.Forget(p.SelectedIndex);refresh();account.Text="Disconnected";state.Text="Local login removed. Revoke app access separately in your account settings.";}});
+ Action refresh=null;var forget=B(dialog,"Disconnect",204,252,149,()=>{if(Confirm("Remove the saved "+platforms[p.SelectedIndex]+" login from this PC?")){Social.Forget(p.SelectedIndex);connectionStates.Remove(p.SelectedIndex);refresh();account.Text="Disconnected";state.Text="Local login removed. Revoke app access separately in your account settings.";}});
  B(dialog,"Developer site",363,252,207,()=>Process.Start(Social.Setup[p.SelectedIndex]));
  B(dialog,"Open setup guide",20,395,220,()=>Process.Start("notepad.exe",Q(Path.Combine(Social.Home,"Instructions","Publishing.txt"))));
  B(dialog,"Done",420,395,150,()=>dialog.Close());
  refresh=()=>{
- int n=p.SelectedIndex;account.Text=Social.Configured(n)?"Saved on this PC: "+Social.SavedUser(n):"Browser mode available   /   No account connected";
+ int n=p.SelectedIndex;account.Text=ConnectionState(n)+(Social.Configured(n)?" / "+Social.SavedUser(n):" / Browser mode available");
  token.Clear();token.Visible=n!=0;
  help.Height=n==1?45:94;igID.Visible=idLabel.Visible=accessLabel.Visible=n==1;
  token.Left=n==1?215:20;token.Width=n==1?355:550;
@@ -669,8 +701,8 @@ class Publish:Form{
  connecting=true;dialog.Enabled=false;state.Text="Connecting...";if(n==0){
  if(reuseGoogle){state.Text="Finish signing in through Google. Keep this window open. You have ten minutes.";await Social.GoogleLogin(null);}else
  using(var picker=new OpenFileDialog{Filter="Desktop OAuth client|*.json"}){if(picker.ShowDialog(dialog)!=DialogResult.OK){refresh();return;}state.Text="Finish signing in through Google. Keep this window open. You have ten minutes.";await Social.GoogleLogin(picker.FileName);}
- }else if(n==1)await Social.SetInstagram(igID.Text.Trim(),token.Text.Trim());else await Social.SetToken(n,token.Text.Trim());refresh();state.Text="Account verified and saved.";
- }catch(Exception ex){state.Text="Connection failed. "+ex.Message;if(n==0)MessageBox.Show(dialog,state.Text,"YouTube connection");}finally{token.Clear();dialog.Enabled=true;connecting=false;}};
+ }else if(n==1)await Social.SetInstagram(igID.Text.Trim(),token.Text.Trim());else await Social.SetToken(n,token.Text.Trim());connectionStates[n]="Connected";refresh();state.Text="Account verified and saved.";
+ }catch(Exception ex){state.Text="Connection failed. "+ex.Message;if(n==0)MessageBox.Show(dialog,state.Text,"YouTube connection");}finally{token.Clear();dialog.Enabled=true;connecting=false;RefreshConnectionUI();}};
  dialog.ShowDialog(this);ShowState();
  }}
  string ConnectTikTok(Form parent){
@@ -789,7 +821,7 @@ class Publish:Form{
  if(n==1&&t.Caption.Length>2200){t.Blocked="Shorten the Instagram caption to 2,200 characters.";continue;}
  if(n==2){t.User="Account signed into TikTok Studio — check it before Post";continue;}
  if(!Social.Configured(n)){t.Blocked="Connect "+platforms[n]+" in Accounts first. The individual browser workflow remains available.";continue;}
- try{t.Token=await Social.Token(n);t.User=await Social.Identity(n,t.Token);if(t.User!=Social.SavedUser(n))throw new IOException("Account changed. Reconnect before uploading.");}catch(Exception ex){t.Reconnect=ex is Social.YouTubeSignInRequired;t.Blocked="Account check failed: "+ex.Message;}
+ try{t.Token=await Social.Token(n);t.User=await Social.Identity(n,t.Token);if(t.User!=Social.SavedUser(n))throw new IOException("Account changed. Reconnect before uploading.");connectionStates[n]="Connected";}catch(Exception ex){connectionStates[n]=ex is Social.YouTubeSignInRequired?"Reconnect needed":"Check failed / try again";t.Reconnect=ex is Social.YouTubeSignInRequired;t.Blocked="Account check failed: "+ex.Message;}
  }
  return targets;
  }
@@ -903,7 +935,7 @@ class Publish:Form{
  }
  }
  }finally{if(temp!=null)try{File.Delete(temp);}catch{}}
- }catch(Exception ex){Enabled=true;
+ }catch(Exception ex){Enabled=true;if(ex is Social.YouTubeSignInRequired)connectionStates[n]="Reconnect needed";
  if(n==1&&!attempted&&ex is Social.AccessBlocked){
  status.Text="Meta blocked Instagram access before upload. Open website is available.";
  MessageBox.Show(this,"No video was sent.\n\n"+ex.Message,"Instagram access blocked");return;}
@@ -917,10 +949,10 @@ class Publish:Form{
  }
  public Publish(string folder,string engine){
  root=folder;ff=engine;Style(this);Text="Vertical Studio   /   Publish";ClientSize=new Size(1273,741);
- L(this,"HEYJESSE     /     PUBLISH",18,12,410,34,true).Font=new Font("Segoe UI Semibold",14);
+ L(this,"Publishing",18,12,410,34,true).Font=new Font("Segoe UI Semibold",14);
  B(this,"Add clips",708,14,120,Pick);B(this,"Refresh",838,14,110,()=>Fill(Library().ToArray()));
  B(this,"Accounts",958,14,184,Accounts,true);
- L(this,"1    CHOOSE CLIPS AND DESTINATIONS",18,66,438,26,true);
+ L(this,"1    Choose a clip and destinations",18,66,438,26,true);
  grid.SetBounds(18,102,437,443);Controls.Add(grid);
  grid.AllowUserToAddRows=false;grid.AllowUserToDeleteRows=false;grid.AllowUserToResizeRows=false;grid.RowHeadersVisible=false;grid.MultiSelect=false;
  grid.SelectionMode=DataGridViewSelectionMode.FullRowSelect;grid.BackgroundColor=surface;grid.BorderStyle=BorderStyle.None;
@@ -931,19 +963,19 @@ class Publish:Form{
  grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(40,79,83);grid.DefaultCellStyle.SelectionForeColor=Color.White;
  grid.DefaultCellStyle.WrapMode=DataGridViewTriState.True;grid.DefaultCellStyle.Font=new Font("Segoe UI",9);
  grid.RowTemplate.Height=112;grid.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Video and status",ReadOnly=true,AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,SortMode=DataGridViewColumnSortMode.NotSortable});
- for(int k=0;k<3;k++)grid.Columns.Add(new DataGridViewCheckBoxColumn{HeaderText=platforms[k],Width=k==1?83:71,SortMode=DataGridViewColumnSortMode.NotSortable});
- grid.Columns.Add(new DataGridViewButtonColumn{HeaderText="Next step",Width=112,ReadOnly=true,FlatStyle=FlatStyle.Flat,DefaultCellStyle=new DataGridViewCellStyle{Padding=new Padding(4,30,4,30),BackColor=surface,ForeColor=accent,SelectionBackColor=surface,SelectionForeColor=accent},SortMode=DataGridViewColumnSortMode.NotSortable});
+ for(int k=0;k<3;k++)grid.Columns.Add(new DataGridViewCheckBoxColumn{HeaderText=platforms[k],Width=k==1?72:63,SortMode=DataGridViewColumnSortMode.NotSortable});
+ grid.Columns.Add(new DataGridViewButtonColumn{HeaderText="Action",Width=85,ReadOnly=true,FlatStyle=FlatStyle.Flat,DefaultCellStyle=new DataGridViewCellStyle{Padding=new Padding(3,30,3,30),BackColor=surface,ForeColor=accent,SelectionBackColor=surface,SelectionForeColor=accent},SortMode=DataGridViewColumnSortMode.NotSortable});
  grid.CurrentCellDirtyStateChanged+=(o,e)=>{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};
  grid.CurrentCellChanged+=(o,e)=>{if(!loading&&grid.CurrentRow!=null&&(string)grid.CurrentRow.Tag!=file)SelectClip();};
  grid.CellValueChanged+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&e.ColumnIndex<=3&&!loading){UpdateChecks();if(Convert.ToBoolean(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value))platform.SelectedIndex=e.ColumnIndex-1;}};
  grid.CellClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex>0&&e.ColumnIndex<=3)platform.SelectedIndex=e.ColumnIndex-1;};
- grid.CellContentClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex==4&&!busy&&current!=null){int next=RecoveryPage(current);if(next>=0){platform.SelectedIndex=next;ShowState();status.Text="Review the recovery guidance on the right. No request has been sent.";}}};
+ grid.CellContentClick+=(o,e)=>{if(e.RowIndex>=0&&e.ColumnIndex==4&&!busy&&current!=null){int next=RecoveryPage(current);if(next>=0){platform.SelectedIndex=next;ShowState();status.Text="Review the recovery guidance on the right. No request has been sent.";}else if(current.selected.Any(x=>x))PublishSelected();else{status.Text="Choose a destination for this clip, then review before publishing. Nothing has been sent.";}}};
  summary=L(this,"",18,551,437,30,true);
- L(this,"Tick destinations for this clip. Review one platform, or use the combined button below.",18,582,550,38);publishAll=B(this,"Publish selected platforms",18,625,550,()=>PublishSelected(),true);publishAll.Enabled=false;
- L(this,"2    REVIEW",474,66,247,26,true);preview.SetBounds(474,102,249,443);preview.BackColor=Color.Black;preview.SizeMode=PictureBoxSizeMode.Zoom;Controls.Add(preview);
+ L(this,"Choose destinations, then review. Nothing uploads yet.",18,582,550,38);publishAll=B(this,"Review before publishing",18,625,550,()=>PublishSelected(),true);publishAll.Enabled=false;
+ L(this,"2    Preview",474,66,247,26,true);preview.SetBounds(474,102,249,443);preview.BackColor=Color.Black;preview.SizeMode=PictureBoxSizeMode.Zoom;Controls.Add(preview);
  clipInfo=L(this,"",474,551,249,30);
  B(this,"Play clip",474,591,119,()=>{CheckClip();Process.Start(file);});B(this,"Trim video",603,591,120,TrimSaved);B(this,"Show file",603,635,120,()=>{CheckClip();Process.Start("explorer.exe","/select,"+Q(file));});
- L(this,"3    EDIT AND SHARE",743,66,390,26,true);Options(this,platform,platforms,743,102,205);
+ L(this,"3    Caption and settings",743,66,390,26,true);Options(this,platform,platforms,743,102,205);
  B(this,"History",959,99,183,History);
  titleLabel=L(this,"YouTube title",743,141,380);
  Field(this,title,743,168,399,27);title.MaxLength=100;
@@ -960,6 +992,9 @@ class Publish:Form{
  status=L(this,"",18,690,1237,40,true);
  foreach(Control control in Controls)if(control.Left>=474)control.Left+=113;
  grid.Width=550;summary.Width=550;
+ connectionStatus=L(this,"",18,52,950,40,true);checkConnection=B(this,"Check connection",1060,54,184,()=>{var check=CheckConnection();});
+ foreach(Control c in Controls)publishingBounds[c]=c.Bounds;
+ ClientSizeChanged+=(o,e)=>ArrangePublishing();ArrangePublishing();RefreshConnectionUI();
  recoveryTimer.Tick+=(o,e)=>{if(!busy&&current!=null&&RecoveryFor(current,page).Action.Length>0)ShowRecovery();};
  recoveryTimer.Start();FormClosed+=(o,e)=>recoveryTimer.Dispose();
  platform.SelectedIndexChanged+=(o,e)=>{if(!loading)RefreshPage();};
